@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.11.41-release.apk
+          cp "$SRC" dist/MagicCube-1.11.42-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.41-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.42-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,20 +66,24 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.11.41
-          name: 魔方 MagicCube 1.11.41
+          tag_name: v1.11.42
+          name: 魔方 MagicCube 1.11.42
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.11.41
+            ## 魔方 MagicCube 1.11.42
 
             ### 本版变化
 
-            **顶栏返回钮距边对齐统一标准 + 对话框双钮对齐规范 §11.5**
+            **顶栏按钮左右距边全应用对齐内容边距 16dp（规范 §11.5）**
 
-            - 顶栏距边：子页共享顶栏 SubpageTopBar 的返回钮左距由 6dp 改到钮体距屏幕边缘 12dp（真机报太贴左边缘，与泥坛同病），右侧动作区同口径 12dp，同排动作钮间距定 8dp，一处改全子页生效。资源库系 MiuixPage 顶栏（miuix 大标题 TopAppBar）返回钮上去掉一层自设的 16dp 内边距——它叠在库槽位自带的 16dp 上实际成了 32dp，现与其余库顶栏页对齐。其余 miuix 库顶栏（一级页、长按导航条、重启作用域页）走库槽位默认 16dp，合标准未动。
-            - 对话框双钮：共享确认弹窗 GlassConfirmDialog 的取消/确认双钮不再走 miuix 库默认（高 40dp 量级、圆角 16dp），按 §11.5 定死高 48dp、圆角 24dp 全胶囊，等宽、间距 12dp 不变。
+            v1.11.41 只把自建顶栏 SubpageTopBar 改到 12dp，真机仍报太靠两边；且 MiuixPage 系页面（miuix 大标题 TopAppBar）的钮体其实一直贴边——事后查实：miuix 0.8.8 的 TopAppBar 槽位根本没有内置距边（navigationIconPadding 是 0.9.0 才加的新参数），v1.11.41 参考的 vendored 源码是 0.9.4、口径对不上。本版按小乐定版的 16dp 全面收口：
 
-            顶栏渐进模糊（v1.11.40）与玻璃圆钮的采样口径零改动，本版只改几何与按钮规格。
+            - SubpageTopBar（全部子页：通知中心/快服务/锁屏面板/日夜图标/关于/耳机详情/通知中心主题/快服务设置等）：返回钮与右侧动作区距边 12dp → 16dp，与下方卡片边缘对齐成一条线。
+            - MiuixPage 系约 20 个子页（掌盟、资源库系、荣耀搜索系、小星记账、书旗、输入法玻璃、内联填充、别名设置等）：新增共享包装 TopBarBackButton / TopBarActions，返回钮自带左距 16dp、动作区右距 16dp、同排间距 8dp。
+            - 重启作用域页、长按导航条两页（主页 + 选应用页）：同包装同口径，左右两侧均 16dp。
+            - 一级页（系统/应用/设置）顶栏无按钮、只有标题，未动；首页标题行原本就是左右 16dp，未动。
+
+            顶栏渐进模糊（v1.11.40）与玻璃圆钮的采样口径零改动，本版只改顶栏几何。
 
             ### 装后须知
 

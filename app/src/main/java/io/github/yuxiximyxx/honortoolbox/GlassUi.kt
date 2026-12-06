@@ -505,6 +505,39 @@ fun GlassBackButton(
 }
 
 /**
+ * miuix TopAppBar 槽位专用的返回钮（规范 11.5）：钮体外缘
+ * 距屏幕边缘 16dp，与下方卡片的内容边距对齐。miuix 0.8.8
+ * 的 TopAppBar / SmallTopAppBar 槽位**没有内置距边**
+ * （navigationIconPadding 是 0.9.0 才加的新参数，0.8.8 的
+ * 槽位把钮直接放在 x=0）——距边必须由钮自带，不许指望库
+ * 槽位（v1.11.41 误按 0.9.x 的 vendored 源码以为库自带
+ * 16dp、只动了 SubpageTopBar，真机实证 MiuixPage 系钮体
+ * 贴边）。自建顶栏 SubpageTopBar 的距边在其内部，不走
+ * 本组件。
+ */
+@Composable
+fun TopBarBackButton(onClick: () -> Unit) {
+    Box(modifier = Modifier.padding(start = 16.dp)) {
+        GlassBackButton(onClick = onClick)
+    }
+}
+
+/**
+ * miuix TopAppBar 动作区包装（规范 11.5）：右缘距屏幕边缘
+ * 16dp、同排动作钮间距 8dp。理由同 [TopBarBackButton]：
+ * 0.8.8 的 actions 槽位同样没有内置距边。
+ */
+@Composable
+fun TopBarActions(content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.padding(end = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+/**
  * 子页统一顶栏（v1.11.31）：取代 miuix SmallTopAppBar。
  * 换掉的原因：0.8.8 的 SmallTopAppBar 把状态栏顶部
  * windowInsets 包进 56dp 的总高上限里扣（heightIn 上限
@@ -543,16 +576,17 @@ fun SubpageTopBar(
                 onClick = onBack,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    // 规范 11.5：首钮钮体距屏幕边缘 12dp（原 6dp
-                    // 真机被报太贴左边缘，与泥坛同病）。
-                    .padding(start = 12.dp),
+                    // 规范 11.5：首钮钮体距屏幕边缘 16dp，与下方
+                    // 卡片的内容边距对齐成一条线（v1.11.41 的
+                    // 12dp 真机仍报太靠两边，小乐点名改 16dp）。
+                    .padding(start = 16.dp),
             )
         }
         Row(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                // 规范 11.5：右侧同口径 12dp，同排动作钮间距 8dp。
-                .padding(end = 12.dp),
+                // 规范 11.5：右侧同口径 16dp，同排动作钮间距 8dp。
+                .padding(end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             content = actions,

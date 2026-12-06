@@ -1,7 +1,8 @@
 package io.github.yuxiximyxx.honortoolbox.navwake
 
 import io.github.yuxiximyxx.honortoolbox.BlurTopBarScaffold
-import io.github.yuxiximyxx.honortoolbox.GlassBackButton
+import io.github.yuxiximyxx.honortoolbox.TopBarActions
+import io.github.yuxiximyxx.honortoolbox.TopBarBackButton
 import io.github.yuxiximyxx.honortoolbox.statusBarTopInset
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
@@ -81,14 +82,19 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                     // 滚到其下由模糊带处理；返回钮仍是独立
                     // 玻璃圆钮（v1.11.31 不变）。
                     color = Color.Transparent,
+                    // 距边（规范 11.5）：返回钮/动作区自带 16dp
+                    // （miuix 0.8.8 槽位无内置距边，见 GlassUi
+                    // TopBarBackButton 注释）。
                     navigationIcon = {
-                        GlassBackButton(onClick = onBack)
+                        TopBarBackButton(onClick = onBack)
                     },
                     actions = {
-                        RestartScopeAction(
-                            hosts = listOf("com.android.systemui", "com.hihonor.systemui"),
-                            label = "系统界面",
-                        )
+                        TopBarActions {
+                            RestartScopeAction(
+                                hosts = listOf("com.android.systemui", "com.hihonor.systemui"),
+                                label = "系统界面",
+                            )
+                        }
                     }
                 )
             },
@@ -292,15 +298,18 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                 TopAppBar(
                     title = "选择可唤起的应用",
                     color = Color.Transparent,
+                    // 距边同主页口径（规范 11.5）：两侧自带 16dp。
                     navigationIcon = {
-                        GlassBackButton(onClick = onDone)
+                        TopBarBackButton(onClick = onDone)
                     },
                     actions = {
-                        TextButton(
-                            text = "保存",
-                            onClick = { save() },
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                        )
+                        TopBarActions {
+                            TextButton(
+                                text = "保存",
+                                onClick = { save() },
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                            )
+                        }
                     }
                 )
             },

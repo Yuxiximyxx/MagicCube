@@ -2184,9 +2184,11 @@ private fun ScopeRestartScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                 title = "重启作用域",
                 // 顶栏渐进模糊（规范 9.8）：栏体透明，内容滚到
                 // 其下由模糊带处理；返回钮仍是独立玻璃圆钮。
+                // 距边由 TopBarBackButton 自带 16dp（规范 11.5；
+                // miuix 0.8.8 槽位无内置距边，见 GlassUi 注释）。
                 color = Color.Transparent,
                 navigationIcon = {
-                    GlassBackButton(onClick = onBack)
+                    TopBarBackButton(onClick = onBack)
                 },
             )
         },

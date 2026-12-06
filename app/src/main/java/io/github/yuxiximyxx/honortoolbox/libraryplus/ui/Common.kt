@@ -1,6 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
-import io.github.yuxiximyxx.honortoolbox.GlassBackButton
+import io.github.yuxiximyxx.honortoolbox.TopBarActions
+import io.github.yuxiximyxx.honortoolbox.TopBarBackButton
 import io.github.yuxiximyxx.honortoolbox.TopBarBlurHost
 import io.github.yuxiximyxx.honortoolbox.statusBarTopInset
 
@@ -109,13 +110,19 @@ fun MiuixPage(
                         if (onBack != null) {
                             // 返回钮与子页统一同款玻璃圆钮（v1.11.31）；
                             // 顶栏本体是可折叠大标题 TopAppBar，本版保留。
-                            // 距边走库槽位自带的 navigationIconPadding
-                            // （16dp，合规范 11.5 的 ≥12dp）；原先钮上再
-                            // 自设 start=16dp 会叠成 32dp，已去掉。
-                            GlassBackButton(onClick = onBack)
+                            // 距边由 TopBarBackButton 自带 16dp（规范
+                            // 11.5）：miuix 0.8.8 的槽位没有内置距边
+                            // （navigationIconPadding 是 0.9.0 才加的），
+                            // v1.11.41 误以为库自带 16dp 而去掉自设
+                            // padding，真机实证钮体贴边（x=0）。
+                            TopBarBackButton(onClick = onBack)
                         }
                     },
-                    actions = actions,
+                    actions = {
+                        // 动作区同口径：右缘距边 16dp、同排间距
+                        // 8dp，由 TopBarActions 包装（理由同上）。
+                        TopBarActions { actions() }
+                    },
                 )
             },
         ) { topPadding ->
