@@ -2,10 +2,12 @@ package io.github.yuxiximyxx.honortoolbox
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import io.github.yuxiximyxx.honortoolbox.nighticon.Keys
 import io.github.yuxiximyxx.honortoolbox.nighticon.NightIconConfig
 import io.github.yuxiximyxx.honortoolbox.nighticon.NightIconStore
@@ -14,7 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import java.util.concurrent.TimeUnit
@@ -74,7 +75,12 @@ fun RestartScopeAction(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    IconButton(
+    // 玻璃钮（v1.11.30，规范 9.2）：宿主供给了页面底色采样
+    // （LocalPageBackdrop）时是单独的悬浮玻璃圆钮；没有供
+    // 给（独立 Activity 未接入/玻璃关）时 GlassActionButton
+    // 回退 miuix 原生 IconButton，与旧版一致。
+    GlassActionButton(
+        backdrop = LocalPageBackdrop.current,
         modifier = modifier,
         onClick = {
             scope.launch {
@@ -94,6 +100,7 @@ fun RestartScopeAction(
         Icon(
             imageVector = MiuixIcons.Refresh,
             contentDescription = "重启作用域",
+            modifier = Modifier.size(24.dp),
         )
     }
 }

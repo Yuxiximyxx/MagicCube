@@ -96,7 +96,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -188,7 +187,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDialog
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.All
 import top.yukonga.miuix.kmp.icon.extended.Back
@@ -228,7 +226,9 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
  * 注释）：LIQUID 档整表（叠纱 α0.32、饱和 1.5、模糊
  * 8dp、透镜 24/24 带色散、高光 0.85）+ aligned surround
  * 对齐边缘；几何改泥坛公式（72dp 槽宽 + 6dp 内边距、
- * 封顶 380dp、栏底间隙 10dp）。v1.2.2 的磨砂档在真机
+ * 封顶 380dp、栏底间隙 10dp）。（v1.11.30 起几何按规范
+ * 第 4 节新表：4 栏宽 320dp、栏底间隙 16dp，材质整表
+ * 不变，见 dockBarWidth。）v1.2.2 的磨砂档在真机
  * 上被批「折射、通透、模糊、色散一个都没有」：磨砂档本
  * 就是三档里最弱的（叠纱 α0.55、透镜仅 20/6、无色散），
  * 且当时窗口未沉浸、栏正下方恰是各页留白的纯色区，均匀
@@ -445,6 +445,12 @@ private fun ToolboxHost(
     var appsPage by remember { mutableStateOf(AppsPage.Root) }
     var homePage by remember { mutableStateOf(HomePage.Root) }
     var showAbout by remember { mutableStateOf(false) }
+    // 软重启确认弹窗（v1.11.30）：状态提到宿主层，弹窗由宿
+    // 主渲染在内容采样子树之外（与悬浮底栏同级），采样页
+    // 面内容 backdrop 做液态玻璃；弹窗在场时首页大卡与电
+    // 源钮转实色（glassSuppressed），保证弹窗的采样源里不
+    // 含玻璃层（规范 9.1 采样红线）。
+    var showSoftReboot by remember { mutableStateOf(false) }
 
     // ── 各功能总开关快照（首页计数与系统页开关共用一份）──
     var state by remember { mutableStateOf(HomeState()) }
@@ -585,6 +591,8 @@ private fun ToolboxHost(
                     activationFileVersion = activationFile?.versionCode,
                     scopeCount = scopeCount,
                     bottomInset = bottomInset,
+                    onPowerClick = { showSoftReboot = true },
+                    glassSuppressed = showSoftReboot,
                     onOpenLsposed = { openLsposedManager(context) },
                     onRestartSystemUi = { restartSystemUi(context, scope) },
                     onRestartLauncher = { restartLauncher(context, scope) },
@@ -741,22 +749,39 @@ private fun ToolboxHost(
     // 画满整个窗口（含导航条区域），再叠内容与悬浮 Dock；
     // 铺色层在采样层之下，采样层与 Dock 的位置/尺寸/手势
     // 逻辑一律不动。
+    //
+    // 采样分工（v1.11.30，规范 9.1 采样红线）：两路采样——
+    // contentBackdrop 录页面内容，供悬浮底栏与软重启确认
+    // 弹窗采样（两者都渲染在录制子树之外，不自采样）；
+    // pageBackdrop 只录紧贴其后的一层不透明页面底色，供首
+    // 页状态大卡与顶栏玻璃钮采样（经 LocalPageBackdrop 下
+    // 发），源里永远不含任何玻璃层。玻璃关时两路都不录。
+    val contentBackdrop = rememberLayerBackdrop()
+    val pageBackdrop = rememberLayerBackdrop()
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MiuixTheme.colorScheme.surface),
     ) {
+    // 页面底色采样层：只录一层不透明 surface（见上方分
+    // 工），本层自身不消费任何采样。
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (glassBar) Modifier.layerBackdrop(pageBackdrop) else Modifier)
+            .background(MiuixTheme.colorScheme.surface),
+    )
     if (floatingBar) {
         // 玻璃采样：内容整层经 Kyant 的 layerBackdrop 录制成
-        // 采样源，悬浮栏（内容 Box 的兄弟节点、不在录制子树
-        // 内，不会自采样）在自己的绘制里消费它做液态玻璃。
-        // 玻璃关时不录制、栏体走实色。
-        val backdrop = rememberLayerBackdrop()
+        // 采样源（contentBackdrop，宿主层持有），悬浮栏（内
+        // 容 Box 的兄弟节点、不在录制子树内，不会自采样）
+        // 在自己的绘制里消费它做液态玻璃。玻璃关时不录制、
+        // 栏体走实色。
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (glassBar) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .then(if (glassBar) Modifier.layerBackdrop(contentBackdrop) else Modifier)
                     // 录制节点内先铺一层页面背景（泥坛
                     // recordedPageBackground 定式）：Kyant 只
                     // 录本节点画出的东西，纹理没画到的区域是
@@ -765,10 +790,14 @@ private fun ToolboxHost(
                     // 变化，各页 Scaffold 本来就画这个颜色。
                     .background(MiuixTheme.colorScheme.surface),
             ) {
-                TabContent()
+                CompositionLocalProvider(
+                    LocalPageBackdrop provides if (glassBar) pageBackdrop else null,
+                ) {
+                    TabContent()
+                }
             }
             FloatingGlassBar(
-                backdrop = backdrop,
+                backdrop = contentBackdrop,
                 glass = glassBar,
                 tab = tab,
                 onSelect = { selectTab(it) },
@@ -777,8 +806,19 @@ private fun ToolboxHost(
         }
     } else {
         Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f)) {
-                TabContent()
+            // 贴底栏形态下同样录制内容采样：玻璃大卡/玻璃钮/
+            // 确认弹窗不因底栏形态缺席（v1.11.30）。
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(if (glassBar) Modifier.layerBackdrop(contentBackdrop) else Modifier)
+                    .background(MiuixTheme.colorScheme.surface),
+            ) {
+                CompositionLocalProvider(
+                    LocalPageBackdrop provides if (glassBar) pageBackdrop else null,
+                ) {
+                    TabContent()
+                }
             }
             NavigationBar(mode = NavigationBarDisplayMode.IconAndText) {
                 NavigationBarItem(
@@ -808,23 +848,48 @@ private fun ToolboxHost(
             }
         }
     }
+    // 软重启确认弹窗（v1.11.30）：宿主层浮层，渲染在内容采
+    // 样子树之外、层级在悬浮底栏之上（规范 9.4）；玻璃开
+    // 时采样页面内容 backdrop 做液态玻璃，关时 GlassConfirm-
+    // Dialog 内部回退实色面板。弹窗在场时首页大卡/电源钮
+    // 已转实色（glassSuppressed），采样源不含玻璃层。
+    GlassConfirmDialog(
+        show = showSoftReboot,
+        backdrop = if (glassBar) contentBackdrop else null,
+        title = "软重启",
+        summary = "重启系统界面，与下方「重启系统界面」是同一个动作；各功能改完的设置靠它生效。",
+        cancelText = "取消",
+        confirmText = "重启",
+        onDismiss = { showSoftReboot = false },
+        onConfirm = {
+            showSoftReboot = false
+            restartSystemUi(context, scope)
+        },
+    )
     }
 }
-
-/** 悬浮 Dock 每栏的槽宽（泥坛 MainTabDock 定版：72dp）。 */
-private val DOCK_SLOT_WIDTH = 72.dp
 
 /** 悬浮 Dock 内边距：槽行与胶囊边缘之间（泥坛定版 6dp）。 */
 private val DOCK_INNER_PADDING = 6.dp
 
-/** 悬浮 Dock 高度（泥坛定版 68dp）。 */
+/** 悬浮 Dock 高度（规范第 4 节定版 68dp）。 */
 private val DOCK_HEIGHT = 68.dp
 
-/** 悬浮 Dock 宽度的绝对上限（泥坛定版 380dp）。 */
-private val DOCK_MAX_WIDTH = 380.dp
+/**
+ * 悬浮 Dock 栏宽（规范第 4 节新表，v1.11.30 起取代旧的
+ * 72dp 槽宽公式）：按栏数定宽——2 栏 224 / 3 栏 288 /
+ * 4 栏 320；5 栏起总宽 = 屏宽 − 32dp 五等分。最终宽度
+ * 一律封顶屏宽 − 32dp（规范红线，两侧至少留 16dp）。
+ */
+private fun dockBarWidth(tabCount: Int, screenWidth: Dp): Dp = when (tabCount) {
+    2 -> 224.dp
+    3 -> 288.dp
+    4 -> 320.dp
+    else -> screenWidth - 32.dp
+}
 
-/** Dock 底边与系统导航区之间的间隙（泥坛定版 10dp）。 */
-private val DOCK_BOTTOM_GAP = 10.dp
+/** Dock 底边与系统导航区之间的间隙（规范第 4 节定版 16dp）。 */
+private val DOCK_BOTTOM_GAP = 16.dp
 
 /**
  * 泥坛 LIQUID（液态）档外壳的对齐边缘模型（aligned
@@ -898,10 +963,12 @@ private fun DrawScope.drawDockHalo(haloBase: Color) {
  * 悬浮胶囊底栏（v1.2.3 按泥坛现行实现逐参数对齐，v1.3.0 补齐
  * 药丸拖动移植）：
  *
- * - 几何：高 68dp；宽 = 栏数 × 72dp 槽宽 + 两侧 6dp 内
- *   边距，封顶屏宽 −32dp 与 380dp；放置是居中 + 先吃
- *   导航条 inset 再留 10dp 间隙（泥坛 MainTabBar 的摆
- *   法），窗口已沉浸、栏下就是真内容。
+ * - 几何：高 68dp；宽按规范第 4 节新表（v1.11.30 起：
+ *   4 栏 320dp，见 [dockBarWidth]），封顶屏宽 −32dp；
+ *   两侧 6dp 内边距不变，槽宽由栏宽均分得出；放置是居
+ *   中 + 先吃导航条 inset 再留 16dp 间隙（规范第 4 节，
+ *   v1.11.30 前为泥坛摆法的 10dp），窗口已沉浸、栏下
+ *   就是真内容。
  * - 玻璃开：泥坛 LIQUID 档整表——叠纱深 #121212 α0.32
  *   / 浅 #FAFAFA α0.32，效果链饱和 1.5 → 模糊 8dp →
  *   透镜 24/24 带色散，高光 1.0 × 0.85（泥坛外壳系数
@@ -962,9 +1029,8 @@ private fun FloatingGlassBar(
     val accent = scheme.primary
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     val dockWidth = minOf(
-        DOCK_SLOT_WIDTH * tabs.size + DOCK_INNER_PADDING * 2,
+        dockBarWidth(tabs.size, screenWidth),
         (screenWidth - 32.dp).coerceAtLeast(0.dp),
-        DOCK_MAX_WIDTH,
     )
     val slotWidth = (dockWidth - DOCK_INNER_PADDING * 2) / tabs.size
     val density = LocalDensity.current
@@ -1336,16 +1402,22 @@ private fun HomeScreen(
     activationFileVersion: Int?,
     scopeCount: Int,
     bottomInset: Dp,
+    onPowerClick: () -> Unit,
+    glassSuppressed: Boolean,
     onOpenLsposed: () -> Unit,
     onRestartSystemUi: () -> Unit,
     onRestartLauncher: () -> Unit,
     onForceStopServiceCenter: () -> Unit,
     onOpenScopeRestart: () -> Unit,
 ) {
-    var showSoftRebootDialog by remember { mutableStateOf(false) }
     // 生效主题的深浅：跟 Dock 同口径按 surface 亮度判
     //（应用内可强制深浅，不能只看系统）。
     val darkTheme = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    // 玻璃供给（v1.11.30）：宿主经 LocalPageBackdrop 下发
+    // 的页面底色采样；为 null（玻璃关）或弹窗在场被宿主
+    // 压制（glassSuppressed）时，大卡与电源钮走实色旧形态。
+    val pageBackdrop = LocalPageBackdrop.current
+    val heroGlass = pageBackdrop != null && !glassSuppressed
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0.dp),
@@ -1361,8 +1433,9 @@ private fun HomeScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp)
                     // 底部留白（v1.11.27）：bottomInset 的公式
-                    // （栏高 68 + 栏底间隙 10 + 呼吸 16 + 导航条
-                    // inset）静态核算滚到底净空本有 48dp，但
+                    // （栏高 68 + 栏底间隙 16（v1.11.30 前为
+                    // 10）+ 呼吸 16 + 导航条 inset）静态核算滚
+                    // 到底净空本有 48dp，但
                     // v1.11.25 真机截图里「重启作用域」组仍沉在
                     // 悬浮栏后、副文案被玻璃折射扭糊——真机侧
                     // insets 报告值与 Dock 实际占位存在公式外
@@ -1390,8 +1463,14 @@ private fun HomeScreen(
                         color = MiuixTheme.colorScheme.onSurface,
                     )
                     Spacer(Modifier.weight(1f))
-                    IconButton(
-                        onClick = { showSoftRebootDialog = true },
+                    // 电源钮（v1.11.30，规范 9.2）：单独的悬
+                    // 浮玻璃圆钮（采样页面底色，做法见
+                    // GlassActionButton）；玻璃关/弹窗在场时
+                    // 回退原生 IconButton。点击只通知宿主弹
+                    // 确认（弹窗状态在宿主层）。
+                    GlassActionButton(
+                        backdrop = if (heroGlass) pageBackdrop else null,
+                        onClick = onPowerClick,
                         modifier = Modifier.size(48.dp),
                     ) {
                         PowerIcon(
@@ -1427,11 +1506,45 @@ private fun HomeScreen(
                     ActivationUiState.Inactive ->
                         if (darkTheme) Color(0xFF542A2A) else Color(0xFFF3C8C8)
                 }
+                // 大卡本体（v1.11.30，规范 9.2）：玻璃开时是
+                // 悬浮液态玻璃卡——材质与底栏同一套 LIQUID
+                // 链，采样源只有页面底色（pageBackdrop，见宿
+                // 主采样分工），三态色改作玻璃叠色（α0.72）
+                // 保留状态识别；结构（chips/大状态字/右侧图
+                // 形/点击开 LSPosed）与文字清晰层一律不动。
+                // 玻璃关/弹窗在场时回退原来的实色柔和底。
+                val heroShape = RoundedCornerShape(24.dp)
+                val heroShadowColor = Color.Black.copy(
+                    alpha = if (darkTheme) 0.22f else 0.10f,
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(heroBg)
+                        .then(
+                            if (heroGlass) {
+                                Modifier.shadow(
+                                    elevation = 10.dp,
+                                    shape = heroShape,
+                                    clip = false,
+                                    ambientColor = heroShadowColor,
+                                    spotColor = heroShadowColor,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .then(
+                            if (heroGlass) {
+                                Modifier.liquidGlass(
+                                    backdrop = pageBackdrop!!,
+                                    shape = heroShape,
+                                    tint = heroBg.copy(alpha = 0.72f),
+                                )
+                            } else {
+                                Modifier.background(heroBg)
+                            },
+                        )
+                        .clip(heroShape)
                         .clickable { onOpenLsposed() },
                 ) {
                     // 右侧出血的大号状态图形（参考图大对勾的
@@ -1687,32 +1800,10 @@ private fun HomeScreen(
                 }
             }
         }
-        // 软重启确认弹窗（SuperDialog 须落在 Scaffold 内容槽内）
-        SuperDialog(
-            show = showSoftRebootDialog,
-            title = "软重启",
-            summary = "重启系统界面，与下方「重启系统界面」是同一个动作；各功能改完的设置靠它生效。",
-            onDismissRequest = { showSoftRebootDialog = false },
-            outsideMargin = DpSize(12.dp, bottomInset + 12.dp),
-        ) {
-            Row(Modifier.fillMaxWidth()) {
-                TextButton(
-                    text = "取消",
-                    onClick = { showSoftRebootDialog = false },
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(12.dp))
-                TextButton(
-                    text = "重启",
-                    onClick = {
-                        showSoftRebootDialog = false
-                        onRestartSystemUi()
-                    },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
+        // 软重启确认弹窗已提至宿主层（v1.11.30）：由
+        // ToolboxHost 以 GlassConfirmDialog 渲染（液态玻璃，
+        // 见宿主采样分工），本页只经 onPowerClick 触发、
+        // onRestartSystemUi 保留给页内「重启系统界面」行。
     }
 }
 

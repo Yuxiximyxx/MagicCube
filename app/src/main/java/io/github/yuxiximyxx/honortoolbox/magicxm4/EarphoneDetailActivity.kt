@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 package io.github.yuxiximyxx.honortoolbox.magicxm4
 
+import io.github.yuxiximyxx.honortoolbox.AppSettings
+import io.github.yuxiximyxx.honortoolbox.GlassBackdropHost
 import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
 import io.github.yuxiximyxx.honortoolbox.R
 import android.content.Intent
@@ -37,6 +39,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -248,6 +252,15 @@ class EarphoneDetailActivity : ComponentActivity() {
             }
         }
 
+        // 玻璃钮采样供给（v1.11.30，见 GlassBackdropHost）：
+        // 只录一层不透明页面底色供顶栏重启钮采样，源里不含
+        // 玻璃层；玻璃关时不供给、按钮回退原生形态。
+        val pageBackdrop = rememberLayerBackdrop()
+        val glassOn = AppSettings.glassBar(LocalContext.current)
+        GlassBackdropHost(
+            backdrop = if (glassOn) pageBackdrop else null,
+            background = P.bg,
+        ) {
         Scaffold(
             containerColor = P.bg,
             topBar = {
@@ -595,6 +608,7 @@ class EarphoneDetailActivity : ComponentActivity() {
                     }
                 }
             }
+        }
         }
     }
 

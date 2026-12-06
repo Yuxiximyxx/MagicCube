@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.11.29-release.apk
+          cp "$SRC" dist/MagicCube-1.11.30-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.29-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.30-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,19 +66,22 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.11.29
-          name: 魔方 MagicCube 1.11.29
+          tag_name: v1.11.30
+          name: 魔方 MagicCube 1.11.30
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.11.29
+            ## 魔方 MagicCube 1.11.30
 
-            ### 本版变化（布局间距修复）
+            ### 本版变化（按《软件标准布局规范》第 4/9 节更新视觉层）
 
-            - **「小星自动记账」子页卡片间隙修复**：账户清单卡与「分类清单」「商户分类记忆」两张折叠卡之间此前没有分隔、卡片贴脸，现按布局规范（卡片间隙 12dp）给折叠卡补上 top=12 间隙，三张卡各自独立、页面不再拥挤（与应用别名子页「添加别名」卡同款写法）。
-            - **同类问题一并排查修复**：输入法玻璃子页底部「高级设置」卡与「恢复默认设置」卡相邻无间隙、长按唤醒子页的「配置同步落盘失败」提示卡（仅同步失败时出现）紧贴上方卡片出现时无间隙，两处同样补 top=12。其余子页（书旗、小黑盒、掌盟、应用别名、资源库系、通知中心主题、快服务、耳机详情、关于页等）逐页核过，分组均有标题分隔或既有间距写法，不动。
-            - 本版只动布局间距，功能、配置与文案零改动。
+            - **悬浮底栏按新表定宽**：4 栏栏宽改为规范新表的 320dp（此前为 72dp 槽宽公式的 300dp），栏底间隙按规范由 10dp 改为 16dp；高度 68dp、Kyant backdrop 液态档材质、深色药丸选中态一律不动。
+            - **首页状态大卡改悬浮液态玻璃卡**：材质与底栏同一套液态玻璃（LIQUID 档整表），三态色（绿/琥珀/红）改作玻璃叠色保留状态识别；结构、chips、大状态字、右侧图形与点击行为不变。采样只取页面底色，不含任何玻璃层（规范采样红线）。设置里关掉「玻璃质感」时大卡回退原来的实色柔和底。
+            - **顶栏动作按钮改单独玻璃钮**：首页右上角电源按钮、各子页右上角的作用域重启按钮（含两个耳机详情页）改为单独的悬浮玻璃圆钮（48dp 触控/24dp 图标不变）；不加横贯玻璃顶栏，大标题仍落在页面底色上。玻璃关时回退原生按钮。
+            - **软重启确认弹窗改液态玻璃**：点电源钮的确认弹窗换成与底栏同一套液态玻璃浮层（原地浮出、居中、距边 ≥16dp），弹窗在场时大卡与电源钮转实色、被压暗，不参与采样。
+            - **保持实色不动**：所有设置分组卡、列表行、开关行、普通入口卡、危险按钮、大标题、页面底色一律未动；其余页面内的确认弹窗（miuix SuperDialog/WindowDialog）因组件无采样面可注入、且渲染位置会构成玻璃自引用采样，本版未换玻璃，维持原样（后续如需统一另行处理）。
+            - 本版只动视觉层，功能、配置与文案零改动。
 
             ### 装后须知
 
-            - 覆盖安装即可，设置与数据不受影响；子页布局是否顺眼以真机为准。
+            - 覆盖安装即可，设置与数据不受影响；玻璃观感（大卡、玻璃钮、弹窗）以真机为准，未真机验证前不算定版。
           files: dist/*.apk
