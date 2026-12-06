@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -110,7 +109,10 @@ fun MiuixPage(
                         if (onBack != null) {
                             // 返回钮与子页统一同款玻璃圆钮（v1.11.31）；
                             // 顶栏本体是可折叠大标题 TopAppBar，本版保留。
-                            GlassBackButton(onClick = onBack, modifier = Modifier.padding(start = 16.dp))
+                            // 距边走库槽位自带的 navigationIconPadding
+                            // （16dp，合规范 11.5 的 ≥12dp）；原先钮上再
+                            // 自设 start=16dp 会叠成 32dp，已去掉。
+                            GlassBackButton(onClick = onBack)
                         }
                     },
                     actions = actions,

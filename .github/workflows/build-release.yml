@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.11.40-release.apk
+          cp "$SRC" dist/MagicCube-1.11.41-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.40-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.41-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,23 +66,22 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.11.40
-          name: 魔方 MagicCube 1.11.40
+          tag_name: v1.11.41
+          name: 魔方 MagicCube 1.11.41
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.11.40
+            ## 魔方 MagicCube 1.11.41
 
             ### 本版变化
 
-            **顶栏改渐进模糊（规范 §9.8）**
+            **顶栏返回钮距边对齐统一标准 + 对话框双钮对齐规范 §11.5**
 
-            全应用顶栏换成 legado-with-MD3 同款的渐进模糊做法（Haze 库，与参考实现同版 2.0.1）：页面内容现在可以滚到顶栏（状态栏 + 标题区）之下，顶栏区域对下层内容做渐进模糊——模糊强度自上而下由最强衰减到零（垂直渐变，半径 24dp），再叠一层页面表面色 tint 保文字可读。顶栏不衬实色带、不做整条玻璃；渐进模糊带不是玻璃层（没有折射、不计玻璃层数上限）。
+            - 顶栏距边：子页共享顶栏 SubpageTopBar 的返回钮左距由 6dp 改到钮体距屏幕边缘 12dp（真机报太贴左边缘，与泥坛同病），右侧动作区同口径 12dp，同排动作钮间距定 8dp，一处改全子页生效。资源库系 MiuixPage 顶栏（miuix 大标题 TopAppBar）返回钮上去掉一层自设的 16dp 内边距——它叠在库槽位自带的 16dp 上实际成了 32dp，现与其余库顶栏页对齐。其余 miuix 库顶栏（一级页、长按导航条、重启作用域页）走库槽位默认 16dp，合标准未动。
+            - 对话框双钮：共享确认弹窗 GlassConfirmDialog 的取消/确认双钮不再走 miuix 库默认（高 40dp 量级、圆角 16dp），按 §11.5 定死高 48dp、圆角 24dp 全胶囊，等宽、间距 12dp 不变。
 
-            落点在共享骨架层统一实现：子页骨架 SubpageScaffold（通知中心、快服务、锁屏面板、图标日夜切换、长按导航条、关于、两处耳机详情页）、MiuixPage（掌盟/小黑盒/书旗/输入法/内联填充/小星/资源库系约 20 个子页，大标题栏折叠时模糊带跟着变矮）、一级页（系统/应用/设置）与重启作用域页、首页（大标题行钉在顶栏区，内容从其下滚过）。
-
-            红线照旧：顶栏里的玻璃圆钮（返回/重启/首页电源钮）保持独立玻璃钮、采样口径不变（只采页面底色层），不进渐进模糊的采样源——模糊带采的只有内容层；首页状态大卡、悬浮底栏等其他玻璃层零改动；不滚动的页面顶栏形态与滚动页一致。
+            顶栏渐进模糊（v1.11.40）与玻璃圆钮的采样口径零改动，本版只改几何与按钮规格。
 
             ### 装后须知
 
-            - 覆盖安装即可，无新增作用域、无需改设置。未真机验证，顶栏模糊的实际观感（衰减曲线、tint 浓度）以真机为准。
+            - 覆盖安装即可，无新增作用域、无需改设置。未真机验证，实际观感以真机为准。
           files: dist/*.apk

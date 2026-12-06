@@ -18,6 +18,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -409,10 +410,15 @@ fun GlassConfirmDialog(
                             .fillMaxWidth()
                             .padding(top = 20.dp),
                     ) {
+                        // 规范 11.5：对话框双钮高 48dp、圆角 24dp
+                        // 全胶囊、等宽、间距 12dp（不许被 miuix 库
+                        // 默认的 40dp 高 / 16dp 圆角带着走）。
                         TextButton(
                             text = cancelText,
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
+                            cornerRadius = 24.dp,
+                            minHeight = 48.dp,
                         )
                         Spacer(Modifier.width(12.dp))
                         TextButton(
@@ -420,6 +426,8 @@ fun GlassConfirmDialog(
                             onClick = onConfirm,
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                             modifier = Modifier.weight(1f),
+                            cornerRadius = 24.dp,
+                            minHeight = 48.dp,
                         )
                     }
                 }
@@ -535,14 +543,18 @@ fun SubpageTopBar(
                 onClick = onBack,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 6.dp),
+                    // 规范 11.5：首钮钮体距屏幕边缘 12dp（原 6dp
+                    // 真机被报太贴左边缘，与泥坛同病）。
+                    .padding(start = 12.dp),
             )
         }
         Row(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 6.dp),
+                // 规范 11.5：右侧同口径 12dp，同排动作钮间距 8dp。
+                .padding(end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             content = actions,
         )
     }
