@@ -1,29 +1,57 @@
 package io.github.yuxiximyxx.honortoolbox
 
+import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * 关于页：版本与来源致谢。魔方由小乐自己的几个单功能
@@ -38,6 +66,16 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * v1.11.23：「来源」名单逐条改成独立行，有仓库的条目可点，
  * 点击用浏览器打开对应仓库；LockPanel 原项目无公开仓库
  * （见 NOTICE），保持不可点并在行内注明。
+ *
+ * v1.11.39：按 Marea 关于页范式重做结构——头部 = 玻璃面板
+ * 托应用图标 + 应用名 + 版本号 + 「检查更新」主按钮（只查
+ * 自仓 Releases、直连 api.github.com，有新版就开 Release
+ * 页，不接第三方镜像、不在应用内下载）；其后是「简介」卡、
+ * 「项目」卡（项目地址 → 魔方仓库）、原「来源」卡，页脚
+ * 一行简介 + 版权行。不带任何他人项目的交流群/频道。
+ * 本页在主 Activity 里是栏外页、宿主没给它下发采样层，
+ * 故自带一层底色采样（[GlassBackdropHost]，跟随全应用
+ * 玻璃开关），玻璃关时头部面板回退实色。
  */
 /**
  * 来源名单一行（v1.11.23）：[url] 非空时整行可点，用浏览器
@@ -82,70 +120,80 @@ private fun SourceRow(
 @Composable
 internal fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    Scaffold(
-        containerColor = MiuixTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0.dp),
-        topBar = {
-            SubpageTopBar(
-                title = "关于",
-                onBack = onBack,
-            )
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState()),
-        ) {
+    val glass = remember { AppSettings.glassBar(context) }
+    val headerBackdrop = rememberLayerBackdrop()
+    GlassBackdropHost(
+        backdrop = if (glass) headerBackdrop else null,
+        background = MiuixTheme.colorScheme.surface,
+    ) {
+        Scaffold(
+            containerColor = MiuixTheme.colorScheme.surface,
+            contentWindowInsets = WindowInsets(0.dp),
+            topBar = {
+                SubpageTopBar(
+                    title = "关于",
+                    onBack = onBack,
+                )
+            },
+        ) { innerPadding ->
             Column(
                 modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 24.dp),
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState()),
             ) {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    ) {
-                        Text("魔方 MagicCube", fontSize = 17.sp)
-                        Text(
-                            "版本 ${BuildConfig.VERSION_NAME} · 为荣耀 MagicOS 做的功能合集，设置按使用场景分组，功能之间互不影响、可以单独开关。",
-                            fontSize = 13.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                    }
-                }
-                Card(
+                AboutHeader(context)
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                        .clickable {
-                            try {
-                                context.startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://github.com/Yuxiximyxx/MagicCube"),
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            } catch (t: Throwable) {
-                                // 无可用浏览器时静默，不影响本页其余内容
-                            }
-                        },
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 24.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    ) {
-                        Text("GitHub 仓库", fontSize = 15.sp)
+                    SectionTitle(
+                        text = "简介",
+                        insideMargin = PaddingValues(start = 4.dp, top = 4.dp),
+                    )
+                    Card(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            "github.com/Yuxiximyxx/MagicCube",
+                            "为荣耀 MagicOS 做的功能合集，设置按使用场景分组，功能之间互不影响、可以单独开关。",
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(top = 4.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                         )
                     }
-                }
-                SectionTitle(
+                    SectionTitle(
+                        text = "项目",
+                        insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
+                    )
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    try {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse("https://github.com/Yuxiximyxx/MagicCube"),
+                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    } catch (t: Throwable) {
+                                        // 无可用浏览器时静默，不影响本页其余内容
+                                    }
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        ) {
+                            Text("项目地址", fontSize = 16.sp)
+                            Text(
+                                "https://github.com/Yuxiximyxx/MagicCube",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                    SectionTitle(
                     text = "来源",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -223,7 +271,183 @@ internal fun AboutScreen(onBack: () -> Unit) {
                         )
                     }
                 }
+                    Spacer(Modifier.height(18.dp))
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "魔方 MagicCube · 为荣耀 MagicOS 做的功能合集",
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Copyright © 2026 Yuxiximyxx. All rights reserved.",
+                            fontSize = 11.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.8f),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+/**
+ * 关于页头部（v1.11.39，Marea 关于页范式）：玻璃面板托应用
+ * 图标（面板采样本页自带的底色层，玻璃关时回退实色）+
+ * 应用名 + 版本号 + 「检查更新」主按钮。检查更新只查自仓
+ * Releases（直连 api.github.com，不走任何镜像）：有新版
+ * Toast 提示并打开对应 Release 页，没有就提示已是最新，
+ * 失败提示稍后再试；不在应用内下载安装。
+ */
+@Composable
+private fun AboutHeader(context: Context) {
+    val backdrop = LocalPageBackdrop.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    val iconBitmap = remember(context) { appIconBitmap(context) }
+    val iconShape = RoundedCornerShape(26.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 36.dp, bottom = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(92.dp)
+                .then(
+                    if (backdrop != null) {
+                        Modifier
+                            .liquidGlass(backdrop, iconShape, liquidGlassTint())
+                            .clip(iconShape)
+                    } else {
+                        Modifier.background(
+                            MiuixTheme.colorScheme.surfaceContainerHigh,
+                            iconShape,
+                        )
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (iconBitmap != null) {
+                Image(
+                    bitmap = iconBitmap,
+                    contentDescription = null,
+                    modifier = Modifier.size(58.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = "魔方 MagicCube",
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Bold,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "版本 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = {
+                if (checking) return@Button
+                checking = true
+                scope.launch {
+                    val latest = withContext(Dispatchers.IO) { fetchLatestRelease() }
+                    checking = false
+                    when {
+                        latest == null ->
+                            Toast.makeText(context, "检查失败，请稍后再试", Toast.LENGTH_SHORT)
+                                .show()
+                        !isNewerVersion(latest.first, BuildConfig.VERSION_NAME) ->
+                            Toast.makeText(
+                                context,
+                                "已是最新版本 ${BuildConfig.VERSION_NAME}",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        else -> {
+                            Toast.makeText(
+                                context,
+                                "发现新版本 ${latest.first}，打开 Release 页",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                            try {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(latest.second))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            } catch (t: Throwable) {
+                                // 无可用浏览器时静默，提示已经给过
+                            }
+                        }
+                    }
+                }
+            },
+            colors = ButtonDefaults.buttonColorsPrimary(),
+            modifier = Modifier.width(200.dp),
+        ) {
+            Text(text = if (checking) "检查中…" else "检查更新")
+        }
+    }
+}
+
+/** 应用图标位图（自适应图标经 PackageManager 取回后画到画布上）。 */
+private fun appIconBitmap(context: Context): androidx.compose.ui.graphics.ImageBitmap? =
+    runCatching {
+        val drawable = context.packageManager.getApplicationIcon(context.packageName)
+        val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: 216
+        val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: 216
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, w, h)
+        drawable.draw(canvas)
+        bitmap.asImageBitmap()
+    }.getOrNull()
+
+/**
+ * 查自仓最新 Release：返回（版本号, Release 页地址），失败
+ * 返回 null。只直连 api.github.com 的 releases/latest（最
+ * 新正式版），不接第三方镜像。
+ */
+private fun fetchLatestRelease(): Pair<String, String>? = runCatching {
+    val connection = (URL(
+        "https://api.github.com/repos/Yuxiximyxx/MagicCube/releases/latest",
+    ).openConnection() as HttpURLConnection).apply {
+        connectTimeout = 8000
+        readTimeout = 8000
+        instanceFollowRedirects = true
+        setRequestProperty("User-Agent", "MagicCube")
+        setRequestProperty("Accept", "application/vnd.github+json")
+    }
+    try {
+        if (connection.responseCode !in 200..299) return@runCatching null
+        val o = JSONObject(connection.inputStream.bufferedReader().readText())
+        val tag = o.optString("tag_name", "")
+        if (tag.isBlank()) return@runCatching null
+        val pageUrl = o.optString("html_url", "")
+            .ifBlank { "https://github.com/Yuxiximyxx/MagicCube/releases" }
+        tag.removePrefix("v") to pageUrl
+    } finally {
+        connection.disconnect()
+    }
+}.getOrNull()
+
+/** 点分版本号比较：[latest] 比 [current] 新才返回 true。 */
+private fun isNewerVersion(latest: String, current: String): Boolean {
+    val l = latest.split('.').map { it.toIntOrNull() ?: 0 }
+    val c = current.split('.').map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(l.size, c.size)) {
+        val lv = l.getOrElse(i) { 0 }
+        val cv = c.getOrElse(i) { 0 }
+        if (lv != cv) return lv > cv
+    }
+    return false
 }

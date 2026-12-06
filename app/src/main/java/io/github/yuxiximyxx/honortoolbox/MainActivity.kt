@@ -434,9 +434,9 @@ private fun ToolboxHost(
     }
     // 作用域宿主数（v1.11.25 口径修正）：声明数组去重后
     // 去掉魔方自身——自身包名只是激活自检标记、不是任何
-    // 功能的 hook 宿主，不算「宿主」。数组 26 项 = 25 个
-    // 不同宿主包 + 自身 1 项（v1.11.28 起含微信/支付宝），
-    // 故此处显示 25。
+    // 功能的 hook 宿主，不算「宿主」。数组 27 项 = 26 个
+    // 不同宿主包 + 自身 1 项（v1.11.28 起含微信/支付宝，
+    // v1.11.39 起含小星记账本体），故此处显示 26。
     val scopeCount = remember {
         context.resources.getStringArray(R.array.xposedscope)
             .distinct()
@@ -2025,8 +2025,8 @@ private data class ScopeGroup(val title: String, val hosts: List<ScopeHost>)
 
 /**
  * 分组与宿主全清单。数据源 = 清单里的 xposedscope 全量
- * 26 项去掉魔方自身（自身包名只是激活自检标记、不是任何
- * 功能的 hook 宿主，不列），其余 25 个宿主按功能分组；同一
+ * 27 项去掉魔方自身（自身包名只是激活自检标记、不是任何
+ * 功能的 hook 宿主，不列），其余 26 个宿主按功能分组；同一
  * 宿主被多个功能用时在各组里都列（药师同款做法）：
  * - 通知中心主题：systemui 本体 + launcher 只读探针
  *   （ShadeClockHook 的两个分发分支）+ 控制中心进程的
@@ -2049,7 +2049,8 @@ private data class ScopeGroup(val title: String, val hosts: List<ScopeHost>)
  *   两个输入法（v1.8.0 起同组）+ 内联填充的系统框架与
  *   六个输入法（v1.11.0 起同组，微信/豆包与输入法玻璃共用
  *   一行、注记合并）+ 小星自动记账的微信与支付宝
- *   （v1.11.28 起同组并列，小星记账本体不 hook、不在此列）。
+ *   （v1.11.28 起同组并列）+ 小星记账本体（v1.11.39 起
+ *   同组并列，只读同步账户清单、不写入）。
  */
 private val SCOPE_GROUPS: List<ScopeGroup> = listOf(
     ScopeGroup(
@@ -2110,6 +2111,7 @@ private val SCOPE_GROUPS: List<ScopeGroup> = listOf(
             ScopeHost("com.iflytek.inputmethod", "内联填充"),
             ScopeHost("com.tencent.mm", "小星自动记账"),
             ScopeHost("com.eg.android.AlipayGphone", "小星自动记账"),
+            ScopeHost("com.cxincx.xxjz", "小星自动记账 · 账户同步（只读）"),
         ),
     ),
 )

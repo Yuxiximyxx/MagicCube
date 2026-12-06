@@ -154,6 +154,17 @@ object ConfirmDialog {
             "时间：现在（点记账的时刻）"
         }
 
+        // 磨砂质感（v1.11.39，规范 §9.5/§9.6）：此窗弹在宿主
+        // 进程内、真液态采样做不到，改走系统跨窗口模糊——
+        // 系统开关开着才给窗口加 blurBehind，ConfirmSheet 同
+        // 步切半透明磨砂填充 + 高光描边；系统不给模糊时全量
+        // 回退原来的实色卡（不黑屏/白屏，布局字段不动）。
+        val frosted = runCatching {
+            val wm = activity.getSystemService(android.content.Context.WINDOW_SERVICE)
+                as android.view.WindowManager
+            android.os.Build.VERSION.SDK_INT >= 31 && wm.isCrossWindowBlurEnabled
+        }.getOrDefault(false)
+
         val owners = DialogOwners()
         owners.savedStateController.performRestore(null)
         owners.registry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
@@ -179,6 +190,7 @@ object ConfirmDialog {
                     merchant = merchant,
                     timeLabel = timeLabel,
                     loanChild0 = loanChild,
+                    frosted = frosted,
                     onCancel = { dialog?.dismiss() },
                     onSubmit = { t, amt, category, child, account, account2, remark ->
                         val uri = ConfirmFlow.buildSchemeUri(
@@ -234,6 +246,15 @@ object ConfirmDialog {
             )
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            if (frosted) {
+                addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                if (android.os.Build.VERSION.SDK_INT >= 32) {
+                    attributes = attributes.apply {
+                        blurBehindRadius =
+                            (28 * activity.resources.displayMetrics.density).toInt()
+                    }
+                }
+            }
         }
         d.setOnDismissListener {
             runCatching { owners.registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) }
@@ -253,7 +274,10 @@ object ConfirmDialog {
         owners.registry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         owners.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         RemoteConfirmStore.mark(activity, "shown", type, amount, merchant, timeMillis, pageChannel)
-        DiagLog.log(activity, "confirm", "Dialog 直弹已展示：$type ¥$amount $merchant（通道 $channel）")
+        DiagLog.log(
+            activity, "confirm",
+            "Dialog 直弹已展示：$type ¥$amount $merchant（通道 $channel，磨砂模糊 ${if (frosted) "开" else "关（回退实色）"}）",
+        )
     }
 
     /**

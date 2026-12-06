@@ -25,7 +25,10 @@ import android.os.Bundle
  *   权限与开关都是模块自己的，在宿主进程发会挂在宿主名下；
  * - call("manual_ack")（v1.11.36）：控制中心磁贴主动触发时，
  *   正处在前台的那个宿主的 hook 侧回来应答一声（arg=来源），
- *   落到 [ManualScanBridge]，磁贴据此决定不补兜底提示。
+ *   落到 [ManualScanBridge]，磁贴据此决定不补兜底提示；
+ * - call("sync_accounts") / call("sync_fail")（v1.11.39）：
+ *   小星进程内的只读 hook 把读到的真实账户清单送回合并，
+ *   或把失败环节报回来记状态（只记状态、不动旧清单）。
  * 只收结构化字段，不提供任意读写。
  */
 class XiaoxingConfigProvider : ContentProvider() {
@@ -96,6 +99,33 @@ class XiaoxingConfigProvider : ContentProvider() {
                 // arg 是来源（wechat/alipay）；应答只记内存桥，
                 // 磁贴在同进程里查，不落盘。
                 ManualScanBridge.noteForegroundAck(arg ?: "")
+                null
+            }
+            ConfigStore.PROVIDER_METHOD_SYNC_ACCOUNTS -> {
+                // 小星进程只读 hook 读回的真实账户清单：整组
+                // 替换上次的同步分组，手动条目让位同名账户，
+                // 合并细则见 ConfigStore.applySyncedAccounts。
+                val groups = ConfigStore.syncedGroupsFromJson(
+                    extras?.getString(ConfigStore.KEY_SYNC_JSON),
+                )
+                if (groups.isEmpty()) {
+                    LogStore.append(ctx, "[sync] 收到空的同步清单，已忽略")
+                    return null
+                }
+                val merged = ConfigStore.applySyncedAccounts(ctx, groups)
+                LogStore.append(
+                    ctx,
+                    "[sync] 小星账户同步完成：${merged.syncCount} 个账户，" +
+                        "${groups.size} 个分组（${groups.joinToString("/") { it.name }}）",
+                )
+                Bundle().apply { putInt("count", merged.syncCount) }
+            }
+            ConfigStore.PROVIDER_METHOD_SYNC_FAIL -> {
+                // arg 是失败环节（class/box/query/fields/send）；
+                // 只记状态，旧清单一概不动。
+                val stage = arg?.takeIf { it.isNotBlank() } ?: return null
+                ConfigStore.applySyncFailure(ctx, stage)
+                LogStore.append(ctx, "[sync] 小星账户同步未成功，卡在 $stage 环节（详见诊断日志的字段转储）")
                 null
             }
             ConfigStore.PROVIDER_METHOD_BOOKED -> {

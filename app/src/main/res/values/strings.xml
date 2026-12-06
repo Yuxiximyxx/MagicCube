@@ -41,9 +41,11 @@
         <!-- 书旗净化（ShuqiPure 合入，v1.11.20） -->
         <item>com.shuqi.controller</item>
         <!-- 小星自动记账（XiaoxingAuto 合入，v1.11.28）：微信 +
-             支付宝（小星记账本体不 hook、不进作用域） -->
+             支付宝；小星记账本体 v1.11.39 起进作用域，只为只读
+             同步它的账户清单（不写入、入账仍走官方 Scheme） -->
         <item>com.tencent.mm</item>
         <item>com.eg.android.AlipayGphone</item>
+        <item>com.cxincx.xxjz</item>
         <!-- 输入法玻璃（MOS液态输入合入，v1.8.0）：微信输入法 + 豆包输入法 -->
         <item>com.tencent.wetype</item>
         <item>com.bytedance.android.doubaoime</item>

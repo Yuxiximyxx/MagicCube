@@ -1,6 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.xiaoxingauto
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,11 +26,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -57,9 +60,20 @@ import java.util.Locale
  * 两边的选择各自记住，切换方向不互相覆盖。商户记忆只作用
  * 于支出（记忆的下标本就记在支出清单里）。
  *
- * 账户清单直接整列铺开（不用嵌套滚动的小窗）：账户种子扩
- * 到 8 个后，180dp 的小窗要滚两屏才能选全，平铺在整页
- * 滚动里最稳。
+ * 账户选择器（v1.11.39 分组版）：账户改「分组 → 具体账户」
+ * 两级后，选择器与分类同构——分组标题下平铺该组账户，选
+ * 的是具体账户名。不用嵌套滚动的小窗，平铺在整页滚动里。
+ *
+ * 还款预选一致性（v1.11.39）：解析器给了方向建议
+ * （[loanChild0] 非空）时，初始类型强制落「借贷」，不采信
+ * 上游传来的 type0——文案与选中态从构造上不可能不一致；
+ * 提示行本身也改为按当前选中态派生：用户把类型/方向改走
+ * 后提示自动消失，不再挂着一句过时的「已预选」。
+ *
+ * [frosted]（v1.11.39）：宿主窗口已开系统跨窗口模糊时为
+ * true，卡片改半透明磨砂填充 + 高光描边（规范 §9.6）；
+ * 系统不给模糊时调用方传 false，保持原来的实色卡（回退
+ * 形态，布局与字段一律不动）。
  */
 @Composable
 fun ConfirmSheet(
@@ -70,10 +84,11 @@ fun ConfirmSheet(
     merchant: String,
     timeLabel: String,
     loanChild0: String? = null,
+    frosted: Boolean = false,
     onCancel: () -> Unit,
     onSubmit: (type: String, amount: Double, category: CategoryPair?, child: String?, account: String, account2: String?, remark: String) -> Unit,
 ) {
-    var type by remember { mutableStateOf(type0) }
+    var type by remember { mutableStateOf(if (loanChild0 != null) "借贷" else type0) }
     var amountText by remember {
         mutableStateOf(String.format(Locale.US, "%.2f", amount0))
     }
@@ -110,20 +125,38 @@ fun ConfirmSheet(
         if (type == "收入") incomePair = pair else expensePair = pair
     }
 
+    val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.35f))
+            .background(Color.Black.copy(alpha = if (frosted) 0.18f else 0.35f))
             .clickable { onCancel() },
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Card(
+        // 外层 Box 承载高光描边覆盖层：border 不能写进 Card
+        // 自己的 modifier——BasicCard 的 background 在其后
+        // 绘制、会盖住先画的边框，所以描边单独叠在卡片之上
+        // （不接点击，命中仍落在卡片与按钮上）。
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp)
-                .clickable(enabled = false) {},
+                .padding(12.dp),
         ) {
-            Column(
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = false) {},
+                colors = if (frosted) {
+                    CardDefaults.defaultColors(
+                        color = MiuixTheme.colorScheme.surfaceContainer
+                            .copy(alpha = if (dark) 0.72f else 0.78f),
+                        contentColor = MiuixTheme.colorScheme.onSurfaceContainer,
+                    )
+                } else {
+                    CardDefaults.defaultColors()
+                },
+            ) {
+                Column(
                 modifier = Modifier
                     .padding(16.dp)
                     .verticalScroll(rememberScrollState()),
@@ -141,7 +174,7 @@ fun ConfirmSheet(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                if (loanChild0 != null) {
+                if (loanChild0 != null && type == "借贷" && loanDirection == loanChild0) {
                     Text(
                         text = "识别为还款类账单，已预选借贷 · $loanChild0（类型可改）",
                         fontSize = 13.sp,
@@ -216,8 +249,8 @@ fun ConfirmSheet(
                         hint = null,
                     ) { expanded = if (expanded == "acc") null else "acc" }
                     if (expanded == "acc") {
-                        AccountList(
-                            accounts = config.accounts,
+                        AccountGroupList(
+                            groups = config.accountGroups,
                             selected = account,
                         ) {
                             account = it
@@ -240,8 +273,8 @@ fun ConfirmSheet(
                         hint = null,
                     ) { expanded = if (expanded == "acc") null else "acc" }
                     if (expanded == "acc") {
-                        AccountList(
-                            accounts = config.accounts,
+                        AccountGroupList(
+                            groups = config.accountGroups,
                             selected = account,
                         ) {
                             account = it
@@ -254,8 +287,8 @@ fun ConfirmSheet(
                         hint = null,
                     ) { expanded = if (expanded == "acc2") null else "acc2" }
                     if (expanded == "acc2") {
-                        AccountList(
-                            accounts = config.accounts,
+                        AccountGroupList(
+                            groups = config.accountGroups,
                             selected = account2,
                         ) {
                             account2 = it
@@ -279,8 +312,8 @@ fun ConfirmSheet(
                         hint = null,
                     ) { expanded = if (expanded == "acc") null else "acc" }
                     if (expanded == "acc") {
-                        AccountList(
-                            accounts = config.accounts,
+                        AccountGroupList(
+                            groups = config.accountGroups,
                             selected = account,
                         ) {
                             account = it
@@ -362,6 +395,18 @@ fun ConfirmSheet(
                         Text(text = "记账")
                     }
                 }
+                }
+            }
+            if (frosted) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .border(
+                            1.dp,
+                            Color.White.copy(alpha = if (dark) 0.22f else 0.55f),
+                            androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                        ),
+                )
             }
         }
     }
@@ -464,19 +509,29 @@ private fun ParentRow(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * 账户选择清单：配置里的全部账户整列平铺。确认卡本身就在
- * 整页滚动里，平铺不会出现「小窗里再滚一层」的嵌套滚动，
- * 账户再多也一目了然、不会被截断。
+ * 账户选择清单（v1.11.39 分组版，与分类选择器同构）：按
+ * 分组标题平铺该组的具体账户，空组不显示。确认卡本身就在
+ * 整页滚动里，平铺不会出现「小窗里再滚一层」的嵌套滚动。
+ * 选的是具体账户名——与小星里的名字一致才能落对账。
  */
 @Composable
-private fun AccountList(
-    accounts: List<String>,
+private fun AccountGroupList(
+    groups: List<AccountGroup>,
     selected: String,
     onPick: (String) -> Unit,
 ) {
     Column {
-        for (acc in accounts) {
-            OptionRow(text = acc, selected = acc == selected) { onPick(acc) }
+        for (g in groups) {
+            if (g.accounts.isEmpty()) continue
+            Text(
+                text = g.name,
+                fontSize = 13.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 2.dp),
+            )
+            for (acc in g.accounts) {
+                OptionRow(text = acc, selected = acc == selected) { onPick(acc) }
+            }
         }
     }
 }

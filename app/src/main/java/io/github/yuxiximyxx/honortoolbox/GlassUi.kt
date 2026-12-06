@@ -2,6 +2,9 @@ package io.github.yuxiximyxx.honortoolbox
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -11,6 +14,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -33,19 +38,32 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.fastCoerceAtMost
+import androidx.compose.ui.util.fastFirstOrNull
+import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -53,7 +71,14 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.tanh
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -123,11 +148,17 @@ fun liquidGlassTint(): Color {
     }
 }
 
-/** LIQUID 档效果链（与悬浮底栏外壳逐参数一致），[tint] 画在采样纹理之上、内容之下。 */
+/**
+ * LIQUID 档效果链（与悬浮底栏外壳逐参数一致），[tint] 画在
+ * 采样纹理之上、内容之下。[layerBlock] 可选地图层变换
+ * （玻璃圆钮的拖拽形变用，见 [GlassActionButton]）：作用在
+ * 玻璃的绘制图层上，采样源仍是页面底色层、不受影响。
+ */
 fun Modifier.liquidGlass(
     backdrop: LayerBackdrop,
     shape: Shape,
     tint: Color,
+    layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
 ): Modifier = drawBackdrop(
     backdrop = backdrop,
     shape = { shape },
@@ -142,8 +173,48 @@ fun Modifier.liquidGlass(
     },
     highlight = { Highlight(alpha = 0.85f) },
     shadow = { null },
+    layerBlock = layerBlock,
     onDrawSurface = { drawRect(tint) },
 )
+
+/**
+ * 拖拽形变状态（v1.11.39）：移植 Marea（Kyant catalog 的
+ * InteractiveHighlight 同款参数）——按下时 pressProgress
+ * 以 spring(0.5, 300) 涨到 1，拖动时记录指针相对按下点
+ * 的偏移 [offset]（位置动画直接 snap 跟手），松手后偏移
+ * 以同一弹簧回到按下点、pressProgress 落回 0，形变随之
+ * 回弹。只管动画值，手势与图层数学在 [GlassActionButton]。
+ */
+private class DragDeformState(private val animationScope: CoroutineScope) {
+    private val pressSpec = spring<Float>(0.5f, 300f, 0.001f)
+    private val positionSpec = spring(0.5f, 300f, Offset.VisibilityThreshold)
+    private val pressAnim = Animatable(0f, 0.001f)
+    private val positionAnim =
+        Animatable(Offset.Zero, Offset.VectorConverter, Offset.VisibilityThreshold)
+    private var startPosition = Offset.Zero
+
+    val pressProgress: Float get() = pressAnim.value
+    val offset: Offset get() = positionAnim.value - startPosition
+
+    fun press(position: Offset) {
+        startPosition = position
+        animationScope.launch {
+            launch { pressAnim.animateTo(1f, pressSpec) }
+            launch { positionAnim.snapTo(startPosition) }
+        }
+    }
+
+    fun dragTo(position: Offset) {
+        animationScope.launch { positionAnim.snapTo(position) }
+    }
+
+    fun release() {
+        animationScope.launch {
+            launch { pressAnim.animateTo(0f, pressSpec) }
+            launch { positionAnim.animateTo(startPosition, positionSpec) }
+        }
+    }
+}
 
 /**
  * 单独的悬浮玻璃圆钮（规范 9.2 顶栏动作按钮）：48dp 触控、
@@ -151,12 +222,20 @@ fun Modifier.liquidGlass(
  * 原生 IconButton（玻璃关/无采样供给时与旧版一致）。
  * 只做按钮本身，绝不带横贯顶栏。
  *
- * 按压反馈（规范 9.7，v1.11.38）：本钮是固定钮、不可拖
- * 动，不做拖拽形变；只补轻量按压反馈——按下整体微缩到
- * 0.88、松手弹簧回弹，与拖拽形变分开。缩放走
- * graphicsLayer 只作用于渲染层，48dp 占位尺寸不变；采
- * 样源仍是页面底色层，缩放不影响采样（红线照旧）。回
- * 退路径的原生 IconButton 自带按压态，不另加。
+ * 原地拖拽形变（规范 9.7，v1.11.39 换掉 v1.11.38 的均匀
+ * 缩放按压反馈，配方照 Marea 历史页悬浮钮 /
+ * LiquidGlassSurface）：钮的布局占位不动，手指在钮上按住
+ * 拖动时——按下进度先把钮整体放大（1 + 4dp/高 × 进度），
+ * 拖动偏移经 tanh 阻尼换算成微位移（导数 0.05、封顶钮
+ * 尺寸，肉眼是「被手指黏住」而非跟着跑），再按偏移方向
+ * 做方向性拉伸：沿拖动轴的那一维额外放大
+ * （4dp/高 × |cos/sin(方向角) × 该轴偏移/最大边|，另一维
+ * 不动），松手弹簧回弹。同一套图层变换同时喂给玻璃底板
+ * 的 drawBackdrop layerBlock 与图标层，透镜折射跟着一起
+ * 形变。点击在手势里手动判定：总位移超过 touchSlop 视
+ * 为拖拽、不触发点击；普通点按照常触发。采样源仍是页面
+ * 底色层，形变只作用于绘制图层（红线照旧）。回退路径
+ * 的原生 IconButton 自带按压态，不另加。
  */
 @Composable
 fun GlassActionButton(
@@ -169,30 +248,77 @@ fun GlassActionButton(
         IconButton(onClick = onClick, modifier = modifier) { content() }
         return
     }
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 600f),
-        label = "glassActionPressScale",
-    )
+    val animationScope = rememberCoroutineScope()
+    val deform = remember(animationScope) { DragDeformState(animationScope) }
+    val deformLayer: GraphicsLayerScope.() -> Unit = {
+        val width = size.width
+        val height = size.height
+        val progress = deform.pressProgress
+        val scale = lerp(1f, 1f + 4.dp.toPx() / height, progress)
+        val maxOffset = size.minDimension
+        val initialDerivative = 0.05f
+        val offset = deform.offset
+        translationX = maxOffset * tanh(initialDerivative * offset.x / maxOffset)
+        translationY = maxOffset * tanh(initialDerivative * offset.y / maxOffset)
+        val maxDragScale = 4.dp.toPx() / height
+        val offsetAngle = atan2(offset.y, offset.x)
+        scaleX = scale +
+            maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension) *
+            (width / height).fastCoerceAtMost(1f)
+        scaleY = scale +
+            maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) *
+            (height / width).fastCoerceAtMost(1f)
+    }
     Box(
         modifier = modifier
             .size(48.dp)
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                onClick { onClick(); true }
             }
-            .liquidGlass(backdrop, CircleShape, liquidGlassTint())
-            .clip(CircleShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                onClick = onClick,
-            ),
+            .pointerInput(onClick) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    deform.press(down.position)
+                    var dragged = false
+                    var lastChange: PointerInputChange? = null
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.fastFirstOrNull { it.id == down.id }
+                        if (change == null) break
+                        lastChange = change
+                        if (!change.pressed) break
+                        change.consume()
+                        deform.dragTo(change.position)
+                        if ((change.position - down.position).getDistance() >
+                            viewConfiguration.touchSlop
+                        ) {
+                            dragged = true
+                        }
+                    }
+                    deform.release()
+                    if (lastChange?.changedToUpIgnoreConsumed() == true && !dragged) {
+                        onClick()
+                    }
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
-        content()
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .liquidGlass(backdrop, CircleShape, liquidGlassTint(), deformLayer)
+                .clip(CircleShape),
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer(deformLayer),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
     }
 }
 

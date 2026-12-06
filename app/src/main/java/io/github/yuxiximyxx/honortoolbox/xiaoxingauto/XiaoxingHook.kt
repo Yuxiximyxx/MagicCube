@@ -27,9 +27,11 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
  *   页不发通知，通知通道抓不到）。
  *
  * 两条通道命中后都经 [ConfirmLauncher] 拉起确认窗，去重
- * 共用同一套。不 hook 小星记账（它有百度加固，且官方
- * Scheme 已够用）。配置走 [ConfigStore] 的进程内缓存 +
- * 后台异步刷新（数据源是魔方镜像偏好、经
+ * 共用同一套。抓账不 hook 小星记账（入账走官方 Scheme 已
+ * 够用）；v1.11.39 起小星进程另有只读账户同步
+ * [XiaoxingAccountSync]，只读它的账户清单、不写入，与本
+ * 类的抓账通道互不相干。配置走 [ConfigStore] 的进程内
+ * 缓存 + 后台异步刷新（数据源是魔方镜像偏好、经
  * [XiaoxingConfigProvider] 直供），回调里不做同步跨进程
  * 调用。
  *

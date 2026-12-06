@@ -9,6 +9,21 @@ import org.json.JSONObject
 /** 一对分类：[parent] 大类、[child] 小类（小类必须在小星记账里已存在）。 */
 data class CategoryPair(val parent: String, val child: String)
 
+/**
+ * 账户分组（v1.11.39）：小星记账的账户是「类型分组 → 具体
+ * 账户」两级（信用账户/储蓄卡/网络账户…，组内才是建设银行
+ * 储蓄卡这种具体卡），模块账户模型对齐成同一结构，确认窗
+ * 才能选到具体哪张卡。[synced]=true 的分组来自小星账户
+ * 同步（只读 hook 读回，见 [XiaoxingAccountSync]），内容以
+ * 小星为准、设置页里不可改；手动分组 synced=false，用户
+ * 自由增删改。
+ */
+data class AccountGroup(
+    val name: String,
+    val accounts: List<String> = emptyList(),
+    val synced: Boolean = false,
+)
+
 /** 把「大类 → 小类列表」摊平成 CategoryPair 清单，顺序即树序。 */
 private fun categoryTree(vararg groups: Pair<String, List<String>>): List<CategoryPair> =
     groups.flatMap { (parent, children) -> children.map { CategoryPair(parent, it) } }
@@ -33,9 +48,20 @@ data class Config(
     val alipayEnabled: Boolean = true,
     /** 账单页识别通道（v1.0.1）：打开支付成功页/账单详情页时抓页面文本识别。 */
     val billPageEnabled: Boolean = true,
-    val accounts: List<String> = DEFAULT_ACCOUNTS,
+    /** 账户分组清单（v1.11.39 取代扁平 accounts；摊平视图见 [accounts]）。 */
+    val accountGroups: List<AccountGroup> = DEFAULT_ACCOUNT_GROUPS,
     val wechatAccount: String = DEFAULT_WECHAT_ACCOUNT,
     val alipayAccount: String = DEFAULT_ALIPAY_ACCOUNT,
+    /**
+     * 小星账户同步状态（v1.11.39）：[syncMillis] 最近一次
+     * 同步成功落盘的时刻、[syncCount] 同步到的账户总数；
+     * [syncStage] 最近一次同步失败卡住的环节（class/box/
+     * query/fields/send 之一），成功或从未尝试时为空。设置
+     * 页账户区的同步状态行读这三个字段。
+     */
+    val syncMillis: Long = 0,
+    val syncCount: Int = 0,
+    val syncStage: String = "",
     /**
      * 账户种子补齐标记（v1.11.35）：false 表示这份存档还是
      * 旧种子（只有微信钱包/支付宝/现金），[ConfigStore.read]
@@ -51,6 +77,14 @@ data class Config(
     /** 商户名 → 分类的下标（支出 categories 列表内），-1 表示无记忆。 */
     val merchantMemory: Map<String, Int> = emptyMap(),
 ) {
+    /**
+     * 全部账户名摊平（分组顺序、组内顺序，同名只留第一个）。
+     * 默认账户校验、自检等不关心分组的消费方继续用它；关心
+     * 分组的（确认窗选择器、设置页编辑）直接用 [accountGroups]。
+     */
+    val accounts: List<String>
+        get() = accountGroups.flatMap { it.accounts }.distinct()
+
     fun categoryForMerchant(merchant: String): CategoryPair? {
         val idx = merchantMemory[merchant] ?: return null
         return categories.getOrNull(idx)
@@ -81,6 +115,29 @@ data class Config(
         )
         const val DEFAULT_WECHAT_ACCOUNT = "微信钱包"
         const val DEFAULT_ALIPAY_ACCOUNT = "支付宝"
+
+        /** 老存档的扁平清单迁入分组模型时落进的分组名。 */
+        const val LEGACY_GROUP_NAME = "常用"
+
+        /**
+         * 默认账户分组种子（v1.11.39）：分组名与顺序按小星
+         * 记账账户页的内置类型（信用账户/现金/储蓄卡/网络
+         * 账户/投资账户/储值卡/虚拟账户/借贷，资源数组
+         * account_type_name 实证）；组内先放最常见的账户名，
+         * 具体卡名（建设银行储蓄卡等）模块无从知道，靠小星
+         * 账户同步读回或用户在设置页对齐。储值卡/虚拟账户/
+         * 借贷三组默认空组，只占结构位。
+         */
+        val DEFAULT_ACCOUNT_GROUPS: List<AccountGroup> = listOf(
+            AccountGroup("信用账户", listOf("信用卡", "花呗", "京东白条")),
+            AccountGroup("现金", listOf("现金")),
+            AccountGroup("储蓄卡", listOf("储蓄卡")),
+            AccountGroup("网络账户", listOf("微信钱包", "支付宝", "余额宝", "零钱通")),
+            AccountGroup("投资账户", listOf("微信理财通", "基金")),
+            AccountGroup("储值卡", emptyList()),
+            AccountGroup("虚拟账户", emptyList()),
+            AccountGroup("借贷", emptyList()),
+        )
 
         /**
          * 支出默认分类树（v1.0.8 换成小星记账的默认分类）：
@@ -148,6 +205,16 @@ object ConfigStore {
     // 收到后先经 call("manual_ack") 回模块进程应答，磁贴据此
     // 决定要不要自己补「未检测到账单页」的兜底提示。
     const val PROVIDER_METHOD_MANUAL_ACK = "manual_ack"
+
+    // v1.11.39：小星账户同步。小星进程内的只读 hook 每次启动
+    // 后读一次它的真实账户清单，经 call("sync_accounts") 送
+    // 回（extras 里 KEY_SYNC_JSON 是 [{group,name}] 数组）；
+    // 读失败经 call("sync_fail") 报环节（arg=stage），模块侧
+    // 只记状态、保留旧清单，绝不因同步失败动用户数据。
+    const val PROVIDER_METHOD_SYNC_ACCOUNTS = "sync_accounts"
+    const val PROVIDER_METHOD_SYNC_FAIL = "sync_fail"
+    const val KEY_SYNC_JSON = "syncJson"
+
     const val ACTION_MANUAL_SCAN = "io.github.yuxiximyxx.honortoolbox.xiaoxingauto.MANUAL_SCAN"
     const val PERMISSION_CONFIG = "io.github.yuxiximyxx.honortoolbox.permission.CONFIG"
 
@@ -174,16 +241,54 @@ object ConfigStore {
         o.put("wechat", c.wechatEnabled)
         o.put("alipay", c.alipayEnabled)
         o.put("billPage", c.billPageEnabled)
+        // 分组是 v1.11.39 起的权威结构；扁平 accounts 照旧
+        // 一并写出，老版本读到也不至于丢账户（降级兼容）。
         o.put("accounts", JSONArray(c.accounts))
+        o.put("accountGroups", groupsToJson(c.accountGroups))
         o.put("wxAccount", c.wechatAccount)
         o.put("aliAccount", c.alipayAccount)
         o.put("accountsSeedV2", c.accountsSeedV2)
+        o.put("syncMillis", c.syncMillis)
+        o.put("syncCount", c.syncCount)
+        o.put("syncStage", c.syncStage)
         o.put("categories", pairsToJson(c.categories))
         o.put("incomeCategories", pairsToJson(c.incomeCategories))
         val mm = JSONObject()
         for ((k, v) in c.merchantMemory) mm.put(k, v)
         o.put("merchant", mm)
         return o.toString()
+    }
+
+    private fun groupsToJson(groups: List<AccountGroup>): JSONArray {
+        val arr = JSONArray()
+        for (g in groups) {
+            arr.put(
+                JSONObject()
+                    .put("name", g.name)
+                    .put("synced", g.synced)
+                    .put("accounts", JSONArray(g.accounts)),
+            )
+        }
+        return arr
+    }
+
+    private fun groupsFromJson(o: JSONObject): List<AccountGroup>? {
+        val arr = o.optJSONArray("accountGroups") ?: return null
+        val out = ArrayList<AccountGroup>()
+        for (i in 0 until arr.length()) {
+            val g = arr.optJSONObject(i) ?: continue
+            val name = g.optString("name")
+            if (name.isBlank()) continue
+            val accs = ArrayList<String>()
+            val accArr = g.optJSONArray("accounts")
+            if (accArr != null) {
+                for (j in 0 until accArr.length()) {
+                    accArr.optString(j).takeIf { it.isNotBlank() }?.let { accs.add(it) }
+                }
+            }
+            out.add(AccountGroup(name, accs, g.optBoolean("synced", false)))
+        }
+        return out
     }
 
     private fun pairsToJson(pairs: List<CategoryPair>): JSONArray {
@@ -231,15 +336,28 @@ object ConfigStore {
                     mm[k] = mmObj.optInt(k, -1)
                 }
             }
+            // 分组结构优先；没有分组键的老存档（v1.11.38 及
+            // 更早、含独立版导入的 JSON）把扁平清单原样迁进
+            // 「常用」分组，名字与顺序不动。
+            val groups = groupsFromJson(o)
+                ?: listOf(
+                    AccountGroup(
+                        Config.LEGACY_GROUP_NAME,
+                        if (accounts.isEmpty()) Config.DEFAULT_ACCOUNTS else accounts,
+                    ),
+                )
             Config(
                 enabled = o.optBoolean("enabled", true),
                 wechatEnabled = o.optBoolean("wechat", true),
                 alipayEnabled = o.optBoolean("alipay", true),
                 billPageEnabled = o.optBoolean("billPage", true),
-                accounts = if (accounts.isEmpty()) Config.DEFAULT_ACCOUNTS else accounts,
+                accountGroups = groups,
                 wechatAccount = o.optString("wxAccount", Config.DEFAULT_WECHAT_ACCOUNT),
                 alipayAccount = o.optString("aliAccount", Config.DEFAULT_ALIPAY_ACCOUNT),
                 accountsSeedV2 = o.optBoolean("accountsSeedV2", false),
+                syncMillis = o.optLong("syncMillis", 0),
+                syncCount = o.optInt("syncCount", 0),
+                syncStage = o.optString("syncStage", ""),
                 categories = if (cats.isEmpty()) Config.DEFAULT_CATEGORIES else cats,
                 incomeCategories =
                     if (incomeCats.isEmpty()) Config.DEFAULT_INCOME_CATEGORIES else incomeCats,
@@ -255,21 +373,110 @@ object ConfigStore {
     fun read(context: Context): Config {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_CONFIG, null)
-        val config = fromJson(raw)
-        // 账户种子一次性补齐（v1.11.35）：旧存档（种子只有
-        // 三个账户）把缺失的默认账户追加到清单末尾并落盘，
-        // 用户已有的账户、顺序与默认账户选择一概不动；补过
-        // 一次后打标记，用户之后删掉的账户不会被塞回来。
+        var config = fromJson(raw)
+        // 账户种子一次性补齐（v1.11.35 口径，v1.11.39 搬到
+        // 分组上）：旧存档缺失的默认账户名补进「常用」分组
+        // （没有就落到第一个手动分组），用户已有的账户、顺
+        // 序与默认账户选择一概不动；补过一次后打标记，用户
+        // 之后删掉的账户不会被塞回来。老存档（无分组键）也
+        // 借这次落盘顺手写成新格式。
+        val legacyArchive = raw != null && !raw.contains("\"accountGroups\"")
         if (!config.accountsSeedV2) {
             val missing = Config.DEFAULT_ACCOUNTS.filter { it !in config.accounts }
-            val merged = config.copy(
-                accounts = config.accounts + missing,
-                accountsSeedV2 = true,
-            )
-            save(context, merged)
-            return merged
+            if (missing.isNotEmpty()) {
+                config = config.copy(accountGroups = appendToManualGroup(config.accountGroups, missing))
+            }
+            config = config.copy(accountsSeedV2 = true)
+            save(context, config)
+        } else if (legacyArchive) {
+            save(context, config)
         }
         return config
+    }
+
+    /** 把账户名追加进「常用」分组；没有「常用」时用第一个手动分组，再没有就新建「常用」。 */
+    private fun appendToManualGroup(
+        groups: List<AccountGroup>,
+        names: List<String>,
+    ): List<AccountGroup> {
+        if (names.isEmpty()) return groups
+        val target = groups.indexOfFirst { it.name == Config.LEGACY_GROUP_NAME && !it.synced }
+            .takeIf { it >= 0 }
+            ?: groups.indexOfFirst { !it.synced }
+        if (target < 0) return groups + AccountGroup(Config.LEGACY_GROUP_NAME, names)
+        return groups.mapIndexed { i, g ->
+            if (i == target) g.copy(accounts = g.accounts + names.filter { it !in g.accounts }) else g
+        }
+    }
+
+    // ---------- 小星账户同步（v1.11.39，Provider 落点） ----------
+
+    /** 同步失败只记环节：旧的同步数据与手动清单都保留，设置页状态行据此显示未同步原因。 */
+    fun applySyncFailure(context: Context, stage: String) {
+        val c = read(context)
+        if (c.syncStage != stage) save(context, c.copy(syncStage = stage))
+    }
+
+    /**
+     * 同步成功合并：[synced] 是小星里读回的分组（以小星为
+     * 准，整组替换上一次的同步分组）；手动分组保留，但与
+     * 同步账户同名的手动条目让位（同一个账户只在一处出
+     * 现，它现在归到小星的真实分组里），因此变空的手动分
+     * 组随之去掉。默认账户若被合并挪走，按「微信钱包/支付
+     * 宝优先、否则第一个账户」重新指认。
+     */
+    fun applySyncedAccounts(context: Context, synced: List<AccountGroup>): Config {
+        val c = read(context)
+        val syncedNames = synced.flatMap { it.accounts }.toSet()
+        val manual = c.accountGroups
+            .filter { !it.synced }
+            .map { g -> g.copy(accounts = g.accounts.filter { it !in syncedNames }) }
+            .filter { it.accounts.isNotEmpty() }
+        var merged = c.copy(
+            accountGroups = synced + manual,
+            syncMillis = System.currentTimeMillis(),
+            syncCount = syncedNames.size,
+            syncStage = "",
+        )
+        val flat = merged.accounts
+        if (merged.wechatAccount !in flat) {
+            merged = merged.copy(
+                wechatAccount = flat.firstOrNull { it == Config.DEFAULT_WECHAT_ACCOUNT }
+                    ?: flat.firstOrNull() ?: merged.wechatAccount,
+            )
+        }
+        if (merged.alipayAccount !in flat) {
+            merged = merged.copy(
+                alipayAccount = flat.firstOrNull { it == Config.DEFAULT_ALIPAY_ACCOUNT }
+                    ?: flat.firstOrNull() ?: merged.alipayAccount,
+            )
+        }
+        save(context, merged)
+        return merged
+    }
+
+    /** 解析 hook 侧送回的同步清单 JSON：[{"group":"储蓄卡","name":"建设银行储蓄卡"},…]，顺序即小星顺序。 */
+    fun syncedGroupsFromJson(text: String?): List<AccountGroup> {
+        if (text.isNullOrBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(text)
+            val order = ArrayList<String>()
+            val byGroup = LinkedHashMap<String, ArrayList<String>>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val group = o.optString("group").ifBlank { "未分组" }
+                val name = o.optString("name")
+                if (name.isBlank()) continue
+                val list = byGroup.getOrPut(group) {
+                    order.add(group)
+                    ArrayList()
+                }
+                if (name !in list) list.add(name)
+            }
+            order.map { AccountGroup(it, byGroup[it].orEmpty(), synced = true) }
+        } catch (t: Throwable) {
+            emptyList()
+        }
     }
 
     fun save(context: Context, config: Config) {

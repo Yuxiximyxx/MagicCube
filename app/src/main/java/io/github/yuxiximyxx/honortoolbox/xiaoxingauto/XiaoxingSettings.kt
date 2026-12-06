@@ -104,15 +104,20 @@ internal fun XiaoxingScreen(
             onBack = onBack,
             actions = {
                 RestartScopeAction(
-                    hosts = listOf("com.tencent.mm", "com.eg.android.AlipayGphone"),
-                    label = "微信 / 支付宝",
+                    hosts = listOf(
+                        "com.tencent.mm",
+                        "com.eg.android.AlipayGphone",
+                        "com.cxincx.xxjz",
+                    ),
+                    label = "微信 / 支付宝 / 小星记账",
                 )
             },
         ) {
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Text(
-                        "识别微信/支付宝的付款通知与账单详情页，弹确认窗选好分类账户后，经小星记账官方 URL Scheme 入账（不 hook 小星本体）。" +
+                        "识别微信/支付宝的付款通知与账单详情页，弹确认窗选好分类账户后，经小星记账官方 URL Scheme 入账（不往小星里写任何数据）。" +
+                            "v1.11.39 起会只读同步小星记账的账户清单到本页（打开小星一次即同步，读不到就用手动清单）。" +
                             "装好本版后请停用独立版 XiaoxingAuto，避免双重 hook；独立版的账户、分类与商户记忆会在首次打开本页时尝试自动导入一次（独立版还装着才读得到）。",
                         modifier = Modifier.padding(16.dp),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -214,14 +219,14 @@ internal fun XiaoxingScreen(
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Text(
-                        text = "1. 在 LSPosed 里给魔方勾选作用域「微信」和「支付宝」（本版新增），然后强停一次微信和支付宝（或用本页右上角按钮重启作用域）；\n" +
+                        text = "1. 在 LSPosed 里给魔方勾选作用域「微信」「支付宝」和「小星记账」（小星记账是 v1.11.39 新增，只为只读同步它的账户清单），然后强停一次这三个应用（或用本页右上角按钮重启作用域）；\n" +
                             "2. 在小星记账「设置 → 扩展功能」里开启 URL Scheme（入账走小星官方接口，不开记不进去）；\n" +
-                            "3. 分类已按小星默认分类预置；账户名和分类名要与小星里一模一样——小类和账户名必须在小星里已存在，对不上小星会拒绝入账，不符的在本页改；\n" +
+                            "3. 分类已按小星默认分类预置；账户优先用打开小星后自动同步回来的清单，同步不到时靠本页手动清单对齐。账户名和分类名要与小星里一模一样——小类和账户名必须在小星里已存在，对不上小星会拒绝入账，不符的在本页改；\n" +
                             "4. 付款后会弹确认窗（直接浮在微信/支付宝页面上，宿主在后台时才跳模块页面），选好分类账户点「记账」才入账，不会自动静默记；记完会有一条「已记账」通知（开了实况通知时按实况形式发出，短时展示后收进通知栏；没看到通知就看本页「通知权限」一栏的状态）；\n" +
                             "5. 除了付款当时的通知，打开微信/支付宝的账单详情页也会弹记账窗（账单页识别），可以补记以前漏掉的账，入账时间用账单上的交易时间；\n" +
                             "6. 防重复：通知里同一笔 2 分钟内只弹一次；同一笔账单记过后 24 小时内不再弹，弹窗取消后 1 小时内不再弹；退款和红包不自动记；\n" +
                             "7. 主动识别：账单页停留太久或自动识别没赶上时，下拉控制中心点「账单识别」磁贴可立即对当前页识别一次（磁贴需先在控制中心编辑界面里添加；与自动识别共用防重复，同一笔不会弹两次）。\n" +
-                            "注：模块不 hook 小星记账（它有加固），入账只走它的官方 xxjz://api/create 接口；小星没有回执，「已记账」通知表示入账请求已发出，最终以小星里的账目为准。",
+                            "注：入账只走小星官方 xxjz://api/create 接口、不往小星里写任何东西；对小星的 hook 只有只读账户同步一件事，读不到就静默回退手动清单。小星没有回执，「已记账」通知表示入账请求已发出，最终以小星里的账目为准。",
                         modifier = Modifier.padding(16.dp),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         style = MiuixTheme.textStyles.body2,
@@ -284,47 +289,69 @@ private fun CollapsibleCard(
 @Composable
 private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
     val context = LocalContext.current
-    var newAccount by remember { mutableStateOf("") }
     var pickFor by remember { mutableStateOf<String?>(null) }
+    var newGroupName by remember { mutableStateOf("") }
+
+    // 分组清单整体替换的统一出口：默认账户被删掉时自动改指
+    // 摊平清单的第一个（与旧扁平版同口径）。
+    fun replaceGroups(groups: List<AccountGroup>) {
+        var c = config.copy(accountGroups = groups)
+        val flat = c.accounts
+        if (flat.isNotEmpty()) {
+            if (c.wechatAccount !in flat) c = c.copy(wechatAccount = flat[0])
+            if (c.alipayAccount !in flat) c = c.copy(alipayAccount = flat[0])
+        }
+        persist(c)
+    }
 
     Column(modifier = Modifier.padding(vertical = 4.dp)) {
-        config.accounts.forEachIndexed { idx, acc ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = acc, fontSize = 15.sp, color = MiuixTheme.colorScheme.onSurface)
-                    val tags = ArrayList<String>()
-                    if (acc == config.wechatAccount) tags.add("微信默认")
-                    if (acc == config.alipayAccount) tags.add("支付宝默认")
-                    if (tags.isNotEmpty()) {
-                        Text(
-                            text = tags.joinToString(" · "),
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        // 同步状态行（v1.11.39）：读 Config 的同步三字段
+        Text(
+            text = when {
+                config.syncCount > 0 && config.syncMillis > 0 ->
+                    "账户同步：已同步 ${config.syncCount} 个账户 · " +
+                        SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(config.syncMillis)) +
+                        "。打开小星记账后自动刷新；标「小星同步」的分组以小星为准、不可改。"
+                config.syncStage.isNotEmpty() ->
+                    "账户同步：未成功（卡在「${config.syncStage}」环节），先用下面的手动清单；" +
+                        "卡点详情看诊断日志的 [sync] 行。"
+                else ->
+                    "账户同步：打开小星记账后，会自动把它的账户清单同步到这里。"
+            },
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        Text(
+            text = "说明：同步读不到小星内部数据时，账户只能靠下面的种子与手动清单对齐；" +
+                "账户名必须与小星里一模一样，对不上小星会拒绝入账。",
+            fontSize = 12.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+        )
+
+        config.accountGroups.forEachIndexed { gi, group ->
+            AccountGroupEditor(
+                group = group,
+                config = config,
+                onReplaceGroup = { next ->
+                    replaceGroups(
+                        config.accountGroups.toMutableList().also { it[gi] = next },
+                    )
+                },
+                onRemoveGroup = {
+                    if (config.accounts.size - group.accounts.size < 1) {
+                        Toast.makeText(context, "至少保留一个账户", Toast.LENGTH_SHORT).show()
+                    } else {
+                        replaceGroups(
+                            config.accountGroups.toMutableList().also { it.removeAt(gi) },
                         )
                     }
-                }
-                TextButton(
-                    text = "删除",
-                    onClick = {
-                        if (config.accounts.size <= 1) {
-                            Toast.makeText(context, "至少保留一个账户", Toast.LENGTH_SHORT).show()
-                        } else {
-                            val next = config.accounts.toMutableList()
-                            next.removeAt(idx)
-                            var c = config.copy(accounts = next)
-                            if (c.wechatAccount !in next) c = c.copy(wechatAccount = next[0])
-                            if (c.alipayAccount !in next) c = c.copy(alipayAccount = next[0])
-                            persist(c)
-                        }
-                    },
-                )
-            }
+                },
+            )
         }
+
+        // 新增分组（手动组）
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -332,21 +359,24 @@ private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextField(
-                value = newAccount,
-                onValueChange = { newAccount = it },
-                label = "新账户名（与小星里一致）",
+                value = newGroupName,
+                onValueChange = { newGroupName = it },
+                label = "新分组名",
                 modifier = Modifier.weight(1f),
                 singleLine = true,
             )
             Spacer(modifier = Modifier.width(8.dp))
             Button(onClick = {
-                val name = newAccount.trim()
-                if (name.isNotEmpty() && name !in config.accounts) {
-                    persist(config.copy(accounts = config.accounts + name))
-                    newAccount = ""
+                val name = newGroupName.trim()
+                if (name.isNotEmpty() &&
+                    config.accountGroups.none { it.name == name }
+                ) {
+                    replaceGroups(config.accountGroups + AccountGroup(name, emptyList()))
+                    newGroupName = ""
                 }
-            }) { Text(text = "添加") }
+            }) { Text(text = "加分组") }
         }
+
         DefaultAccountRow("微信默认账户", config.wechatAccount, pickFor == "wx") {
             pickFor = if (pickFor == "wx") null else "wx"
         }
@@ -368,6 +398,150 @@ private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
                     pickFor = null
                 }
             }
+        }
+    }
+}
+
+/**
+ * 单个账户分组的编辑块（v1.11.39）：组标题行 + 组内账户行。
+ * 同步组（[AccountGroup.synced]）整组只读——内容以小星为准，
+ * 下次同步整组替换；手动组可改组名、删组、组内增删账户。
+ * 账户名全局唯一（确认窗与默认账户都按名字指认），添加时
+ * 跨组查重。
+ */
+@Composable
+private fun AccountGroupEditor(
+    group: AccountGroup,
+    config: Config,
+    onReplaceGroup: (AccountGroup) -> Unit,
+    onRemoveGroup: () -> Unit,
+) {
+    val context = LocalContext.current
+    var renaming by remember { mutableStateOf(false) }
+    var renameText by remember { mutableStateOf(group.name) }
+    var newAccount by remember { mutableStateOf("") }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = group.name,
+            fontSize = 14.sp,
+            color = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (group.synced) {
+            Text(
+                text = "小星同步",
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.primary,
+            )
+        } else {
+            TextButton(
+                text = if (renaming) "收起" else "改名",
+                onClick = {
+                    renameText = group.name
+                    renaming = !renaming
+                },
+            )
+            TextButton(text = "删组", onClick = onRemoveGroup)
+        }
+    }
+    if (renaming && !group.synced) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextField(
+                value = renameText,
+                onValueChange = { renameText = it },
+                label = "分组名",
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(onClick = {
+                val name = renameText.trim()
+                if (name.isNotEmpty() &&
+                    (name == group.name || config.accountGroups.none { it.name == name })
+                ) {
+                    onReplaceGroup(group.copy(name = name))
+                    renaming = false
+                }
+            }) { Text(text = "保存") }
+        }
+    }
+    if (group.accounts.isEmpty()) {
+        Text(
+            text = "（空分组）",
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(horizontal = 28.dp, vertical = 4.dp),
+        )
+    }
+    group.accounts.forEach { acc ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = acc, fontSize = 15.sp, color = MiuixTheme.colorScheme.onSurface)
+                val tags = ArrayList<String>()
+                if (acc == config.wechatAccount) tags.add("微信默认")
+                if (acc == config.alipayAccount) tags.add("支付宝默认")
+                if (tags.isNotEmpty()) {
+                    Text(
+                        text = tags.joinToString(" · "),
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+            if (!group.synced) {
+                TextButton(
+                    text = "删除",
+                    onClick = {
+                        if (config.accounts.size <= 1) {
+                            Toast.makeText(context, "至少保留一个账户", Toast.LENGTH_SHORT).show()
+                        } else {
+                            onReplaceGroup(
+                                group.copy(accounts = group.accounts - acc),
+                            )
+                        }
+                    },
+                )
+            }
+        }
+    }
+    if (!group.synced) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextField(
+                value = newAccount,
+                onValueChange = { newAccount = it },
+                label = "新账户名（与小星里一致）",
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(onClick = {
+                val name = newAccount.trim()
+                if (name.isNotEmpty() && name !in config.accounts) {
+                    onReplaceGroup(group.copy(accounts = group.accounts + name))
+                    newAccount = ""
+                }
+            }) { Text(text = "添加") }
         }
     }
 }

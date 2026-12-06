@@ -21,6 +21,7 @@ import io.github.yuxiximyxx.honortoolbox.quickgesture.QuickGestureHook
 import io.github.yuxiximyxx.honortoolbox.quickgesture.QuickGestureSideHook
 import io.github.yuxiximyxx.honortoolbox.searchalias.SearchAliasHook
 import io.github.yuxiximyxx.honortoolbox.shuqipure.ShuqiPureHook
+import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.XiaoxingAccountSync
 import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.XiaoxingHook
 import io.github.yuxiximyxx.honortoolbox.shadeclock.DeviceCenterPauseSignal
 import io.github.yuxiximyxx.honortoolbox.shadeclock.ShadeClockHook
@@ -76,8 +77,11 @@ import io.github.yuxiximyxx.honortoolbox.wetypeglass.WetypeGlassHook
  *   记账（XiaoxingAuto，v1.11.28 合入；独立版 v1.0.8 全部
  *   功能移植——通知 hook + 账单页识别双通道、进程内 Dialog
  *   直弹确认窗、总开关即门控，配置走 Provider 直供 + 进程
- *   内缓存异步刷新，见 xiaoxingauto/XiaoxingHook；小星记账
- *   本体不 hook、不进作用域，入账只走它的官方 Scheme）。
+ *   内缓存异步刷新，见 xiaoxingauto/XiaoxingHook；入账只走
+ *   小星官方 Scheme）。
+ * - com.cxincx.xxjz：小星账户同步（v1.11.39 新增，只读）：
+ *   小星进程启动后反射读它自己的账户清单同步回模块配置，
+ *   全程只查询不写入，见 xiaoxingauto/XiaoxingAccountSync。
  * - com.tencent.wetype / com.bytedance.android.doubaoime：
  *   输入法玻璃（MOS液态输入，v1.8.0 合入；libxposed 现代 API
  *   经适配层译成传统 API、总开关即门控，配置走 Provider
@@ -243,6 +247,13 @@ class ToolboxHook : IXposedHookLoadPackage, IXposedHookInitPackageResources {
                 // 识别，总开关即门控、配置 Provider 直供 +
                 // 进程内缓存异步刷新，见 XiaoxingHook。
                 XiaoxingHook.install(lpparam)
+            }
+            "com.cxincx.xxjz" -> {
+                // 小星账户同步（v1.11.39 新增，只读）：小星
+                // 主进程启动后反射读它自己的账户清单同步回
+                // 模块，全程只查询、失败静默回退手动清单，
+                // 见 XiaoxingAccountSync。
+                XiaoxingAccountSync.install(lpparam)
             }
             "com.tencent.wetype",
             "com.bytedance.android.doubaoime" -> {

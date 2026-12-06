@@ -2,7 +2,9 @@ package io.github.yuxiximyxx.honortoolbox.xiaoxingauto
 
 import android.app.Activity
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -89,6 +91,26 @@ class ConfirmActivity : ComponentActivity() {
         dedupBillTime = billTime
         countedAsShown = true
 
+        // 磨砂质感（v1.11.39，与 ConfirmDialog 同口径，规范
+        // §9.5/§9.6）：系统跨窗口模糊开着才给窗口加
+        // blurBehind，卡片同步切半透明磨砂填充 + 高光描边；
+        // 系统不给模糊时全量回退实色卡。
+        val frosted = runCatching {
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            Build.VERSION.SDK_INT >= 31 && wm.isCrossWindowBlurEnabled
+        }.getOrDefault(false)
+        if (frosted) {
+            runCatching {
+                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                if (Build.VERSION.SDK_INT >= 32) {
+                    window.attributes = window.attributes.apply {
+                        blurBehindRadius =
+                            (28 * resources.displayMetrics.density).toInt()
+                    }
+                }
+            }
+        }
+
         val config = ConfigStore.read(this)
         setContent {
             val dark = isSystemInDarkTheme()
@@ -112,6 +134,7 @@ class ConfirmActivity : ComponentActivity() {
                     amount0 = amount0,
                     merchant = merchant,
                     loanChild0 = loanChild0,
+                    frosted = frosted,
                     timeLabel = if (channel == CHANNEL_PAGE) {
                         "时间：${
                             SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
