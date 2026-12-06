@@ -294,9 +294,13 @@ class EarphoneDetailActivity : ComponentActivity() {
         ) { innerPadding ->
             Column(
                 modifier = Modifier
+                    // padding 必须排在 verticalScroll 前面（与通知
+                    // 中心页 v2.0.33 同口径，v1.11.34 统一）：反过
+                    // 来写时顶栏 inset 成了滚动内容的一部分，滚动
+                    // 后首行会滑到顶栏底下与标题重叠。
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState()),
             ) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     // 标题只保留在顶部栏（与系统设置一致），这里只放连接态

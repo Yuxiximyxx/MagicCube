@@ -7,9 +7,11 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
@@ -36,6 +38,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Slider
@@ -157,6 +160,10 @@ internal fun WetypeGlassScreen(
             },
         ) {
             @Suppress("UNUSED_EXPRESSION") tick
+            // 首卡顶部留白（v1.11.34）：补一段固定间距，让首卡 /
+            // 首个分组与顶栏之间留出呼吸、首卡完整露出不与顶栏
+            // 重叠（主视图与高级视图共用此开头，两边都生效）。
+            item { Spacer(Modifier.height(12.dp)) }
             if (!showAdvanced) {
             // ---- 主卡片：总开关 + 重启输入法 + 试用输入框 ----
             item {
@@ -219,25 +226,42 @@ internal fun WetypeGlassScreen(
                     // 10dp 间距、左右与卡内文字同 16dp 边距对齐；
                     // 选中态纯派生（见 isPresetActive），选中钮走
                     // 主色、未选走默认色，一眼可辨。
+                    // v1.11.34：TextButton 内置文字不可控，三等分
+                    // 钮宽下「iOS 风格」被挤成两行换行、三钮高低
+                    // 不齐；改用 Button + 自带 Text——固定高 48dp
+                    // 三钮等高、文字单行不换行、原字号不降（小乐
+                    // 口径：不许降字号）；放不下的显示名简化，
+                    // 「iOS 风格」只显示「iOS」（小乐点名授权的
+                    // 文案例外：只改显示名，预设键、参数值与
+                    // applyPreset 逻辑零改动）。
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         for ((name, preset) in Config.PRESETS) {
-                            TextButton(
-                                text = name.replace("（默认）", ""),
+                            val label = name.replace("（默认）", "")
+                            val displayName = if (label == "iOS 风格") "iOS" else label
+                            Button(
                                 onClick = {
                                     WgSettingsStore.applyPreset(context, preset)
                                     bump()
-                                    Toast.makeText(context, "已切换到「$name」", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "已切换到「$displayName」", Toast.LENGTH_SHORT).show()
                                 },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).height(48.dp),
                                 colors = if (isPresetActive(context, preset)) {
-                                    ButtonDefaults.textButtonColorsPrimary()
+                                    ButtonDefaults.buttonColorsPrimary()
                                 } else {
-                                    ButtonDefaults.textButtonColors()
+                                    ButtonDefaults.buttonColors()
                                 },
-                            )
+                                insideMargin = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Text(
+                                    text = displayName,
+                                    style = MiuixTheme.textStyles.button,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
