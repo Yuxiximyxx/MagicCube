@@ -298,7 +298,7 @@ object XiaoxingAccountSync {
 
     // ---------- 字段提取（名字/分组的自适应定位） ----------
 
-    private inner class FieldExtractor(private val app: Application) {
+    private class FieldExtractor(private val app: Application) {
 
         private val nameCandidates = listOf("name", "accountName", "title", "label", "account")
         private val nonNameHints = listOf("icon", "color", "remark", "note", "pinyin", "url", "desc", "memo", "symbol", "img")
