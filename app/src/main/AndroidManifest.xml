@@ -135,6 +135,15 @@
 
         <!-- 资源库增强的配置 Provider（原 LibraryPlus 同款，authority
              随工具箱包名改名）：被 hook 进程读配置、上报生效状态。 -->
+        <!-- 激活状态上报 Provider（v1.11.32）：宿主进程的
+             hook 经 call("report") 把版本三元组直报回魔方
+             进程落私有偏好——状态文件在分区存储下所有权易
+             主、设置侧双路读空误报未激活，加此通道兜底。 -->
+        <provider
+            android:name=".ActivationProvider"
+            android:authorities="io.github.yuxiximyxx.honortoolbox.activation"
+            android:exported="true" />
+
         <provider
             android:name=".libraryplus.ConfigProvider"
             android:authorities="io.github.yuxiximyxx.honortoolbox.config"

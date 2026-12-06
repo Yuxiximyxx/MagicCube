@@ -39,6 +39,17 @@ import java.io.File
  * 逐个可查——这是三条 hook 链真机不生效时下轮诊断的
  * 第一抓手。读取侧合并所有候选、取 versionCode 最高
  * 的一份做三态判定，口径与原来一致。
+ *
+ * v1.11.32：文件双路有个隐含前提——状态文件归魔方所
+ * 有。targetSdk 35、无存储权限时分区存储只放行自有文
+ * 件：文件被宿主抢先直写重建（所有权易主）后，直路与
+ * MediaStore 双路皆空，ensurePlaceholder 的同名 insert
+ * 又与既有文件冲突失败被静默吞掉，自愈失效、首页永久
+ * 误报未激活（真机实证：文件内容新鲜 vc66 仍报未激
+ * 活）。新增第三路：宿主 hook 经 [ActivationProvider]
+ * 把三元组直报回魔方进程落私有偏好，读取侧三路合并取
+ * 最高 versionCode，不再单系于公共目录文件的所有权。
+ * 文件双路保留（人工查看与兜底口径不变）。
  */
 object ActivationStatus {
 
@@ -46,6 +57,18 @@ object ActivationStatus {
     private const val FILE_NAME = "activation_status.txt"
     private val CANDIDATE_NAME = Regex("""activation_status( \(\d+\))?\.txt""")
     private val FILES_URI: Uri = MediaStore.Files.getContentUri("external")
+
+    // Provider 直报通道（v1.11.32，见类注释）
+    const val PROVIDER_AUTHORITY = "io.github.yuxiximyxx.honortoolbox.activation"
+    const val PROVIDER_METHOD_REPORT = "report"
+    const val EXTRA_VERSION_CODE = "versionCode"
+    const val EXTRA_HOST = "host"
+    const val EXTRA_TIME = "time"
+    const val PREFS_NAME = "activation_report"
+    const val KEY_VERSION_CODE = "versionCode"
+    const val KEY_HOST = "host"
+    const val KEY_TIME = "time"
+    private val PROVIDER_URI: Uri = Uri.parse("content://$PROVIDER_AUTHORITY")
 
     data class FileInfo(val versionCode: Int, val host: String?, val timeMillis: Long?)
 
@@ -68,6 +91,31 @@ object ActivationStatus {
     private fun perHostFileName(hostPackage: String): String =
         "activation_status_$hostPackage.txt"
 
+    /**
+     * 宿主进程侧经 Provider 直报（v1.11.32）：在宿主
+     * Application.onCreate 后调用（此时 Context 可用），
+     * 把三元组送回魔方进程落私有偏好；失败静默（文件路
+     * 仍在兜底），不影响 hook 本职。
+     */
+    fun reportFromHook(context: Context, hostPackage: String) {
+        runCatching {
+            val extras = android.os.Bundle().apply {
+                putInt(EXTRA_VERSION_CODE, BuildConfig.VERSION_CODE)
+                putString(EXTRA_HOST, hostPackage)
+                putLong(EXTRA_TIME, System.currentTimeMillis())
+            }
+            context.contentResolver.call(PROVIDER_URI, PROVIDER_METHOD_REPORT, hostPackage, extras)
+        }
+    }
+
+    /** 设置侧读 Provider 直报记录（魔方进程私有偏好）；无有效记录返回 null。 */
+    private fun readLocalReport(context: Context): FileInfo? = runCatching {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val vc = prefs.getInt(KEY_VERSION_CODE, -1)
+        if (vc < 0) null
+        else FileInfo(vc, prefs.getString(KEY_HOST, null), prefs.getLong(KEY_TIME, 0L).takeIf { it > 0 })
+    }.getOrNull()
+
     /** 设置侧：没有自有候选时经 MediaStore 占位建一份（已有则不动）。 */
     fun ensurePlaceholder(context: Context) {
         runCatching {
@@ -84,9 +132,11 @@ object ActivationStatus {
         }
     }
 
-    /** 设置侧读状态文件；读不到或内容无有效 versionCode 返回 null。 */
+    /** 设置侧读激活状态；三路（Provider 直报 / 直路文件 / MediaStore 自有候选）合并，无有效 versionCode 返回 null。 */
     fun read(context: Context): FileInfo? {
         val found = ArrayList<FileInfo>()
+        // Provider 直报（v1.11.32）：不依赖公共目录文件所有权
+        readLocalReport(context)?.let { found += it }
         // 直路：旧单文件 + v1.6.2 起的每宿主文件，自有文件与
         // 宽松 ROM 下可读；全部收齐后取 versionCode 最高的一份
         runCatching {

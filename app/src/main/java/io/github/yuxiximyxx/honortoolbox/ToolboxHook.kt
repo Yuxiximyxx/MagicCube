@@ -270,6 +270,23 @@ class ToolboxHook : IXposedHookLoadPackage, IXposedHookInitPackageResources {
         // 上面 return，不会走到这里）。写失败静默，不影响
         // hook 本职；只在进程加载时写这一次。
         ActivationStatus.writeFromHook(lpparam.packageName)
+        // 激活状态 Provider 直报（v1.11.32）：文件路依赖状态
+        // 文件归魔方所有、所有权易主后双路皆空误报未激活，
+        // 故再加一路——宿主 Application.onCreate 后（Context
+        // 可用时）经 Provider 把三元组直报回魔方进程。挂钩
+        // 失败或宿主无 Application 子类时静默放弃，文件路兜底。
+        runCatching {
+            XposedHelpers.findAndHookMethod(
+                android.app.Application::class.java,
+                "onCreate",
+                object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val app = param.thisObject as? android.content.Context ?: return
+                        ActivationStatus.reportFromHook(app, lpparam.packageName)
+                    }
+                },
+            )
+        }
     }
 
     override fun handleInitPackageResources(
