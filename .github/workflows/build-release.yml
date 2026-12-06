@@ -69,6 +69,7 @@ jobs:
           tag_name: v1.11.28
           name: 魔方 MagicCube 1.11.28
           prerelease: false
+          body: |
             ## 魔方 MagicCube 1.11.28
 
             ### 本版变化（新合入：小星自动记账）
