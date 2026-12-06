@@ -1,5 +1,6 @@
 package io.github.yuxiximyxx.honortoolbox.shadeclock
 
+import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
@@ -470,39 +471,32 @@ internal fun ShadeSettingsScreen(
         else -> "通知中心"
     }
 
-    Scaffold(
-        containerColor = MiuixTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0.dp),
-        topBar = {
-            SubpageTopBar(
-                title = pageTitle,
-                // 子页返回主页；主页在宿主里是「系统」页的子页，
-                // 宿主给了 onExit 时主页也放返回箭头回系统页总览
-                onBack = when {
-                    page != PAGE_HOME -> ({ page = PAGE_HOME })
-                    onExit != null -> onExit
-                    else -> null
-                },
-                actions = {
-                    RestartScopeAction(
-                        hosts = listOf("com.android.systemui"),
-                        label = "系统界面",
-                    )
-                },
+    SubpageScaffold(
+        title = pageTitle,
+        // 子页返回主页；主页在宿主里是「系统」页的子页，
+        // 宿主给了 onExit 时主页也放返回箭头回系统页总览
+        onBack = when {
+            page != PAGE_HOME -> ({ page = PAGE_HOME })
+            onExit != null -> onExit
+            else -> null
+        },
+        actions = {
+            RestartScopeAction(
+                hosts = listOf("com.android.systemui"),
+                label = "系统界面",
             )
         },
-    ) { innerPadding ->
+    ) { topPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                // padding 必须排在 verticalScroll 前面（v2.0.33
-                // 修顶部重叠）：反过来写时顶栏 inset 是滚动内容
-                // 的一部分，一滚动就被卷走，列表行会滑到状态
-                // 栏/顶栏底下与标题、时间重叠（.32 选卡页截图
-                // 实证）；先 padding 则视口本身被 inset 框住，
-                // 内容永远不进顶栏区域。
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState()),
+                // 顶栏渐进模糊（规范 9.8，v1.11.40）：留白放
+                // 在 verticalScroll 之后——内容可滑入顶栏之
+                // 下被渐进模糊（这正是 9.8 要的形态，与
+                // v2.0.33 当年防的重叠的区别是如今顶栏下垫
+                // 了模糊带、标题与按钮在带上层）。
+                .verticalScroll(rememberScrollState())
+                .padding(top = topPadding),
         ) {
             Column(
                 modifier = Modifier

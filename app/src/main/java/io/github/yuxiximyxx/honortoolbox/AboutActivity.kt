@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,7 +46,6 @@ import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.net.HttpURLConnection
@@ -126,21 +124,15 @@ internal fun AboutScreen(onBack: () -> Unit) {
         backdrop = if (glass) headerBackdrop else null,
         background = MiuixTheme.colorScheme.surface,
     ) {
-        Scaffold(
-            containerColor = MiuixTheme.colorScheme.surface,
-            contentWindowInsets = WindowInsets(0.dp),
-            topBar = {
-                SubpageTopBar(
-                    title = "关于",
-                    onBack = onBack,
-                )
-            },
-        ) { innerPadding ->
+        SubpageScaffold(
+            title = "关于",
+            onBack = onBack,
+        ) { topPadding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = topPadding),
             ) {
                 AboutHeader(context)
                 Column(

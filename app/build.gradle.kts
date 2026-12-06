@@ -27,8 +27,8 @@ android {
         applicationId = "io.github.yuxiximyxx.honortoolbox"
         minSdk = 34   // Android 14 (MagicOS 8 起，与 MagicPods 一致)
         targetSdk = 35
-        versionCode = 74
-        versionName = "1.11.39"
+        versionCode = 75
+        versionName = "1.11.40"
         // 资源库增强（LibraryPlus 合入）带 DexKit 原生库，只留 arm64
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -228,6 +228,14 @@ dependencies {
     // 是 backdrop 的 runtime 依赖、用 Capsule 需显式声明
     // （贴吧 fork 同款处理）。
     implementation("io.github.kyant0:backdrop:2.0.1")
+
+    // 顶栏渐进模糊（v1.11.40，规范 9.8）：Haze 与 legado-with-MD3
+    // 参考实现同版 2.0.1——haze（hazeSource/HazeState）+ haze-blur
+    // （hazeBlur + HazeProgressive 垂直渐变）。同为 JB Compose 薄壳
+    // 系（JB Compose 1.12，与 backdrop 2.0.1 同列），接入路径与
+    // 上面的 backdrop 一致。
+    implementation("dev.chrisbanes.haze:haze:2.0.1")
+    implementation("dev.chrisbanes.haze:haze-blur:2.0.1")
 
     // MagicPods 合入（v1.4.0）：配置 JSON 与详情页/协议层协程
     // （原 MagicPods 同款版本）

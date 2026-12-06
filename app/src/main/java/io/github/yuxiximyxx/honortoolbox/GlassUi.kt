@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -545,4 +546,36 @@ fun SubpageTopBar(
             content = actions,
         )
     }
+}
+
+/**
+ * 子页统一骨架（v1.11.40，规范 9.8）：[SubpageTopBar] +
+ * 顶栏渐进模糊（[BlurTopBarScaffold]）。顶栏总高 = 状态
+ * 栏 inset + 56dp，与 SubpageTopBar 自身几何逐值一致
+ * （估算即实测）。内容顶部留白经 [content] 的 topPadding
+ * 回传，调用方把它放进自己的滚动容器内侧（Column 在
+ * verticalScroll 之后加 top padding、LazyColumn 走
+ * contentPadding、固定头部页加在根布局上），不许再用
+ * Scaffold 的 innerPadding 把视口框在顶栏之下。顶栏里的
+ * 玻璃圆钮（返回/重启）保持独立玻璃钮与原采样口径
+ * （只采页面底色层），不进渐进模糊的采样源（规范 9.1）。
+ * [backgroundColor] 是页面底色（采样源底色与 tint 的基
+ * 准色）：独立 Activity 的耳机页传自己的调色板 P.bg。
+ */
+@Composable
+fun SubpageScaffold(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    backgroundColor: Color = MiuixTheme.colorScheme.surface,
+    content: @Composable (topPadding: Dp) -> Unit,
+) {
+    BlurTopBarScaffold(
+        topBar = {
+            SubpageTopBar(title = title, onBack = onBack, actions = actions)
+        },
+        initialTopBarHeight = statusBarTopInset() + 56.dp,
+        backgroundColor = backgroundColor,
+        content = content,
+    )
 }

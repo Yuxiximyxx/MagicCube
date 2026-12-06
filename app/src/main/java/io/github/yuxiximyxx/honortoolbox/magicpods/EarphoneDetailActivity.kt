@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 package io.github.yuxiximyxx.honortoolbox.magicpods
 
+import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
@@ -284,47 +285,45 @@ class EarphoneDetailActivity : ComponentActivity() {
             backdrop = if (glassOn) pageBackdrop else null,
             background = P.bg,
         ) {
-            // —— MIUIX 骨架：Scaffold + SubpageTopBar（v1.11.31 统一子页顶栏，返回行为与旧顶栏一致）——
-            Scaffold(
-                containerColor = P.bg,
-                topBar = {
-                    SubpageTopBar(
-                        title = when (page) {
-                            0 -> profile.displayName
-                            1 -> "均衡器"
-                            3 -> "耳机手势"
-                            4 -> "设备双连"
-                            5 -> if (editId < 0) "新建均衡预设" else "编辑均衡预设"
-                            6 -> "关于耳机"
-                            7 -> "电量历史"
-                            else -> "耳机设置"
-                        },
-                        onBack = { if (page == 0) finish() else page = 0 },
-                        actions = {
-                            RestartScopeAction(
-                                hosts = listOf(
-                                    "com.android.systemui",
-                                    "com.android.bluetooth",
-                                    "com.hihonor.audioaccessorymanager",
-                                    "com.hihonor.imedia.sws",
-                                    "com.hihonor.controlcenter",
-                                ),
-                                label = "耳机宿主",
-                            )
-                        },
+            // —— MIUIX 骨架：SubpageScaffold（SubpageTopBar +
+            // 顶栏渐进模糊，v1.11.40 换掉 v1.11.31 的 Scaffold+
+            // SubpageTopBar；底色传本页调色板 P.bg）——
+            SubpageScaffold(
+                title = when (page) {
+                    0 -> profile.displayName
+                    1 -> "均衡器"
+                    3 -> "耳机手势"
+                    4 -> "设备双连"
+                    5 -> if (editId < 0) "新建均衡预设" else "编辑均衡预设"
+                    6 -> "关于耳机"
+                    7 -> "电量历史"
+                    else -> "耳机设置"
+                },
+                onBack = { if (page == 0) finish() else page = 0 },
+                actions = {
+                    RestartScopeAction(
+                        hosts = listOf(
+                            "com.android.systemui",
+                            "com.android.bluetooth",
+                            "com.hihonor.audioaccessorymanager",
+                            "com.hihonor.imedia.sws",
+                            "com.hihonor.controlcenter",
+                        ),
+                        label = "耳机宿主",
                     )
                 },
-            ) { innerPadding ->
+                backgroundColor = P.bg,
+            ) { topPadding ->
             // —— 可滚动内容 ——
             Column(
                 modifier = Modifier
-                    // padding 必须排在 verticalScroll 前面（与通知
-                    // 中心页 v2.0.33 同口径，v1.11.34 统一）：反过
-                    // 来写时顶栏 inset 成了滚动内容的一部分，滚动
-                    // 后首行会滑到顶栏底下与标题重叠。
+                    // 顶栏渐进模糊（规范 9.8）：留白在
+                    // verticalScroll 之后，内容可滑入顶栏之下
+                    // 被渐进模糊（与 v1.11.34 当年防的重叠的
+                    // 区别是顶栏下如今垫了模糊带）。
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = topPadding),
             ) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     // 标题只保留在顶部栏（与系统设置一致），这里只放连接态

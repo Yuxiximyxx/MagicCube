@@ -1,5 +1,6 @@
 package io.github.yuxiximyxx.honortoolbox.nighticon
 
+import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
@@ -84,27 +85,21 @@ internal fun NightIconScreen(
     onApply: () -> Unit,
     bottomInset: Dp = 0.dp,
 ) {
-    Scaffold(
-        containerColor = MiuixTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0.dp),
-        topBar = {
-            SubpageTopBar(
-                title = "图标日夜切换",
-                onBack = onBack,
-                actions = {
-                    RestartScopeAction(
-                        hosts = listOf("com.hihonor.android.launcher"),
-                        label = "桌面",
-                    )
-                },
+    SubpageScaffold(
+        title = "图标日夜切换",
+        onBack = onBack,
+        actions = {
+            RestartScopeAction(
+                hosts = listOf("com.hihonor.android.launcher"),
+                label = "桌面",
             )
         },
-    ) { innerPadding ->
+    ) { topPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(top = topPadding),
         ) {
             Column(
                 modifier = Modifier

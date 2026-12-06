@@ -1,6 +1,8 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
 import io.github.yuxiximyxx.honortoolbox.GlassBackButton
+import io.github.yuxiximyxx.honortoolbox.TopBarBlurHost
+import io.github.yuxiximyxx.honortoolbox.statusBarTopInset
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -87,33 +89,46 @@ fun MiuixPage(
         // 与宿主一级页同口径（MainActivity v1.7.3 定版）：清零
         // contentWindowInsets，内容不被系统栏 inset 框住。
         contentWindowInsets = WindowInsets(0.dp),
-        topBar = {
-            TopAppBar(
-                title = title,
-                scrollBehavior = scroll,
-                navigationIcon = {
-                    if (onBack != null) {
-                        // 返回钮与子页统一同款玻璃圆钮（v1.11.31）；
-                        // 顶栏本体是可折叠大标题 TopAppBar，本版保留。
-                        GlassBackButton(onClick = onBack, modifier = Modifier.padding(start = 16.dp))
-                    }
-                },
-                actions = actions,
-            )
-        },
-    ) { inner ->
-        LazyColumn(
-            state = state,
-            modifier = Modifier
-                .fillMaxSize()
-                .overScrollVertical()
-                .nestedScroll(scroll.nestedScrollConnection),
-            contentPadding = PaddingValues(top = inner.calculateTopPadding(), bottom = inner.calculateBottomPadding() + 16.dp + LocalLpBottomInset.current),
-        ) {
-            content()
-            item { Spacer(Modifier.height(8.dp)) }
+    ) { _ ->
+        // 顶栏渐进模糊（规范 9.8，v1.11.40）：TopAppBar 改覆盖
+        // 式挂在内容之上（栏体透明），内容滚到其下被渐进模糊；
+        // 栏的可折叠滚动行为不变——折叠时模糊带高度由宿主实测
+        // 跟随，内容顶部留白取展开高（实测最大值）不跳。估算高
+        // = 状态栏 inset + 大标题展开高近似值，首帧布局后实测
+        // 覆盖。SuperDialog 仍须放在 Scaffold 内容槽内（写
+        // MiuixPopupHost 的 LocalDialogStates），故 Scaffold 保留、
+        // 只是不再用它的 topBar 槽。
+        TopBarBlurHost(
+            backgroundColor = MiuixTheme.colorScheme.surface,
+            initialTopBarHeight = statusBarTopInset() + 104.dp,
+            topBar = {
+                TopAppBar(
+                    title = title,
+                    color = Color.Transparent,
+                    scrollBehavior = scroll,
+                    navigationIcon = {
+                        if (onBack != null) {
+                            // 返回钮与子页统一同款玻璃圆钮（v1.11.31）；
+                            // 顶栏本体是可折叠大标题 TopAppBar，本版保留。
+                            GlassBackButton(onClick = onBack, modifier = Modifier.padding(start = 16.dp))
+                        }
+                    },
+                    actions = actions,
+                )
+            },
+        ) { topPadding ->
+            LazyColumn(
+                state = state,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .overScrollVertical()
+                    .nestedScroll(scroll.nestedScrollConnection),
+                contentPadding = PaddingValues(top = topPadding, bottom = 16.dp + LocalLpBottomInset.current),
+            ) {
+                content()
+                item { Spacer(Modifier.height(8.dp)) }
+            }
         }
-        // SuperDialog 必须放在 Scaffold 内容槽内，才能写到 MiuixPopupHost 的 LocalDialogStates
         extras()
     }
 }

@@ -1,5 +1,6 @@
 package io.github.yuxiximyxx.honortoolbox.quickgesture
 
+import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
@@ -249,36 +250,29 @@ internal fun QuickGestureScreen(onExit: () -> Unit, bottomInset: Dp = 0.dp) {
         else -> "快服务手势改向"
     }
 
-    Scaffold(
-        containerColor = MiuixTheme.colorScheme.surface,
-        // 沉浸口径与宿主一级页一致（MainActivity v1.7.3 定版）：
-        // contentWindowInsets 清零，否则 miuix 默认的 systemBars
-        // 会进 innerPadding 把内容视口框离物理底边、底部留死带。
-        contentWindowInsets = WindowInsets(0.dp),
-        topBar = {
-            SubpageTopBar(
-                title = pageTitle,
-                onBack = if (page != PAGE_HOME) {
-                    { page = if (page == PAGE_ACTIVITIES) PAGE_APPS else PAGE_HOME }
-                } else {
-                    { onExit() }
-                },
-                actions = {
-                    RestartScopeAction(
-                        hosts = listOf(
-                            "com.hihonor.servicecenter",
-                            "com.hihonor.android.launcher",
-                            "com.hihonor.hndockbar",
-                        ),
-                        label = "快服务",
-                    )
-                },
+    SubpageScaffold(
+        title = pageTitle,
+        onBack = if (page != PAGE_HOME) {
+            { page = if (page == PAGE_ACTIVITIES) PAGE_APPS else PAGE_HOME }
+        } else {
+            { onExit() }
+        },
+        actions = {
+            RestartScopeAction(
+                hosts = listOf(
+                    "com.hihonor.servicecenter",
+                    "com.hihonor.android.launcher",
+                    "com.hihonor.hndockbar",
+                ),
+                label = "快服务",
             )
         },
-    ) { innerPadding ->
+    ) { topPadding ->
         when (page) {
             PAGE_APPS -> AppListPage(
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                // 列表页顶着固定搜索框：留白留在根布局上，
+                // 搜索框恒在顶栏之下（规范 9.8 静态头部页）。
+                modifier = Modifier.fillMaxSize().padding(top = topPadding),
                 bottomInset = bottomInset,
                 apps = appList,
                 query = appQuery,
@@ -290,7 +284,7 @@ internal fun QuickGestureScreen(onExit: () -> Unit, bottomInset: Dp = 0.dp) {
                 },
             )
             PAGE_ACTIVITIES -> ActivityListPage(
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                modifier = Modifier.fillMaxSize().padding(top = topPadding),
                 bottomInset = bottomInset,
                 pkg = pendingPkg ?: "",
                 activities = activityList,
@@ -338,8 +332,8 @@ internal fun QuickGestureScreen(onExit: () -> Unit, bottomInset: Dp = 0.dp) {
             else -> HomePage(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = topPadding),
                 bottomInset = bottomInset,
                 config = config,
                 syncError = syncError,

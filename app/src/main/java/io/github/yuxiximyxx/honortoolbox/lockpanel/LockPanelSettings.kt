@@ -1,5 +1,6 @@
 package io.github.yuxiximyxx.honortoolbox.lockpanel
 
+import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
@@ -158,45 +159,41 @@ internal fun LockPanelScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
     }
 
     CompositionLocalProvider(LocalLpBottomInset provides bottomInset) {
-        Scaffold(
-            containerColor = MiuixTheme.colorScheme.surface,
-            contentWindowInsets = WindowInsets(0.dp),
-            topBar = {
-                SubpageTopBar(
-                    title = title,
-                    onBack = {
-                        if (page == LpPage.Home) {
-                            onBack()
-                        } else {
-                            page = when (val p = page) {
-                                is LpPage.Slot -> LpPage.Home
-                                is LpPage.Icons -> LpPage.Slot(p.index)
-                                is LpPage.Apps -> LpPage.Slot(p.index)
-                                is LpPage.Act -> LpPage.Slot(p.index)
-                                LpPage.Home -> LpPage.Home
-                            }
-                        }
-                    },
-                    actions = {
-                        RestartScopeAction(
-                            hosts = listOf("com.android.systemui"),
-                            label = "系统界面",
-                        )
-                    },
+        SubpageScaffold(
+            title = title,
+            onBack = {
+                if (page == LpPage.Home) {
+                    onBack()
+                } else {
+                    page = when (val p = page) {
+                        is LpPage.Slot -> LpPage.Home
+                        is LpPage.Icons -> LpPage.Slot(p.index)
+                        is LpPage.Apps -> LpPage.Slot(p.index)
+                        is LpPage.Act -> LpPage.Slot(p.index)
+                        LpPage.Home -> LpPage.Home
+                    }
+                }
+            },
+            actions = {
+                RestartScopeAction(
+                    hosts = listOf("com.android.systemui"),
+                    label = "系统界面",
                 )
             },
-        ) { innerPadding ->
+        ) { topPadding ->
             @Suppress("UNUSED_EXPRESSION") tick
             when (val p = page) {
                 LpPage.Home -> LpHomePage(
-                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    modifier = Modifier.fillMaxSize(),
+                    topPadding = topPadding,
                     bottomInset = bottomInset,
                     bump = bump,
                     onOpenSlot = { page = LpPage.Slot(it) },
                     onResetAsk = { resetAsk = true },
                 )
                 is LpPage.Slot -> LpSlotPage(
-                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    modifier = Modifier.fillMaxSize(),
+                    topPadding = topPadding,
                     bottomInset = bottomInset,
                     slot = p.index,
                     bump = bump,
@@ -205,20 +202,21 @@ internal fun LockPanelScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                     onOpenAct = { page = LpPage.Act(p.index) },
                 )
                 is LpPage.Icons -> LpIconPage(
-                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    modifier = Modifier.fillMaxSize().padding(top = topPadding),
                     bottomInset = bottomInset,
                     slot = p.index,
                     onPicked = { page = LpPage.Slot(p.index); bump() },
                 )
                 is LpPage.Apps -> LpAppPage(
-                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    modifier = Modifier.fillMaxSize().padding(top = topPadding),
                     bottomInset = bottomInset,
                     slot = p.index,
                     apps = appList,
                     onPicked = { page = LpPage.Slot(p.index); bump() },
                 )
                 is LpPage.Act -> LpActPage(
-                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    modifier = Modifier.fillMaxSize(),
+                    topPadding = topPadding,
                     bottomInset = bottomInset,
                     slot = p.index,
                     onSaved = { page = LpPage.Slot(p.index); bump() },
@@ -268,6 +266,7 @@ internal fun LockPanelScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
 @Composable
 private fun LpHomePage(
     modifier: Modifier,
+    topPadding: Dp,
     bottomInset: Dp,
     bump: () -> Unit,
     onOpenSlot: (Int) -> Unit,
@@ -275,7 +274,11 @@ private fun LpHomePage(
 ) {
     val context = LocalContext.current
     val master = Cfg.read(context, Cfg.K_MASTER)
-    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
+    Column(
+            modifier = modifier
+                .verticalScroll(rememberScrollState())
+                .padding(top = topPadding),
+        ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 SuperSwitch(
@@ -430,6 +433,7 @@ private fun LpSlotRow(slot: Int, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun LpSlotPage(
     modifier: Modifier,
+    topPadding: Dp,
     bottomInset: Dp,
     slot: Int,
     bump: () -> Unit,
@@ -447,7 +451,11 @@ private fun LpSlotPage(
         Cfg.writeStr(context, Cfg.ACTION_KEYS[slot], value)
         bump()
     }
-    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
+    Column(
+            modifier = modifier
+                .verticalScroll(rememberScrollState())
+                .padding(top = topPadding),
+        ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             SectionTitle(text = "图标", insideMargin = PaddingValues(start = 4.dp))
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -752,6 +760,7 @@ private fun LpAppPage(
 @Composable
 private fun LpActPage(
     modifier: Modifier,
+    topPadding: Dp,
     bottomInset: Dp,
     slot: Int,
     onSaved: () -> Unit,
@@ -780,7 +789,11 @@ private fun LpActPage(
     var pkgText by remember { mutableStateOf(initial.first) }
     var clsText by remember { mutableStateOf(initial.second) }
     var error by remember { mutableStateOf<String?>(null) }
-    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
+    Column(
+            modifier = modifier
+                .verticalScroll(rememberScrollState())
+                .padding(top = topPadding),
+        ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {

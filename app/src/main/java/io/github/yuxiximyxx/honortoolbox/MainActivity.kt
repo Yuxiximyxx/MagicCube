@@ -1436,43 +1436,33 @@ private fun HomeScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0.dp),
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Column(
-                modifier = Modifier
-                    .statusBarsPadding()
+    ) { _ ->
+        // 顶栏渐进模糊（规范 9.8，v1.11.40）：大标题行从滚动
+        // 内容里提出来钉在顶栏区（状态栏 inset + 12dp 呼吸 +
+        // 标题行 48dp = 顶栏总高，与宿主估算高逐值一致），
+        // 内容滚到其下被渐进模糊。电源钮仍是单独的悬浮玻璃
+        // 圆钮、在模糊带上层，不进模糊采样源；状态大卡与其
+        // 余内容层零改动。
+        TopBarBlurHost(
+            backgroundColor = MiuixTheme.colorScheme.surface,
+            initialTopBarHeight = statusBarTopInset() + 60.dp,
+            topBar = {
+                Column(
+                    modifier = Modifier
+                        .statusBarsPadding()
                     // 标题行顶部留白（v1.11.31）：此前只有
                     // statusBarsPadding、其后零留白，大标题
                     // 与电源玻璃钮几乎贴着状态栏下沿（真机
                     // 截图实证）；状态栏 inset 之下再留 12dp
                     // 呼吸，玻璃钮距 inset ≥8dp（规范 9.2）。
-                    .padding(top = 12.dp)
-                    .padding(horizontal = 16.dp)
-                    // 底部留白（v1.11.27）：bottomInset 的公式
-                    // （栏高 68 + 栏底间隙 16（v1.11.30 前为
-                    // 10）+ 呼吸 16 + 导航条 inset）静态核算滚
-                    // 到底净空本有 48dp，但
-                    // v1.11.25 真机截图里「重启作用域」组仍沉在
-                    // 悬浮栏后、副文案被玻璃折射扭糊——真机侧
-                    // insets 报告值与 Dock 实际占位存在公式外
-                    // 差额，固定量从 32dp 提到 96dp 兜底：滚到
-                    // 最底时整组停在栏上沿之上、净空 ≥16dp。
-                    // 只加内容侧留白，不动底栏、不垫实色带。
-                    .padding(bottom = 96.dp + bottomInset),
+                    .padding(top = 12.dp, start = 16.dp, end = 16.dp),
             ) {
                 // ── 标题行：大标题 + 右端电源钮（软重启快捷
                 // 入口，v1.11.25 起与标题同行居中对齐：48dp
                 // 触控区、图标 24dp、线条加粗到与参考图
                 // SukiSU 电源键一致的 2.8dp）──
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -1500,6 +1490,33 @@ private fun HomeScreen(
                         )
                     }
                 }
+                }
+            },
+        ) { topPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    // 内容顶部留白 = 顶栏总高（宿主回传）+ 旧
+                    // 标题行底距 16dp，大卡与标题行的初始间距
+                    // 与旧版逐值一致。
+                    .padding(top = topPadding + 16.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        // 底部留白（v1.11.27）：bottomInset 的公式
+                        // （栏高 68 + 栏底间隙 16（v1.11.30 前为
+                        // 10）+ 呼吸 16 + 导航条 inset）静态核算滚
+                        // 到底净空本有 48dp，但
+                        // v1.11.25 真机截图里「重启作用域」组仍沉在
+                        // 悬浮栏后、副文案被玻璃折射扭糊——真机侧
+                        // insets 报告值与 Dock 实际占位存在公式外
+                        // 差额，固定量从 32dp 提到 96dp 兜底：滚到
+                        // 最底时整组停在栏上沿之上、净空 ≥16dp。
+                        // 只加内容侧留白，不动底栏、不垫实色带。
+                        .padding(bottom = 96.dp + bottomInset),
+                ) {
 
                 // ── 状态大卡（浅色柔和底 + chips + 大状态字 +
                 // 右侧出血大图形；三态换色：绿/琥珀/红）──
@@ -1843,6 +1860,7 @@ private fun HomeScreen(
                 }
             }
         }
+        }
         // 软重启确认弹窗已提至宿主层（v1.11.30）：由
         // ToolboxHost 以 GlassConfirmDialog 渲染（液态玻璃，
         // 见宿主采样分工），本页只经 onPowerClick 触发、
@@ -2160,27 +2178,26 @@ private fun ScopeRestartScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
             .map { key(groupIndex, it.pkg) }
     val selectedPkgs = checked.map { it.substringAfter(':') }.distinct()
 
-    Scaffold(
-        containerColor = MiuixTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0.dp),
+    BlurTopBarScaffold(
         topBar = {
             TopAppBar(
                 title = "重启作用域",
+                // 顶栏渐进模糊（规范 9.8）：栏体透明，内容滚到
+                // 其下由模糊带处理；返回钮仍是独立玻璃圆钮。
+                color = Color.Transparent,
                 navigationIcon = {
-                    // 返回钮与子页统一同款玻璃圆钮（v1.11.31）；
-                    // 顶栏本体是异构的大标题 TopAppBar，本版保留。
                     GlassBackButton(onClick = onBack)
                 },
             )
         },
-    ) { padding ->
+        initialTopBarHeight = statusBarTopInset() + 104.dp,
+    ) { topPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = padding.calculateTopPadding())
                 .overScrollVertical()
                 .scrollEndHaptic(),
-            contentPadding = PaddingValues(bottom = 24.dp + bottomInset),
+            contentPadding = PaddingValues(top = topPadding, bottom = 24.dp + bottomInset),
         ) {
             item {
                 Text(
@@ -2391,21 +2408,20 @@ private fun SystemScreen(
     onOpenEarphone: () -> Unit,
     onOpenXm4: () -> Unit,
 ) {
-    Scaffold(
-        containerColor = MiuixTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0.dp),
+    BlurTopBarScaffold(
         topBar = {
             SmallTopAppBar(
                 title = "系统",
                 color = Color.Transparent,
             )
         },
-    ) { innerPadding ->
+        initialTopBarHeight = statusBarTopInset() + 56.dp,
+    ) { topPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(top = topPadding),
         ) {
             Column(
                 modifier = Modifier
@@ -2556,21 +2572,20 @@ private fun AppsScreen(
     onOpenInlineFill: () -> Unit,
     onOpenXiaoxing: () -> Unit,
 ) {
-    Scaffold(
-        containerColor = MiuixTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0.dp),
+    BlurTopBarScaffold(
         topBar = {
             SmallTopAppBar(
                 title = "应用",
                 color = Color.Transparent,
             )
         },
-    ) { innerPadding ->
+        initialTopBarHeight = statusBarTopInset() + 56.dp,
+    ) { topPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(top = topPadding),
         ) {
             Column(
                 modifier = Modifier
@@ -2691,21 +2706,20 @@ private fun SettingsScreen(
     onOpenAbout: () -> Unit,
     bottomInset: Dp,
 ) {
-    Scaffold(
-        containerColor = MiuixTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0.dp),
+    BlurTopBarScaffold(
         topBar = {
             SmallTopAppBar(
                 title = "设置",
                 color = Color.Transparent,
             )
         },
-    ) { innerPadding ->
+        initialTopBarHeight = statusBarTopInset() + 56.dp,
+    ) { topPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(top = topPadding),
         ) {
             Column(
                 modifier = Modifier
