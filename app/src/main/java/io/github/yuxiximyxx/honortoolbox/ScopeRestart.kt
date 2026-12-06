@@ -94,9 +94,10 @@ fun RestartScopeAction(
     // 玻璃钮（v1.11.30，规范 9.2）：宿主供给了页面底色采样
     // （LocalPageBackdrop）时是单独的悬浮玻璃圆钮；没有供
     // 给（独立 Activity 未接入/玻璃关）时 GlassActionButton
-    // 回退 miuix 原生 IconButton，与旧版一致。
+    // 回退 miuix 原生 IconButton，与旧版一致。采样走
+    // topBarGlassBackdrop：优先采顶栏模糊带输出（v1.11.43）。
     GlassActionButton(
-        backdrop = LocalPageBackdrop.current,
+        backdrop = topBarGlassBackdrop(),
         modifier = modifier,
         onClick = {
             scope.launch {

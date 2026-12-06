@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +20,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
@@ -41,10 +44,22 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * HazeLegado 同式。
  *
  * 采样红线（规范 9.1/9.8）：模糊带采样源只有内容层——
- * 顶栏本体（标题与玻璃圆钮）渲染在带的上层、不进采样；
- * 玻璃圆钮自身的采样口径不变（仍只采 LocalPageBackdrop
- * 的页面底色层）。渐进模糊带不是玻璃层：没有折射、不
- * 计入「同时最多两层玻璃」。
+ * 顶栏本体（标题与玻璃圆钮）渲染在带的上层、不进采样。
+ * 渐进模糊带不是玻璃层：没有折射、不计入「同时最多两
+ * 层玻璃」。
+ *
+ * 顶栏钮采样模糊带输出（v1.11.43）：钮在画面上坐在模糊
+ * 带之上，只采平底色会渲染成与带脱节的实色盘（真机实
+ * 证）。本宿主把模糊带的绘制输出另录进一只 Kyant
+ * LayerBackdrop、经 LocalTopBarBackdrop 下发，顶栏玻璃
+ * 钮优先采它（见 GlassUi 的 topBarGlassBackdrop）。可录
+ * 制的依据：本应用的 hazeBlur 走 HazeInput.Sources 路
+ * 径，其绘制是 GraphicsLayer 录制 + RenderEffect +
+ * drawLayer 的显示列表操作（Haze 2.0.1 源码实证），能
+ * 被 Kyant 的 recordLayer 完整录下；只有 HazeInput.
+ * Backdrop 才走系统 backdrop 滤镜、不可录制，本应用不
+ * 用。模糊带不是玻璃层、输出完全由内容层决定，采它等
+ * 于采内容层，不违反 9.1。
  */
 
 /** 渐进模糊半径（规范 9.8：24dp 量级，与 legado 默认同值）。 */
@@ -91,6 +106,9 @@ fun TopBarBlurHost(
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
     val hazeState = remember { HazeState() }
+    // 模糊带输出的录制层（v1.11.43）：供顶栏玻璃钮采样，
+    // 经 LocalTopBarBackdrop 下发给顶栏本体子树。
+    val bandBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     var barHeightPx by remember { mutableIntStateOf(0) }
     var maxBarHeightPx by remember { mutableIntStateOf(0) }
@@ -104,6 +122,7 @@ fun TopBarBlurHost(
     } else {
         initialTopBarHeight
     }
+    CompositionLocalProvider(LocalTopBarBackdrop provides bandBackdrop) {
     Box(modifier = Modifier.fillMaxSize()) {
         // 内容层：整层经 hazeSource 登记为模糊采样源。先
         // 铺一层不透明页面底色再叠内容——采样纹理里没画
@@ -122,11 +141,15 @@ fun TopBarBlurHost(
             )
             content(contentTopPadding)
         }
-        // 渐进模糊带：只盖顶栏区域。
+        // 渐进模糊带：只盖顶栏区域。layerBackdrop 挂在
+        // hazeBlur 外侧（链上更靠前 = 更外层），录制的是
+        // 模糊带的完整输出（模糊内容 + tint），供顶栏钮
+        // 采样；录制层只含带本身、不含顶栏本体，无自引用。
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(barHeight)
+                .layerBackdrop(bandBackdrop)
                 .hazeBlur(
                     input = HazeInput.Sources(hazeState),
                     style = topBarBlurStyle(backgroundColor).then {
@@ -152,6 +175,7 @@ fun TopBarBlurHost(
         ) {
             topBar()
         }
+    }
     }
 }
 

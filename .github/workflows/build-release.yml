@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.11.42-release.apk
+          cp "$SRC" dist/MagicCube-1.11.43-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.42-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.43-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,26 +66,28 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.11.42
-          name: 魔方 MagicCube 1.11.42
+          tag_name: v1.11.43
+          name: 魔方 MagicCube 1.11.43
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.11.42
+            ## 魔方 MagicCube 1.11.43
 
             ### 本版变化
 
-            **顶栏按钮左右距边全应用对齐内容边距 16dp（规范 §11.5）**
+            **顶栏玻璃钮改采渐进模糊带输出，不再是实色盘**
 
-            v1.11.41 只把自建顶栏 SubpageTopBar 改到 12dp，真机仍报太靠两边；且 MiuixPage 系页面（miuix 大标题 TopAppBar）的钮体其实一直贴边——事后查实：miuix 0.8.8 的 TopAppBar 槽位根本没有内置距边（navigationIconPadding 是 0.9.0 才加的新参数），v1.11.41 参考的 vendored 源码是 0.9.4、口径对不上。本版按小乐定版的 16dp 全面收口：
+            v1.11.40 顶栏改渐进模糊后，真机实证顶栏返回钮/重启钮露馅：钮坐在模糊带之上，采样却仍只采一层平页面底色，渲染成与模糊带完全脱节的纯实色黑圆盘。根因在采样口径没跟上 §9.8——钮的 backdrop 在所有宿主里都只录了不透明底色一层。
 
-            - SubpageTopBar（全部子页：通知中心/快服务/锁屏面板/日夜图标/关于/耳机详情/通知中心主题/快服务设置等）：返回钮与右侧动作区距边 12dp → 16dp，与下方卡片边缘对齐成一条线。
-            - MiuixPage 系约 20 个子页（掌盟、资源库系、荣耀搜索系、小星记账、书旗、输入法玻璃、内联填充、别名设置等）：新增共享包装 TopBarBackButton / TopBarActions，返回钮自带左距 16dp、动作区右距 16dp、同排间距 8dp。
-            - 重启作用域页、长按导航条两页（主页 + 选应用页）：同包装同口径，左右两侧均 16dp。
-            - 一级页（系统/应用/设置）顶栏无按钮、只有标题，未动；首页标题行原本就是左右 16dp，未动。
+            本版把顶栏钮的采样源换成模糊带本身的输出：
 
-            顶栏渐进模糊（v1.11.40）与玻璃圆钮的采样口径零改动，本版只改顶栏几何。
+            - TopBarBlurHost 把模糊带的绘制输出另录进一只 Kyant LayerBackdrop、经 LocalTopBarBackdrop 下发；顶栏玻璃钮（返回钮、重启作用域钮、首页电源钮）优先采它，钮的液态档参数（饱和/模糊/透镜/高光/拖拽形变）不变。
+            - 采样合规性：模糊带按规范 §9.8 不是玻璃层、只是内容层的模糊呈现，其输出完全由内容层决定——采它等于采内容层，不违反 §9.1 采样红线；钮本身仍不进模糊的采样源。可行性已按 Haze 2.0.1 源码核实：本应用 hazeBlur 走 HazeInput.Sources 路径，绘制是 GraphicsLayer 录制 + RenderEffect + drawLayer 的显示列表操作，能被 Kyant 的 recordLayer 完整录下（只有 HazeInput.Backdrop 才走系统 backdrop 滤镜、不可录制，本应用不用）。
+            - 玻璃关时钮照旧回退原生形态（门控仍由页面底色采样的供给决定）；无模糊带的场合回落原底色采样。
+            - 覆盖全部顶栏形态：SubpageTopBar 全部子页、MiuixPage 系约 20 子页、重启作用域页、长按导航条两页、关于页与两耳机详情页的顶栏、首页电源钮——共享宿主与共享钮一处改、全应用生效。
+            - 一并排查、结论不动的：悬浮底栏 Dock 与软重启确认弹窗采的是页面内容层、本来就对；首页状态大卡与关于页头部面板按规范定版只采页面背景层（它们不在模糊带上、身后就是平背景，采样属实）；小星确认窗走系统跨窗口模糊（规范 §9.6 外部弹窗路线），与顶栏无关。
+            - §9.8 模糊链本身、16dp 距边（v1.11.42）、底栏与状态大卡的既有采样口径零改动。
 
             ### 装后须知
 
-            - 覆盖安装即可，无新增作用域、无需改设置。未真机验证，实际观感以真机为准。
+            - 覆盖安装即可，无新增作用域、无需改设置。未真机验证，实际观感以真机为准（重点看锁屏快捷面板等子页顶栏钮是否融进模糊带）。
           files: dist/*.apk

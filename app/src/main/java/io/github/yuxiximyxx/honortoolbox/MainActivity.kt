@@ -756,8 +756,10 @@ private fun ToolboxHost(
     // contentBackdrop 录页面内容，供悬浮底栏与软重启确认
     // 弹窗采样（两者都渲染在录制子树之外，不自采样）；
     // pageBackdrop 只录紧贴其后的一层不透明页面底色，供首
-    // 页状态大卡与顶栏玻璃钮采样（经 LocalPageBackdrop 下
-    // 发），源里永远不含任何玻璃层。玻璃关时两路都不录。
+    // 页状态大卡采样（经 LocalPageBackdrop 下发），源里永
+    // 远不含任何玻璃层；顶栏玻璃钮 v1.11.43 起改采顶栏模
+    // 糊带输出（TopBarBlurHost 下发），本层只作无带时的回
+    // 落与玻璃开关门控。玻璃关时两路都不录。
     val contentBackdrop = rememberLayerBackdrop()
     val pageBackdrop = rememberLayerBackdrop()
     Box(
@@ -1441,12 +1443,18 @@ private fun HomeScreen(
         // 内容里提出来钉在顶栏区（状态栏 inset + 12dp 呼吸 +
         // 标题行 48dp = 顶栏总高，与宿主估算高逐值一致），
         // 内容滚到其下被渐进模糊。电源钮仍是单独的悬浮玻璃
-        // 圆钮、在模糊带上层，不进模糊采样源；状态大卡与其
-        // 余内容层零改动。
+        // 圆钮、在模糊带上层，钮本身不进模糊采样源；采样改
+        // 采模糊带输出（v1.11.43，宿主经 LocalTopBarBackdrop
+        // 下发），不再只采平底色变实色盘。状态大卡与其余内
+        // 容层零改动。
         TopBarBlurHost(
             backgroundColor = MiuixTheme.colorScheme.surface,
             initialTopBarHeight = statusBarTopInset() + 60.dp,
             topBar = {
+                // 模糊带采样层由 TopBarBlurHost 在顶栏子树内
+                // 下发，必须在 topBar lambda 里读（宿主外读到
+                // 的是上层的值）。
+                val bandBackdrop = LocalTopBarBackdrop.current
                 Column(
                     modifier = Modifier
                         .statusBarsPadding()
@@ -1475,12 +1483,17 @@ private fun HomeScreen(
                     )
                     Spacer(Modifier.weight(1f))
                     // 电源钮（v1.11.30，规范 9.2）：单独的悬
-                    // 浮玻璃圆钮（采样页面底色，做法见
-                    // GlassActionButton）；玻璃关/弹窗在场时
-                    // 回退原生 IconButton。点击只通知宿主弹
-                    // 确认（弹窗状态在宿主层）。
+                    // 浮玻璃圆钮（采样口径 v1.11.43 改为优先
+                    // 采模糊带输出、无带时回落页面底色，做法
+                    // 见 GlassActionButton）；玻璃关/弹窗在场
+                    // 时回退原生 IconButton。点击只通知宿主
+                    // 弹确认（弹窗状态在宿主层）。
                     GlassActionButton(
-                        backdrop = if (heroGlass) pageBackdrop else null,
+                        backdrop = if (heroGlass) {
+                            bandBackdrop ?: pageBackdrop
+                        } else {
+                            null
+                        },
                         onClick = onPowerClick,
                         modifier = Modifier.size(48.dp),
                     ) {

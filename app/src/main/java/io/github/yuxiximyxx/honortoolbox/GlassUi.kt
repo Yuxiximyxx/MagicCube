@@ -98,14 +98,43 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *   → LIQUID 叠纱），不许另开配方（[liquidGlass]）。
  * - 采样红线（规范 9.1）：玻璃件的采样源只能是不透明的
  *   实色内容。[LocalPageBackdrop] 供的是一层只录了页面
- *   底色的采样层——首页状态大卡与顶栏玻璃钮采样它，源里
- *   永远不含任何玻璃层本身，杜绝 Marea 隐私页那种玻璃
- *   自引用采样。页面内容采样（底栏、确认弹窗用）由宿主
- *   另行录制、且采样者必须在录制子树之外，不走本 Local。
+ *   底色的采样层——首页状态大卡采样它，源里永远不含任何
+ *   玻璃层本身，杜绝 Marea 隐私页那种玻璃自引用采样。
+ *   页面内容采样（底栏、确认弹窗用）由宿主另行录制、且
+ *   采样者必须在录制子树之外，不走本 Local。
+ * - 顶栏玻璃钮的采样（v1.11.43 修正）：§9.8 渐进模糊落
+ *   地后，钮在画面上是坐在模糊带之上的，继续只采平底色
+ *   会渲染成与模糊带脱节的实色盘（真机实证）。改采模糊
+ *   带的输出（[LocalTopBarBackdrop]，由 TopBarBlurHost
+ *   录制下发）：模糊带按 §9.8 不是玻璃层、只是内容层的
+ *   模糊呈现，采它等于采内容层，不违反 9.1；钮自身的
+ *   液态档参数不变。无模糊带宿主时回落 [LocalPageBackdrop]。
  * - [LocalPageBackdrop] 为 null（玻璃关或宿主未供给）时，
  *   玻璃件一律回退实色/原组件，行为与旧版一致。
  */
 val LocalPageBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+/**
+ * 顶栏渐进模糊带的采样层（v1.11.43）：TopBarBlurHost 把
+ * 模糊带的绘制输出录进这只 backdrop 下发给顶栏本体子树，
+ * 顶栏玻璃钮经 [topBarGlassBackdrop] 优先采样它。模糊带
+ * 不是玻璃层（规范 9.8），其输出完全由内容层决定，采它
+ * 不构成玻璃自引用（规范 9.1）。
+ */
+val LocalTopBarBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+/**
+ * 顶栏玻璃钮的取样口径（v1.11.43）：玻璃开（[LocalPageBackdrop]
+ * 非空）时优先采模糊带输出、让钮融进 §9.8 模糊带；没有
+ * 模糊带宿主时回落页面底色层（旧口径）。玻璃关时返回
+ * null，钮回退原生形态——玻璃开关的门控仍由宿主对
+ * [LocalPageBackdrop] 的供给决定，本函数不绕过它。
+ */
+@Composable
+fun topBarGlassBackdrop(): LayerBackdrop? {
+    val pageBackdrop = LocalPageBackdrop.current ?: return null
+    return LocalTopBarBackdrop.current ?: pageBackdrop
+}
 
 /**
  * 独立 Activity 的玻璃采样供给（v1.11.30）：在内容根部铺
@@ -479,7 +508,8 @@ fun SectionTitle(
  * 子页返回玻璃钮（v1.11.31）：与顶栏重启钮同款的单独玻璃
  * 圆钮（[GlassActionButton]），图标用 miuix Back（RTL 自
  * 动镜像，与原 BackNavigationIcon 同口径）；无玻璃供给时
- * 回退原生 IconButton，与重启钮的回退行为一致。
+ * 回退原生 IconButton，与重启钮的回退行为一致。采样走
+ * [topBarGlassBackdrop]：优先采顶栏模糊带输出（v1.11.43）。
  */
 @Composable
 fun GlassBackButton(
@@ -488,7 +518,7 @@ fun GlassBackButton(
 ) {
     val layoutDirection = LocalLayoutDirection.current
     GlassActionButton(
-        backdrop = LocalPageBackdrop.current,
+        backdrop = topBarGlassBackdrop(),
         onClick = onClick,
         modifier = modifier,
     ) {
@@ -603,8 +633,9 @@ fun SubpageTopBar(
  * verticalScroll 之后加 top padding、LazyColumn 走
  * contentPadding、固定头部页加在根布局上），不许再用
  * Scaffold 的 innerPadding 把视口框在顶栏之下。顶栏里的
- * 玻璃圆钮（返回/重启）保持独立玻璃钮与原采样口径
- * （只采页面底色层），不进渐进模糊的采样源（规范 9.1）。
+ * 玻璃圆钮（返回/重启）保持独立玻璃钮，采样改走宿主下
+ * 发的模糊带输出（[topBarGlassBackdrop]，v1.11.43），
+ * 钮本身不进渐进模糊的采样源（规范 9.1）。
  * [backgroundColor] 是页面底色（采样源底色与 tint 的基
  * 准色）：独立 Activity 的耳机页传自己的调色板 P.bg。
  */
