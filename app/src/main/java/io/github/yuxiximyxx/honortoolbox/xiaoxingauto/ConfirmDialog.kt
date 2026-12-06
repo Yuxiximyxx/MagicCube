@@ -78,6 +78,7 @@ object ConfirmDialog {
         merchant: String,
         timeMillis: Long,
         channel: String,
+        loanChild: String? = null,
         fallback: () -> Unit,
     ) {
         if (busy) {
@@ -108,7 +109,7 @@ object ConfirmDialog {
                 return@checkSuppress
             }
             try {
-                showInternal(activity, source, type, amount, merchant, timeMillis, channel)
+                showInternal(activity, source, type, amount, merchant, timeMillis, channel, loanChild)
             } catch (t: Throwable) {
                 busy = false
                 busyHost = null
@@ -126,6 +127,7 @@ object ConfirmDialog {
         merchant: String,
         timeMillis: Long,
         channel: String,
+        loanChild: String?,
     ) {
         val pageChannel = channel == ConfirmActivity.CHANNEL_PAGE
         val config = ConfigStore.fetchCached(activity)
@@ -159,10 +161,11 @@ object ConfirmDialog {
                     amount0 = amount,
                     merchant = merchant,
                     timeLabel = timeLabel,
+                    loanChild0 = loanChild,
                     onCancel = { dialog?.dismiss() },
-                    onSubmit = { t, amt, category, account, remark ->
+                    onSubmit = { t, amt, category, child, account, account2, remark ->
                         val uri = ConfirmFlow.buildSchemeUri(
-                            t, amt, category, account, remark, merchant, timeMillis,
+                            t, amt, category, child, account, account2, remark, merchant, timeMillis,
                         )
                         try {
                             activity.startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -187,9 +190,14 @@ object ConfirmDialog {
                         RemoteConfirmStore.notifyBooked(
                             activity, t, amountText, category, account, merchant,
                         )
+                        val accountDesc = if (account2.isNullOrBlank()) {
+                            account
+                        } else {
+                            "$account→$account2"
+                        }
                         DiagLog.log(
                             activity, "confirm",
-                            "已记账（Dialog）：$t ¥$amountText $merchant（$account）",
+                            "已记账（Dialog）：$t ¥$amountText $merchant（$accountDesc）",
                         )
                         // 即时反馈兜底：不依赖通知权限，宿主内直接可见
                         Toast.makeText(activity, "已记账 ¥$amountText", Toast.LENGTH_SHORT).show()

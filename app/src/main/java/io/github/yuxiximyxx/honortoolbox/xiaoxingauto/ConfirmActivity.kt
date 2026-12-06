@@ -53,6 +53,7 @@ class ConfirmActivity : ComponentActivity() {
         val type0 = intent.getStringExtra(EXTRA_TYPE) ?: "支出"
         val amount0 = intent.getDoubleExtra(EXTRA_AMOUNT, 0.0)
         val merchant = intent.getStringExtra(EXTRA_MERCHANT) ?: ""
+        val loanChild0 = intent.getStringExtra(EXTRA_LOAN_CHILD)
         val channel = intent.getStringExtra(EXTRA_CHANNEL) ?: CHANNEL_NOTIFY
         val timeExtra = intent.getLongExtra(EXTRA_TIME, 0L)
         val billTime = if (timeExtra > 0L) timeExtra else System.currentTimeMillis()
@@ -103,6 +104,7 @@ class ConfirmActivity : ComponentActivity() {
                     type0 = type0,
                     amount0 = amount0,
                     merchant = merchant,
+                    loanChild0 = loanChild0,
                     timeLabel = if (channel == CHANNEL_PAGE) {
                         "时间：${
                             SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
@@ -112,8 +114,11 @@ class ConfirmActivity : ComponentActivity() {
                         "时间：现在（点记账的时刻）"
                     },
                     onCancel = { finish() },
-                    onSubmit = { type, amount, category, account, remark ->
-                        submit(config, type, amount, category, account, remark, merchant, billTime)
+                    onSubmit = { type, amount, category, child, account, account2, remark ->
+                        submit(
+                            config, type, amount, category, child,
+                            account, account2, remark, merchant, billTime,
+                        )
                     },
                 )
             }
@@ -138,14 +143,16 @@ class ConfirmActivity : ComponentActivity() {
         type: String,
         amount: Double,
         category: CategoryPair?,
+        child: String?,
         account: String,
+        account2: String?,
         remark: String,
         merchant: String,
         billTime: Long,
     ) {
         val amountText = ConfirmFlow.formatAmount(amount)
         val uri = ConfirmFlow.buildSchemeUri(
-            type, amount, category, account, remark, merchant, billTime,
+            type, amount, category, child, account, account2, remark, merchant, billTime,
         )
         try {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -157,7 +164,8 @@ class ConfirmActivity : ComponentActivity() {
         // 去重条目按原始识别值记 booked（用户改了金额也按识别
         // 值防重复弹——同一笔的身份是识别出的那笔）
         DedupStore.markBooked(this, dedupType, dedupAmount, dedupMerchant, dedupBillTime)
-        LogStore.append(this, "[confirm] 已记账：$type ¥$amountText $merchant（$account）")
+        val accountDesc = if (account2.isNullOrBlank()) account else "$account→$account2"
+        LogStore.append(this, "[confirm] 已记账：$type ¥$amountText $merchant（$accountDesc）")
         // 记住这个商户这次选的分类，下次自动预选。记忆的下标
         // 记在支出清单里，所以只记支出（v1.0.8 起收支两棵树
         // 分开，收入的下标存进来会串位）。
@@ -181,6 +189,8 @@ class ConfirmActivity : ComponentActivity() {
         const val EXTRA_TYPE = "xa_type"
         const val EXTRA_AMOUNT = "xa_amount"
         const val EXTRA_MERCHANT = "xa_merchant"
+        /** 借贷方向建议（解析器对还款类账单给的方向小类，如「还款」）。 */
+        const val EXTRA_LOAN_CHILD = "xa_loan_child"
         /** 账单时间（毫秒）：通知通道是触发时刻，账单页通道是交易时间。 */
         const val EXTRA_TIME = "xa_time"
         /** 触发通道：[CHANNEL_NOTIFY] / [CHANNEL_PAGE]。 */

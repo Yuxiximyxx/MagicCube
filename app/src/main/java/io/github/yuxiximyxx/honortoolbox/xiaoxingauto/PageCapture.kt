@@ -399,6 +399,7 @@ object PageCapture {
             timeMillis = bill.timeMillis ?: System.currentTimeMillis(),
             channel = ConfirmActivity.CHANNEL_PAGE,
             activity = activity,
+            loanChild = bill.loanChild,
         )
     }
 

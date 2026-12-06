@@ -39,7 +39,15 @@ import java.util.Locale
 /**
  * 确认卡片的 UI 本体（模块进程的 [ConfirmActivity] 与宿主进程
  * 的 [ConfirmDialog] 共用同一份，保证两个入口长得一模一样）：
- * 底部卡片，金额可改、收支可切、分类两级选择、账户、备注。
+ * 底部卡片，金额可改、类型可切、分类两级选择、账户、备注。
+ *
+ * 类型四种（v1.11.35 补齐小星的四种账目类型），字段随类型变：
+ * - 支出/收入：分类两级选择 + 单账户；
+ * - 转账：小类（账户互转/信用还款）+ 转出/转入双账户；
+ * - 借贷：方向（借入/借出/还款/收款）+ 内部账户 + 对方
+ *   （借贷对象，默认用识别到的商户名预填、可改）。
+ * 解析器对还款类账单会给 type0=借贷 + [loanChild0] 方向
+ * 建议，这里只作预选，用户随时能改类型与全部字段。
  *
  * 分类选择器（v1.0.8 按小乐反馈仿小星本体）：点「分类」行
  * 展开——顶部搜索框按小类名模糊搜（也匹配大类名），点结果
@@ -48,6 +56,10 @@ import java.util.Locale
  * [Config.categories]、收入用 [Config.incomeCategories]），
  * 两边的选择各自记住，切换方向不互相覆盖。商户记忆只作用
  * 于支出（记忆的下标本就记在支出清单里）。
+ *
+ * 账户清单直接整列铺开（不用嵌套滚动的小窗）：账户种子扩
+ * 到 8 个后，180dp 的小窗要滚两屏才能选全，平铺在整页
+ * 滚动里最稳。
  */
 @Composable
 fun ConfirmSheet(
@@ -57,8 +69,9 @@ fun ConfirmSheet(
     amount0: Double,
     merchant: String,
     timeLabel: String,
+    loanChild0: String? = null,
     onCancel: () -> Unit,
-    onSubmit: (type: String, amount: Double, category: CategoryPair?, account: String, remark: String) -> Unit,
+    onSubmit: (type: String, amount: Double, category: CategoryPair?, child: String?, account: String, account2: String?, remark: String) -> Unit,
 ) {
     var type by remember { mutableStateOf(type0) }
     var amountText by remember {
@@ -70,6 +83,19 @@ fun ConfirmSheet(
     }
     var incomePair by remember { mutableStateOf(config.incomeCategories.firstOrNull()) }
     var account by remember { mutableStateOf(config.accountFor(source)) }
+    // 转账的转入账户默认选另一个账户；借贷的内部账户与
+    // account 共用同一个选择（都是「我的账户」）
+    var account2 by remember {
+        mutableStateOf(
+            config.accounts.firstOrNull { it != config.accountFor(source) }
+                ?: config.accountFor(source),
+        )
+    }
+    var transferChild by remember { mutableStateOf("账户互转") }
+    var loanDirection by remember { mutableStateOf(loanChild0 ?: "还款") }
+    var counterparty by remember {
+        mutableStateOf(if (merchant == "未知商户") "" else merchant)
+    }
     var remark by remember { mutableStateOf(if (merchant == "未知商户") "" else merchant) }
     var expanded by remember { mutableStateOf<String?>(null) }
     var catQuery by remember { mutableStateOf("") }
@@ -115,6 +141,14 @@ fun ConfirmSheet(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
+                if (loanChild0 != null) {
+                    Text(
+                        text = "识别为还款类账单，已预选借贷 · $loanChild0（类型可改）",
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -131,60 +165,136 @@ fun ConfirmSheet(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Row {
-                    TypeChip("支出", type == "支出") { type = "支出" }
+                    TypeChip("支出", type == "支出") { type = "支出"; expanded = null }
                     Spacer(modifier = Modifier.width(8.dp))
-                    TypeChip("收入", type == "收入") { type = "收入" }
+                    TypeChip("收入", type == "收入") { type = "收入"; expanded = null }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TypeChip("转账", type == "转账") { type = "转账"; expanded = null }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TypeChip("借贷", type == "借贷") { type = "借贷"; expanded = null }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
 
-                SelectRow(
-                    label = "分类",
-                    value = selectedCategory?.let { "${it.parent} · ${it.child}" }
-                        ?: "未设置（去设置页添加）",
-                    hint = if (type == "支出" && remembered != null && expensePair == remembered) {
-                        "按上次记忆"
-                    } else {
-                        null
-                    },
-                ) {
-                    if (expanded == "cat") {
-                        expanded = null
-                    } else {
-                        catQuery = ""
-                        catParent = selectedCategory?.parent ?: parents.firstOrNull()
-                        expanded = "cat"
-                    }
-                }
-                if (expanded == "cat") {
-                    CategoryPicker(
-                        activeList = activeList,
-                        parents = parents,
-                        selected = selectedCategory,
-                        query = catQuery,
-                        onQueryChange = { catQuery = it },
-                        parent = catParent,
-                        onParentChange = { catParent = it },
-                        onPick = { pair ->
-                            pickCategory(pair)
-                            expanded = null
+                if (type == "支出" || type == "收入") {
+                    SelectRow(
+                        label = "分类",
+                        value = selectedCategory?.let { "${it.parent} · ${it.child}" }
+                            ?: "未设置（去设置页添加）",
+                        hint = if (type == "支出" && remembered != null && expensePair == remembered) {
+                            "按上次记忆"
+                        } else {
+                            null
                         },
-                    )
-                }
-
-                SelectRow(
-                    label = "账户",
-                    value = account,
-                    hint = null,
-                ) { expanded = if (expanded == "acc") null else "acc" }
-                if (expanded == "acc") {
-                    LazyColumn(modifier = Modifier.heightIn(max = 180.dp)) {
-                        itemsIndexed(config.accounts) { _, acc ->
-                            OptionRow(text = acc, selected = acc == account) {
-                                account = acc
-                                expanded = null
-                            }
+                    ) {
+                        if (expanded == "cat") {
+                            expanded = null
+                        } else {
+                            catQuery = ""
+                            catParent = selectedCategory?.parent ?: parents.firstOrNull()
+                            expanded = "cat"
                         }
                     }
+                    if (expanded == "cat") {
+                        CategoryPicker(
+                            activeList = activeList,
+                            parents = parents,
+                            selected = selectedCategory,
+                            query = catQuery,
+                            onQueryChange = { catQuery = it },
+                            parent = catParent,
+                            onParentChange = { catParent = it },
+                            onPick = { pair ->
+                                pickCategory(pair)
+                                expanded = null
+                            },
+                        )
+                    }
+
+                    SelectRow(
+                        label = "账户",
+                        value = account,
+                        hint = null,
+                    ) { expanded = if (expanded == "acc") null else "acc" }
+                    if (expanded == "acc") {
+                        AccountList(
+                            accounts = config.accounts,
+                            selected = account,
+                        ) {
+                            account = it
+                            expanded = null
+                        }
+                    }
+                } else if (type == "转账") {
+                    Row {
+                        TypeChip("账户互转", transferChild == "账户互转") {
+                            transferChild = "账户互转"
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TypeChip("信用还款", transferChild == "信用还款") {
+                            transferChild = "信用还款"
+                        }
+                    }
+                    SelectRow(
+                        label = "转出账户",
+                        value = account,
+                        hint = null,
+                    ) { expanded = if (expanded == "acc") null else "acc" }
+                    if (expanded == "acc") {
+                        AccountList(
+                            accounts = config.accounts,
+                            selected = account,
+                        ) {
+                            account = it
+                            expanded = null
+                        }
+                    }
+                    SelectRow(
+                        label = "转入账户",
+                        value = account2,
+                        hint = null,
+                    ) { expanded = if (expanded == "acc2") null else "acc2" }
+                    if (expanded == "acc2") {
+                        AccountList(
+                            accounts = config.accounts,
+                            selected = account2,
+                        ) {
+                            account2 = it
+                            expanded = null
+                        }
+                    }
+                } else {
+                    // 借贷：方向四选 + 内部账户 + 对方（借贷对象）
+                    Row {
+                        TypeChip("借入", loanDirection == "借入") { loanDirection = "借入" }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TypeChip("借出", loanDirection == "借出") { loanDirection = "借出" }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TypeChip("还款", loanDirection == "还款") { loanDirection = "还款" }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TypeChip("收款", loanDirection == "收款") { loanDirection = "收款" }
+                    }
+                    SelectRow(
+                        label = "内部账户",
+                        value = account,
+                        hint = null,
+                    ) { expanded = if (expanded == "acc") null else "acc" }
+                    if (expanded == "acc") {
+                        AccountList(
+                            accounts = config.accounts,
+                            selected = account,
+                        ) {
+                            account = it
+                            expanded = null
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    TextField(
+                        value = counterparty,
+                        onValueChange = { counterparty = it },
+                        label = "对方（借贷对象）",
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -214,7 +324,37 @@ fun ConfirmSheet(
                         onClick = {
                             val amount = amountText.toDoubleOrNull()
                             if (amount != null && amount > 0) {
-                                onSubmit(type, amount, selectedCategory, account, remark.trim())
+                                when (type) {
+                                    "转账" -> onSubmit(
+                                        type, amount, null, transferChild,
+                                        account, account2, remark.trim(),
+                                    )
+                                    "借贷" -> {
+                                        // 账户语义随方向（小星官方
+                                        // 口径）：借入/收款的钱从
+                                        // 对方进来——account=对方、
+                                        // account2=内部账户；借出/
+                                        // 还款的钱从内部账户出去，
+                                        // 正好反过来
+                                        val cp = counterparty.trim()
+                                            .ifBlank { merchant }
+                                        if (loanDirection == "借入" || loanDirection == "收款") {
+                                            onSubmit(
+                                                type, amount, null, loanDirection,
+                                                cp, account, remark.trim(),
+                                            )
+                                        } else {
+                                            onSubmit(
+                                                type, amount, null, loanDirection,
+                                                account, cp, remark.trim(),
+                                            )
+                                        }
+                                    }
+                                    else -> onSubmit(
+                                        type, amount, selectedCategory, null,
+                                        account, null, remark.trim(),
+                                    )
+                                }
                             }
                         },
                         modifier = Modifier.weight(1f),
@@ -320,6 +460,24 @@ private fun ParentRow(text: String, selected: Boolean, onClick: () -> Unit) {
             color = if (selected) MiuixTheme.colorScheme.primary
             else MiuixTheme.colorScheme.onSurface,
         )
+    }
+}
+
+/**
+ * 账户选择清单：配置里的全部账户整列平铺。确认卡本身就在
+ * 整页滚动里，平铺不会出现「小窗里再滚一层」的嵌套滚动，
+ * 账户再多也一目了然、不会被截断。
+ */
+@Composable
+private fun AccountList(
+    accounts: List<String>,
+    selected: String,
+    onPick: (String) -> Unit,
+) {
+    Column {
+        for (acc in accounts) {
+            OptionRow(text = acc, selected = acc == selected) { onPick(acc) }
+        }
     }
 }
 

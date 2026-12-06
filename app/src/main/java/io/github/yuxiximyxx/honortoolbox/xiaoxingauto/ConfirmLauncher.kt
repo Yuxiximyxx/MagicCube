@@ -61,6 +61,7 @@ object ConfirmLauncher {
         timeMillis: Long,
         channel: String,
         activity: Activity? = null,
+        loanChild: String? = null,
     ): Boolean {
         val now = System.currentTimeMillis()
         val window = if (channel == ConfirmActivity.CHANNEL_PAGE) PAGE_DEDUP_MS else NOTIFY_DEDUP_MS
@@ -80,13 +81,14 @@ object ConfirmLauncher {
         if (hostActivity != null && isHostForeground(ctx)) {
             ConfirmDialog.requestShow(
                 hostActivity, source, type, amount, merchant, timeMillis, channel,
+                loanChild = loanChild,
             ) {
-                legacyLaunch(ctx, source, type, amount, merchant, timeMillis, channel, key)
+                legacyLaunch(ctx, source, type, amount, merchant, timeMillis, channel, key, loanChild)
             }
             DiagLog.log(ctx, "launch", "已走 Dialog 直弹：$key（$channel）")
             return true
         }
-        legacyLaunch(ctx, source, type, amount, merchant, timeMillis, channel, key)
+        legacyLaunch(ctx, source, type, amount, merchant, timeMillis, channel, key, loanChild)
         return true
     }
 
@@ -100,6 +102,7 @@ object ConfirmLauncher {
         timeMillis: Long,
         channel: String,
         key: String,
+        loanChild: String? = null,
     ) {
         val intent = Intent().apply {
             component = ComponentName(MODULE_PKG, "$MODULE_PKG.xiaoxingauto.ConfirmActivity")
@@ -109,6 +112,7 @@ object ConfirmLauncher {
             putExtra(ConfirmActivity.EXTRA_MERCHANT, merchant)
             putExtra(ConfirmActivity.EXTRA_TIME, timeMillis)
             putExtra(ConfirmActivity.EXTRA_CHANNEL, channel)
+            if (loanChild != null) putExtra(ConfirmActivity.EXTRA_LOAN_CHILD, loanChild)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         if (isHostForeground(ctx)) {

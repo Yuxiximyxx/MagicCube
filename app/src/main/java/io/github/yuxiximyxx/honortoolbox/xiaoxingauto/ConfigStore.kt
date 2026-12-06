@@ -34,8 +34,16 @@ data class Config(
     /** 账单页识别通道（v1.0.1）：打开支付成功页/账单详情页时抓页面文本识别。 */
     val billPageEnabled: Boolean = true,
     val accounts: List<String> = DEFAULT_ACCOUNTS,
-    val wechatAccount: String = DEFAULT_ACCOUNTS[0],
-    val alipayAccount: String = DEFAULT_ACCOUNTS[1],
+    val wechatAccount: String = DEFAULT_WECHAT_ACCOUNT,
+    val alipayAccount: String = DEFAULT_ALIPAY_ACCOUNT,
+    /**
+     * 账户种子补齐标记（v1.11.35）：false 表示这份存档还是
+     * 旧种子（只有微信钱包/支付宝/现金），[ConfigStore.read]
+     * 会一次性把缺失的默认账户追加进去并置 true 落盘——只
+     * 补缺、不动用户已改的清单，之后用户删掉的账户不再
+     * 被塞回来。
+     */
+    val accountsSeedV2: Boolean = false,
     /** 支出分类（大类-小类对，摊平存储，顺序即两级树的顺序）。 */
     val categories: List<CategoryPair> = DEFAULT_CATEGORIES,
     /** 收入分类（v1.0.8 新增）：与支出分开维护，确认窗按收支方向切换。 */
@@ -59,7 +67,20 @@ data class Config(
         const val SOURCE_WECHAT = "wechat"
         const val SOURCE_ALIPAY = "alipay"
 
-        val DEFAULT_ACCOUNTS = listOf("微信钱包", "支付宝", "现金")
+        /**
+         * 默认账户种子（v1.11.35 扩齐，与小星记账内置账户
+         * 口径对齐、用小星原名）：现金/储蓄卡/信用卡是小星
+         * 帮助文档与账户类型里的原名，支付宝/微信钱包是
+         * 「网络账户」的官方举例，余额宝/零钱通是小星官方
+         * Scheme 示例里的账户名，花呗是信用账户的官方举例。
+         * 顺序按小星账户类型的常见排列；微信/支付宝默认
+         * 账户单独用名字常量指认，不再靠下标。
+         */
+        val DEFAULT_ACCOUNTS = listOf(
+            "现金", "储蓄卡", "信用卡", "支付宝", "微信钱包", "余额宝", "零钱通", "花呗",
+        )
+        const val DEFAULT_WECHAT_ACCOUNT = "微信钱包"
+        const val DEFAULT_ALIPAY_ACCOUNT = "支付宝"
 
         /**
          * 支出默认分类树（v1.0.8 换成小星记账的默认分类）：
@@ -146,6 +167,7 @@ object ConfigStore {
         o.put("accounts", JSONArray(c.accounts))
         o.put("wxAccount", c.wechatAccount)
         o.put("aliAccount", c.alipayAccount)
+        o.put("accountsSeedV2", c.accountsSeedV2)
         o.put("categories", pairsToJson(c.categories))
         o.put("incomeCategories", pairsToJson(c.incomeCategories))
         val mm = JSONObject()
@@ -205,8 +227,9 @@ object ConfigStore {
                 alipayEnabled = o.optBoolean("alipay", true),
                 billPageEnabled = o.optBoolean("billPage", true),
                 accounts = if (accounts.isEmpty()) Config.DEFAULT_ACCOUNTS else accounts,
-                wechatAccount = o.optString("wxAccount", Config.DEFAULT_ACCOUNTS[0]),
-                alipayAccount = o.optString("aliAccount", Config.DEFAULT_ACCOUNTS[1]),
+                wechatAccount = o.optString("wxAccount", Config.DEFAULT_WECHAT_ACCOUNT),
+                alipayAccount = o.optString("aliAccount", Config.DEFAULT_ALIPAY_ACCOUNT),
+                accountsSeedV2 = o.optBoolean("accountsSeedV2", false),
                 categories = if (cats.isEmpty()) Config.DEFAULT_CATEGORIES else cats,
                 incomeCategories =
                     if (incomeCats.isEmpty()) Config.DEFAULT_INCOME_CATEGORIES else incomeCats,
@@ -222,7 +245,21 @@ object ConfigStore {
     fun read(context: Context): Config {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_CONFIG, null)
-        return fromJson(raw)
+        val config = fromJson(raw)
+        // 账户种子一次性补齐（v1.11.35）：旧存档（种子只有
+        // 三个账户）把缺失的默认账户追加到清单末尾并落盘，
+        // 用户已有的账户、顺序与默认账户选择一概不动；补过
+        // 一次后打标记，用户之后删掉的账户不会被塞回来。
+        if (!config.accountsSeedV2) {
+            val missing = Config.DEFAULT_ACCOUNTS.filter { it !in config.accounts }
+            val merged = config.copy(
+                accounts = config.accounts + missing,
+                accountsSeedV2 = true,
+            )
+            save(context, merged)
+            return merged
+        }
+        return config
     }
 
     fun save(context: Context, config: Config) {
