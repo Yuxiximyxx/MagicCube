@@ -227,6 +227,11 @@ internal fun XiaoxingScreen(
  * 可折叠区块（v1.11.28 小乐点名）：标题行 = 名称 + 条数摘要
  * + 展开箭头，整行可点切换展开；默认收起，状态只在内存里、
  * 不落盘。内容由调用方在展开时才组装。
+ *
+ * 卡片自带 top=12 间隙（v1.11.29）：本页账户卡→分类清单→
+ * 商户记忆三张卡相邻、中间没有 SmallTitle 分隔，不补间隙
+ * 就贴脸（布局规范 §3 卡片间隙 12dp；与 SearchAlias
+ * 「添加别名」卡同款写法）。
  */
 @Composable
 private fun CollapsibleCard(
@@ -235,7 +240,7 @@ private fun CollapsibleCard(
     content: @Composable () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+    Card(Modifier.padding(horizontal = 12.dp).padding(top = 12.dp).fillMaxWidth()) {
         Column {
             Row(
                 modifier = Modifier

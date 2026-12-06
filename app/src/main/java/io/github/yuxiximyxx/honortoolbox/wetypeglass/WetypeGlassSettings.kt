@@ -346,7 +346,8 @@ internal fun WetypeGlassScreen(
 
             // ---- 恢复默认 ----
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                // 与上方「高级设置」卡同为无 SmallTitle 相邻卡，补 top=12 间隙防贴脸（v1.11.29，布局规范 §3）
+                Card(Modifier.padding(horizontal = 12.dp).padding(top = 12.dp).fillMaxWidth()) {
                     SuperArrow(
                         title = "恢复默认设置",
                         onClick = { resetAsk = true },

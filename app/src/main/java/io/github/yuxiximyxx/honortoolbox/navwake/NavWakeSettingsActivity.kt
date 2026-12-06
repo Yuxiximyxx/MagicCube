@@ -125,7 +125,8 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                 }
                 if (NavWakeStore.lastSyncOk == false) {
                     item {
-                        Card(modifier = Modifier.padding(horizontal = 12.dp)) {
+                        // 紧贴上方「长按重定向」卡出现时补 top=12 间隙防贴脸（v1.11.29，布局规范 §3）
+                        Card(modifier = Modifier.padding(horizontal = 12.dp).padding(top = 12.dp)) {
                             BasicComponent(
                                 summary = "配置同步落盘失败：开关与目标是靠落盘文件传给系统界面进程的，" +
                                     "这次没写成功，请再操作一次（v1.6.2 起明示，原先是静默失败）"

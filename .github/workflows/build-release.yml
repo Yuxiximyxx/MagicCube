@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.11.28-release.apk
+          cp "$SRC" dist/MagicCube-1.11.29-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.28-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.29-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,22 +66,19 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.11.28
-          name: 魔方 MagicCube 1.11.28
+          tag_name: v1.11.29
+          name: 魔方 MagicCube 1.11.29
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.11.28
+            ## 魔方 MagicCube 1.11.29
 
-            ### 本版变化（新合入：小星自动记账）
+            ### 本版变化（布局间距修复）
 
-            - **小星自动记账合入（XiaoxingAuto 独立版 v1.0.8 全量）**：识别微信/支付宝的付款通知与账单详情页，弹确认窗选好分类账户后，经小星记账官方 URL Scheme（xxjz://api/create）入账，不 hook 小星本体。设置在「应用」页工具组 →「小星自动记账」子页：总开关、微信/支付宝分开关、账单页识别开关、账户清单与双默认账户、分类清单（小星默认分类双树预置，可增删改、一键恢复默认）、商户分类记忆、Scheme 自检、通知状态、诊断日志导出全量搬入；其中分类清单与商户记忆两块按新排版口径做成默认收起的可折叠区块（标题行带条数摘要），其余一级平铺。
-            - **确认窗进程内直弹**：微信/支付宝在前台时确认窗直接以 Dialog 浮在宿主页面上（不切任务），宿主在后台才走模块页面/全屏通知兜底；去重（同笔 24 小时内不重复弹）、商户记忆、已记账通知都经魔方自己的配置 Provider 回路执行。已记账通知改由魔方进程发出（通知权限看魔方自己的），提交后另有宿主内 Toast 兜底。
-            - **作用域 +2**：微信（com.tencent.mm）、支付宝（com.eg.android.AlipayGphone）；小星记账本体不 hook、不加作用域。首页计数随之更新：功能模块 12 → 13（大开关口径，小星自动记账有总开关）、作用域宿主 23 → 25（动态计算）。
-            - **独立版数据一次性迁移**：魔方侧尚无小星自动记账数据时，首次打开子页（或 hook 侧首次读配置）会尝试经独立版 XiaoxingAuto 自己的配置 Provider 导入它的账户清单、分类清单与商户记忆一次；独立版没装或读不到就跳过用默认清单，不报错、不覆盖魔方侧已有数据。
+            - **「小星自动记账」子页卡片间隙修复**：账户清单卡与「分类清单」「商户分类记忆」两张折叠卡之间此前没有分隔、卡片贴脸，现按布局规范（卡片间隙 12dp）给折叠卡补上 top=12 间隙，三张卡各自独立、页面不再拥挤（与应用别名子页「添加别名」卡同款写法）。
+            - **同类问题一并排查修复**：输入法玻璃子页底部「高级设置」卡与「恢复默认设置」卡相邻无间隙、长按唤醒子页的「配置同步落盘失败」提示卡（仅同步失败时出现）紧贴上方卡片出现时无间隙，两处同样补 top=12。其余子页（书旗、小黑盒、掌盟、应用别名、资源库系、通知中心主题、快服务、耳机详情、关于页等）逐页核过，分组均有标题分隔或既有间距写法，不动。
+            - 本版只动布局间距，功能、配置与文案零改动。
 
             ### 装后须知
 
-            - 在 LSPosed 里**停用独立版 XiaoxingAuto**（防双重 hook），并给魔方**新勾微信、支付宝两个作用域**，然后强停一次微信和支付宝（或在子页右上角用重启作用域按钮）。
-            - 入账前先在小星记账「设置 → 扩展功能」开启 URL Scheme；分类名与账户名须与小星里一致（子页里可改）。
-            - 本版其余功能与 hook 零改动；小星自动记账的合并版行为以真机验证为准。
+            - 覆盖安装即可，设置与数据不受影响；子页布局是否顺眼以真机为准。
           files: dist/*.apk
