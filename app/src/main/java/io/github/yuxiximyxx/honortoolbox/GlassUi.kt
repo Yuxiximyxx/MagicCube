@@ -2,13 +2,17 @@ package io.github.yuxiximyxx.honortoolbox
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,6 +150,13 @@ fun Modifier.liquidGlass(
  * 玻璃材质与底栏同一套；[backdrop] 为 null 时回退 miuix
  * 原生 IconButton（玻璃关/无采样供给时与旧版一致）。
  * 只做按钮本身，绝不带横贯顶栏。
+ *
+ * 按压反馈（规范 9.7，v1.11.38）：本钮是固定钮、不可拖
+ * 动，不做拖拽形变；只补轻量按压反馈——按下整体微缩到
+ * 0.88、松手弹簧回弹，与拖拽形变分开。缩放走
+ * graphicsLayer 只作用于渲染层，48dp 占位尺寸不变；采
+ * 样源仍是页面底色层，缩放不影响采样（红线照旧）。回
+ * 退路径的原生 IconButton 自带按压态，不另加。
  */
 @Composable
 fun GlassActionButton(
@@ -157,12 +169,27 @@ fun GlassActionButton(
         IconButton(onClick = onClick, modifier = modifier) { content() }
         return
     }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 600f),
+        label = "glassActionPressScale",
+    )
     Box(
         modifier = modifier
             .size(48.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .liquidGlass(backdrop, CircleShape, liquidGlassTint())
             .clip(CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         content()

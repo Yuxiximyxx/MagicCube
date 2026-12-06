@@ -53,6 +53,9 @@ import java.util.Locale
  *   入账通知也都经它回模块进程执行，本类只负责 UI 与拉起
  *   Scheme。提交后在宿主内补一个 Toast「已记账 ¥X」作即时
  *   反馈——通知权限没开时也看得见（反馈 3 的兜底）。
+ *   例外（v1.11.38）：磁贴手动触发带 `bypassDedup` 时跳
+ *   过预检直接弹（手动不做去重）；标记照常回写，busy 防
+ *   叠窗守卫与手动无关、照常生效。
  * - 同一进程同时只允许一个确认 Dialog（busy 守卫）：双通道
  *   几乎同时命中时，后到的直接放弃，进程内去重与落盘
  *   shown 窗口本来也会拦下它。
@@ -69,6 +72,8 @@ object ConfirmDialog {
      * 请求直弹。去重预检是异步的：放行才真正 show；被抑制
      * 只记日志；show 本身抛异常时调 [fallback] 回落旧路径。
      * 调用方一旦把请求交进来就视为已处理（抑制也是处理）。
+     * [bypassDedup]（磁贴手动触发，v1.11.38）跳过预检直接
+     * 弹——手动点一次弹一次；busy 防叠窗不算去重，照常拦。
      */
     fun requestShow(
         activity: Activity,
@@ -79,6 +84,7 @@ object ConfirmDialog {
         timeMillis: Long,
         channel: String,
         loanChild: String? = null,
+        bypassDedup: Boolean = false,
         fallback: () -> Unit,
     ) {
         if (busy) {
@@ -95,6 +101,17 @@ object ConfirmDialog {
         }
         busy = true
         busyHost = WeakReference(activity)
+        if (bypassDedup) {
+            try {
+                showInternal(activity, source, type, amount, merchant, timeMillis, channel, loanChild)
+            } catch (t: Throwable) {
+                busy = false
+                busyHost = null
+                DiagLog.log(activity, "confirm", "Dialog 直弹失败（手动绕过去重），回落旧路径: $t")
+                fallback()
+            }
+            return
+        }
         val pageChannel = channel == ConfirmActivity.CHANNEL_PAGE
         RemoteConfirmStore.checkSuppress(
             activity, type, amount, merchant, timeMillis, pageChannel,

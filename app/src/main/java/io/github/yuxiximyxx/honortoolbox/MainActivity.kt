@@ -16,14 +16,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1535,9 +1538,28 @@ private fun HomeScreen(
                 val heroShadowColor = Color.Black.copy(
                     alpha = if (darkTheme) 0.22f else 0.10f,
                 )
+                // 按压反馈（规范 9.7，v1.11.38）：大卡是静态
+                // 玻璃卡、不可拖动，不做拖拽形变；只补轻量
+                // 按压反馈——按下整卡微缩到 0.98、松手弹簧
+                // 回弹。缩放走 graphicsLayer 只作用于渲染
+                // 层，占位尺寸不变；采样源仍只有页面底色，
+                // 缩放不影响采样（红线照旧）。玻璃关（实色
+                // 底）时同一反馈照常生效，它是按压反馈、不
+                // 是玻璃形变。
+                val heroInteraction = remember { MutableInteractionSource() }
+                val heroPressed by heroInteraction.collectIsPressedAsState()
+                val heroPressScale by animateFloatAsState(
+                    targetValue = if (heroPressed) 0.98f else 1f,
+                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+                    label = "heroPressScale",
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .graphicsLayer {
+                            scaleX = heroPressScale
+                            scaleY = heroPressScale
+                        }
                         .then(
                             if (heroGlass) {
                                 Modifier.shadow(
@@ -1563,7 +1585,10 @@ private fun HomeScreen(
                             },
                         )
                         .clip(heroShape)
-                        .clickable { onOpenLsposed() },
+                        .clickable(
+                            interactionSource = heroInteraction,
+                            indication = LocalIndication.current,
+                        ) { onOpenLsposed() },
                 ) {
                     // 右侧出血的大号状态图形（参考图大对勾的
                     // 位置与出血量：圆心压出卡片右下角外）。

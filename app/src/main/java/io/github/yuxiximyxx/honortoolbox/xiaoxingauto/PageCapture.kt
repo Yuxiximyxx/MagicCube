@@ -337,21 +337,29 @@ object PageCapture {
      * 捕获（原生文本 + JS 取文，与自动扫描同一套 [scan]），
      * 不等页面打开时的定时补扫，也不看类名关键词初筛——
      * 用户明确点了磁贴，当前页是什么都试一次，最终以解析
-     * 结果为准。命中走 [onHit]（与自动识别共用
-     * [ConfirmLauncher] 的进程内去重和落盘权威去重，同一笔
-     * 不弹两次）；未命中在未命中落点补 Toast 反馈
+     * 结果为准。未命中在未命中落点补 Toast 反馈
      * （见 [ScanState.manualPending]）。手动轮的未命中收尾
      * 不等自动扫描的 19 秒兜底：[MANUAL_FINALIZE_DELAY_MS]
      * 后还没结果就按未命中落日志 + 反馈。
+     *
+     * v1.11.38 起手动触发**不做去重**（小乐真机反馈：同一
+     * 账单页先被自动识别弹过窗，再点磁贴只回一句「这张账
+     * 单已弹出过记账窗」，等于手动通道白点）：点磁贴是明
+     * 确记账意图，本页就算已出过窗也重新扫、重新弹——本
+     * 页的 [ScanState.triggered] 在此清掉重走，命中后经
+     * [onHit] 以 manual 标记让 [ConfirmLauncher] 与落盘
+     * 权威预检两层去重都绕过（点一次弹一次）；自动识别的
+     * 去重口径一律不动。确认窗正开着时再点，[ConfirmDialog]
+     * 的 busy 防叠窗守卫仍会拦下（那是防叠窗、不是去重）。
      */
     fun triggerManualScan(activity: Activity, source: String) {
         if (activity.isFinishing || activity.isDestroyed) return
         val state = states.getOrPut(activity) { ScanState() }
         if (state.triggered) {
-            // 自动识别已经为这张账单出过窗（正在显示/已记/已
-            // 取消都算），再点磁贴不叠窗，只给一句反馈。
-            toast(activity, "这张账单已弹出过记账窗")
-            return
+            // 本页已出过窗：手动点磁贴是明确意图，清掉触发
+            // 位重新扫（v1.11.38，手动不做去重）。
+            state.triggered = false
+            DiagLog.log(activity, "page", "${activity.javaClass.name} 手动识别：本页已出过窗，按手动口径重新扫")
         }
         if (!state.extrasLogged) {
             state.extrasLogged = true
@@ -475,10 +483,13 @@ object PageCapture {
             channel = ConfirmActivity.CHANNEL_PAGE,
             activity = activity,
             loanChild = bill.loanChild,
+            // 手动轮（磁贴触发）不做去重（v1.11.38）：两层
+            // 去重都绕过，点一次弹一次；自动轮照旧去重。
+            bypassDedup = manual,
         )
         if (!launched && manual) {
-            // 进程内去重拦下了（同一笔刚由自动识别出过窗）：
-            // 手动点的这一下不能没反应，给一句说明。
+            // 兜底：手动轮已绕过去重，正常不会走到这里；真被
+            // 拦下时也不能没反应，给一句说明。
             toast(activity, "这笔账单刚识别过")
         }
     }

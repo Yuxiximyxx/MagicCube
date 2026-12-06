@@ -62,11 +62,18 @@ class ConfirmActivity : ComponentActivity() {
             return
         }
 
-        // 落盘去重（hook 进程内去重之外的权威一层）
-        val suppress = DedupStore.suppressReason(
-            this, type0, amount0, merchant, billTime,
-            pageChannel = channel == CHANNEL_PAGE,
-        )
+        // 落盘去重（hook 进程内去重之外的权威一层）；磁贴
+        // 手动触发带 EXTRA_BYPASS_DEDUP 时整层绕过（v1.11.38
+        // 手动不做去重），shown/booked/cancelled 标记照常记。
+        val bypassDedup = intent.getBooleanExtra(EXTRA_BYPASS_DEDUP, false)
+        val suppress = if (bypassDedup) {
+            null
+        } else {
+            DedupStore.suppressReason(
+                this, type0, amount0, merchant, billTime,
+                pageChannel = channel == CHANNEL_PAGE,
+            )
+        }
         if (suppress != null) {
             LogStore.append(
                 this,
@@ -195,6 +202,8 @@ class ConfirmActivity : ComponentActivity() {
         const val EXTRA_TIME = "xa_time"
         /** 触发通道：[CHANNEL_NOTIFY] / [CHANNEL_PAGE]。 */
         const val EXTRA_CHANNEL = "xa_channel"
+        /** 磁贴手动触发标记（v1.11.38）：为 true 时跳过落盘去重预检，手动不做去重。 */
+        const val EXTRA_BYPASS_DEDUP = "xa_bypass_dedup"
 
         const val CHANNEL_NOTIFY = "notify"
         const val CHANNEL_PAGE = "page"
