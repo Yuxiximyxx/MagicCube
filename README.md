@@ -32,12 +32,15 @@
 | 应用 | 书旗净化（ShuqiPure）：去广告、界面精简、启动页自定义、夜间可自定义颜色 | com.shuqi.controller |
 | 应用 | 输入法玻璃（MOS 液态输入） | 微信输入法 / 豆包输入法 |
 | 应用 | 内联填充（KeyFill / WeTypeInline） | 微信输入法等 |
+| 应用 | 小星自动记账（XiaoxingAuto）：付款通知与账单页识别，经小星官方 Scheme 入账 | 微信 / 支付宝 |
 
 ## 安装注意
 
 装本模块后，请在 LSPosed 里**停用或卸载旧的独立版同名模块**（含独立版
-ShuqiPure、BetterHeybox、LibraryPlus 等），避免双重 hook；作用域只勾本模块
-需要的宿主。独立版的配置不会自动迁移，需在魔方里重新设置。
+ShuqiPure、BetterHeybox、LibraryPlus、XiaoxingAuto 等），避免双重 hook；
+作用域只勾本模块需要的宿主。独立版的配置不会自动迁移，需在魔方里重新
+设置——小星自动记账例外：魔方侧无数据时，首次打开其子页会尝试从独立版
+XiaoxingAuto 导入一次账户/分类/商户记忆（独立版还装着才读得到）。
 
 ## 来源
 
@@ -52,6 +55,7 @@ ShuqiPure、BetterHeybox、LibraryPlus 等），避免双重 hook；作用域只
 - [MagicXM4](https://github.com/Yuxiximyxx/MagicXM4) —— 索尼 WH-1000XM4 设备中心
 - [PalmPurify](https://github.com/Yuxiximyxx/PalmPurify) —— 掌盟净化
 - [ShuqiPure](https://github.com/Yuxiximyxx/ShuqiPure) —— 书旗净化
+- [XiaoxingAuto](https://github.com/Yuxiximyxx/XiaoxingAuto) —— 小星自动记账（思路参考 Ankio 自动记账）
 - [WeTypeInline](https://github.com/Yuxiximyxx/WeTypeInline) —— 内联填充 · 渲染服务层
 
 并合入以下第三方模块（原作者与许可见应用内「关于」页与 NOTICE）：

@@ -21,6 +21,7 @@ import io.github.yuxiximyxx.honortoolbox.quickgesture.QuickGestureHook
 import io.github.yuxiximyxx.honortoolbox.quickgesture.QuickGestureSideHook
 import io.github.yuxiximyxx.honortoolbox.searchalias.SearchAliasHook
 import io.github.yuxiximyxx.honortoolbox.shuqipure.ShuqiPureHook
+import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.XiaoxingHook
 import io.github.yuxiximyxx.honortoolbox.shadeclock.DeviceCenterPauseSignal
 import io.github.yuxiximyxx.honortoolbox.shadeclock.ShadeClockHook
 import io.github.yuxiximyxx.honortoolbox.wetypeglass.WetypeGlassHook
@@ -71,6 +72,12 @@ import io.github.yuxiximyxx.honortoolbox.wetypeglass.WetypeGlassHook
  *   独立版 v1.0.2 全部 hook 逐字移植、各功能开关即门控不经
  *   FeatureGate，配置走 Provider 直供 + 3 秒缓存，见
  *   shuqipure/ShuqiPureHook）。
+ * - com.tencent.mm / com.eg.android.AlipayGphone：小星自动
+ *   记账（XiaoxingAuto，v1.11.28 合入；独立版 v1.0.8 全部
+ *   功能移植——通知 hook + 账单页识别双通道、进程内 Dialog
+ *   直弹确认窗、总开关即门控，配置走 Provider 直供 + 进程
+ *   内缓存异步刷新，见 xiaoxingauto/XiaoxingHook；小星记账
+ *   本体不 hook、不进作用域，入账只走它的官方 Scheme）。
  * - com.tencent.wetype / com.bytedance.android.doubaoime：
  *   输入法玻璃（MOS液态输入，v1.8.0 合入；libxposed 现代 API
  *   经适配层译成传统 API、总开关即门控，配置走 Provider
@@ -228,6 +235,14 @@ class ToolboxHook : IXposedHookLoadPackage, IXposedHookInitPackageResources {
                 // v1.0.2 全部 hook 逐字移植，开关即门控、配置
                 // Provider 直供 + 3 秒缓存，见 ShuqiPureHook。
                 ShuqiPureHook.install(lpparam)
+            }
+            "com.tencent.mm",
+            "com.eg.android.AlipayGphone" -> {
+                // 小星自动记账（XiaoxingAuto 合入，v1.11.28）：
+                // 只在微信/支付宝主进程装通知 hook 与账单页
+                // 识别，总开关即门控、配置 Provider 直供 +
+                // 进程内缓存异步刷新，见 XiaoxingHook。
+                XiaoxingHook.install(lpparam)
             }
             "com.tencent.wetype",
             "com.bytedance.android.doubaoime" -> {

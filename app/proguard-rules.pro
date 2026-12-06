@@ -51,3 +51,8 @@
 # 组件名绑定，类名绝不能改）
 -keep class com.mugua.keyfill.** { *; }
 -keep class io.github.yuxiximyxx.honortoolbox.inlinefill.** { *; }
+
+# 小星自动记账（XiaoxingAuto 合入，v1.11.28）：整包保留——确认窗
+# Activity 被 hook 侧以类名字符串跨进程拉起、hook 类在微信/
+# 支付宝进程反射宿主成员，Provider 在 Manifest 里以类名声明
+-keep class io.github.yuxiximyxx.honortoolbox.xiaoxingauto.** { *; }

@@ -127,6 +127,8 @@ import io.github.yuxiximyxx.honortoolbox.betterheybox.HeyboxMediaScreen
 import io.github.yuxiximyxx.honortoolbox.shuqipure.ShuqiAdsScreen
 import io.github.yuxiximyxx.honortoolbox.shuqipure.ShuqiCleanScreen
 import io.github.yuxiximyxx.honortoolbox.shuqipure.ShuqiConfig
+import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.ConfigStore as XiaoxingConfigStore
+import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.XiaoxingScreen
 import io.github.yuxiximyxx.honortoolbox.inlinefill.InlineFillScreen
 import io.github.yuxiximyxx.honortoolbox.inlinefill.InlineFillStore
 import io.github.yuxiximyxx.honortoolbox.wetypeglass.WetypeGlassScreen
@@ -383,13 +385,13 @@ private enum class SystemPage { Root, QuickGesture, NavWake, Shade, LockPanel, N
  * 「应用」页内部页（v1.11.21 按用途重排后）：总览 / 掌盟净化 /
  * 掌盟沉浸 / 小黑盒四子页（去广告与过滤、界面精简、浏览增强、
  * 媒体与自动化）/ 书旗两子页（去广告、界面精简）/ 输入法玻璃 /
- * 内联填充。
+ * 内联填充 / 小星自动记账（v1.11.28 合入）。
  */
 private enum class AppsPage {
     Root, PalmPurify, PalmImmersive,
     HeyboxAds, HeyboxClean, HeyboxBrowse, HeyboxMedia,
     ShuqiAds, ShuqiClean,
-    WetypeGlass, InlineFill,
+    WetypeGlass, InlineFill, XiaoxingAuto,
 }
 
 /** 首页内部页：总览 / 按功能分组的重启作用域页（v1.6.2）。 */
@@ -430,8 +432,9 @@ private fun ToolboxHost(
     }
     // 作用域宿主数（v1.11.25 口径修正）：声明数组去重后
     // 去掉魔方自身——自身包名只是激活自检标记、不是任何
-    // 功能的 hook 宿主，不算「宿主」。数组 24 项 = 23 个
-    // 不同宿主包 + 自身 1 项，故此处显示 23。
+    // 功能的 hook 宿主，不算「宿主」。数组 26 项 = 25 个
+    // 不同宿主包 + 自身 1 项（v1.11.28 起含微信/支付宝），
+    // 故此处显示 25。
     val scopeCount = remember {
         context.resources.getStringArray(R.array.xposedscope)
             .distinct()
@@ -668,6 +671,7 @@ private fun ToolboxHost(
                     onOpenShuqiClean = { appsPage = AppsPage.ShuqiClean },
                     onOpenWetypeGlass = { appsPage = AppsPage.WetypeGlass },
                     onOpenInlineFill = { appsPage = AppsPage.InlineFill },
+                    onOpenXiaoxing = { appsPage = AppsPage.XiaoxingAuto },
                 )
                 AppsPage.PalmPurify -> PalmPurifyScreen(
                     onBack = { appsPage = AppsPage.Root },
@@ -706,6 +710,10 @@ private fun ToolboxHost(
                     bottomInset = bottomInset,
                 )
                 AppsPage.InlineFill -> InlineFillScreen(
+                    onBack = { appsPage = AppsPage.Root },
+                    bottomInset = bottomInset,
+                )
+                AppsPage.XiaoxingAuto -> XiaoxingScreen(
                     onBack = { appsPage = AppsPage.Root },
                     bottomInset = bottomInset,
                 )
@@ -1883,8 +1891,8 @@ private data class ScopeGroup(val title: String, val hosts: List<ScopeHost>)
 
 /**
  * 分组与宿主全清单。数据源 = 清单里的 xposedscope 全量
- * 23 项去掉魔方自身（自身包名只是激活自检标记、不是任何
- * 功能的 hook 宿主，不列），其余 22 个宿主按功能分组；同一
+ * 26 项去掉魔方自身（自身包名只是激活自检标记、不是任何
+ * 功能的 hook 宿主，不列），其余 25 个宿主按功能分组；同一
  * 宿主被多个功能用时在各组里都列（药师同款做法）：
  * - 通知中心主题：systemui 本体 + launcher 只读探针
  *   （ShadeClockHook 的两个分发分支）+ 控制中心进程的
@@ -1906,7 +1914,8 @@ private data class ScopeGroup(val title: String, val hosts: List<ScopeHost>)
  *   com.shuqi.controller（v1.11.20 起同组并列）+ 输入法玻璃的
  *   两个输入法（v1.8.0 起同组）+ 内联填充的系统框架与
  *   六个输入法（v1.11.0 起同组，微信/豆包与输入法玻璃共用
- *   一行、注记合并）。
+ *   一行、注记合并）+ 小星自动记账的微信与支付宝
+ *   （v1.11.28 起同组并列，小星记账本体不 hook、不在此列）。
  */
 private val SCOPE_GROUPS: List<ScopeGroup> = listOf(
     ScopeGroup(
@@ -1965,6 +1974,8 @@ private val SCOPE_GROUPS: List<ScopeGroup> = listOf(
             ScopeHost("com.sohu.inputmethod.sogou", "内联填充"),
             ScopeHost("com.baidu.input", "内联填充"),
             ScopeHost("com.iflytek.inputmethod", "内联填充"),
+            ScopeHost("com.tencent.mm", "小星自动记账"),
+            ScopeHost("com.eg.android.AlipayGphone", "小星自动记账"),
         ),
     ),
 )
@@ -2389,10 +2400,10 @@ private fun SystemScreen(
 
 /**
  * 应用页：给第三方应用做的增强放这里。v1.11.21 起按用途
- * 分组、条目是功能不是模块（4 组 9 条）：去广告与净化 /
+ * 分组、条目是功能不是模块（4 组 10 条）：去广告与净化 /
  * 界面与沉浸 / 输入增强 / 工具。掌盟、书旗各拆净化与沉浸
- * （精简）两个入口，小黑盒拆四个子页分流三组；每个子功能
- * 只出现一次。
+ * （精简）两个入口，小黑盒拆四个子页分流三组，小星自动
+ * 记账（v1.11.28 合入）进工具组；每个子功能只出现一次。
  */
 @Composable
 private fun AppsScreen(
@@ -2407,6 +2418,7 @@ private fun AppsScreen(
     onOpenShuqiClean: () -> Unit,
     onOpenWetypeGlass: () -> Unit,
     onOpenInlineFill: () -> Unit,
+    onOpenXiaoxing: () -> Unit,
 ) {
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
@@ -2504,6 +2516,11 @@ private fun AppsScreen(
                         title = "小黑盒媒体与自动化",
                         summary = "截图、视频下载、每日任务、动态推送",
                         onClick = onOpenHeyboxMedia,
+                    )
+                    SuperArrow(
+                        title = "小星自动记账",
+                        summary = "微信 / 支付宝：付款通知与账单页识别，经小星官方 Scheme 入账",
+                        onClick = onOpenXiaoxing,
                     )
                 }
                 Card(
@@ -2861,8 +2878,10 @@ private val HEYBOX_SWITCH_KEYS: List<String> = listOf(
  * - 小黑盒增强：[HEYBOX_SWITCH_KEYS] 全表
  *   （HeyboxSettingsStore 现读）任一；
  * - 书旗净化：ShuqiConfig 全表（readAll 现读）任一。
+ * - 小星自动记账（v1.11.28 起）：XiaoxingConfigStore 的
+ *   enabled 总开关（有总开关组，计第 8 个）。
  * 耳机（Free4/XM4）模块侧没有功能开关（详情页开关行是
- * 耳机本体实时控制），不在这 12 个里。
+ * 耳机本体实时控制），不在这 13 个里。
  */
 private fun countFeatureSwitches(
     context: Context,
@@ -2874,7 +2893,7 @@ private fun countFeatureSwitches(
     fun module(on: Boolean) {
         if (on) enabled++
     }
-    // 有总开关（7）：直接看总开关
+    // 有总开关（8）：直接看总开关
     module(shadeMaster) // 通知中心主题
     module(quickgestureEnabled) // 快服务改向
     val navPrefs = context.getSharedPreferences("navwake_settings", Context.MODE_PRIVATE)
@@ -2883,6 +2902,7 @@ private fun countFeatureSwitches(
     module(Cfg.read(context, Cfg.K_MASTER)) // 锁屏快捷面板
     module(WgSettingsStore.bool(context, Config.ENABLE)) // 输入法玻璃
     module(InlineFillStore.enabled(context)) // 内联填充
+    module(XiaoxingConfigStore.read(context).enabled) // 小星自动记账
     // 无总开关（5）：任一子开关开着即算启用
     val lp = LpConfigStore.load(context)
     module(
@@ -2904,7 +2924,7 @@ private fun countFeatureSwitches(
     ) // 掌盟净化
     module(HEYBOX_SWITCH_KEYS.any { HeyboxSettingsStore.bool(context, it) }) // 小黑盒增强
     module(ShuqiConfig.readAll(context).values.any { it }) // 书旗净化
-    return enabled to 12
+    return enabled to 13
 }
 
 /** 写手势改向开关：改镜像偏好 + 落盘文件（保留已选的左右目标）。 */

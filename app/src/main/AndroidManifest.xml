@@ -41,6 +41,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- 小星自动记账（v1.11.28 合入）：支付 App 在后台时用全屏
+         Intent 通知兜底拉起记账确认窗（原独立版同款声明；
+         POST_NOTIFICATIONS 已在上方） -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <permission
         android:name="io.github.yuxiximyxx.honortoolbox.permission.CONFIG"
@@ -214,6 +218,43 @@
             android:name=".shuqipure.ShuqiConfigProvider"
             android:authorities="io.github.yuxiximyxx.honortoolbox.shuqipure"
             android:exported="true" />
+
+        <!-- 小星自动记账的确认窗兜底 Activity（v1.11.28，
+             XiaoxingAuto 合入）：宿主（微信/支付宝）有前台
+             Activity 时优先进程内 Dialog 直弹、不走这里；
+             宿主在后台时才由 hook 侧拉起本 Activity 或经全
+             屏 Intent 通知兜底进来。透明主题 + 不进最近任务，
+             跨进程拉起必须 exported（原独立版同款声明）。 -->
+        <activity
+            android:name=".xiaoxingauto.ConfirmActivity"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|mnc|colorMode|density|fontScale|fontWeightAdjustment|keyboard|layoutDirection|locale|mcc|navigation|smallestScreenSize|touchscreen|uiMode"
+            android:theme="@style/Theme.HonorToolbox.XiaoxingConfirm"
+            android:exported="true" />
+
+        <!-- 小星自动记账的配置 Provider（v1.11.28）：hook 进程
+             （微信/支付宝）经 call("get") 读配置（进程内缓存 +
+             异步刷新）、经 call("log"/"dedup_*"/"merchant"/
+             "booked") 回送诊断日志与确认窗落盘动作，数据源是
+             工具箱镜像偏好；authority 与其余八个错开。 -->
+        <provider
+            android:name=".xiaoxingauto.XiaoxingConfigProvider"
+            android:authorities="io.github.yuxiximyxx.honortoolbox.xiaoxingauto"
+            android:exported="true" />
+
+        <!-- 诊断日志导出文件分享（v1.11.28 随小星自动记账
+             合入）：只暴露 cacheDir/exports 里的日志 .txt，
+             不导出、靠 grantUriPermissions 临时授权。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="io.github.yuxiximyxx.honortoolbox.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- Xposed Module 声明（传统 API） -->
         <meta-data

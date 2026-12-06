@@ -206,6 +206,10 @@ internal fun AboutScreen(onBack: () -> Unit) {
                             "https://github.com/Yuxiximyxx/ShuqiPure",
                         )
                         SourceRow(
+                            context, "XiaoxingAuto", "小星自动记账（思路参考 Ankio 自动记账）",
+                            "https://github.com/Yuxiximyxx/XiaoxingAuto",
+                        )
+                        SourceRow(
                             context, "MOS液态输入",
                             "输入法玻璃（作者 熠寻，Apache-2.0）",
                             "https://github.com/superboyyy/mos-input-glass",
