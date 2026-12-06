@@ -2,7 +2,6 @@ package io.github.yuxiximyxx.honortoolbox.xiaoxingauto
 
 import android.app.Activity
 import android.app.Dialog
-import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.WindowManager
@@ -85,6 +84,8 @@ object ConfirmDialog {
         channel: String,
         loanChild: String? = null,
         bypassDedup: Boolean = false,
+        payMethod: String? = null,
+        payMethodIn: String? = null,
         fallback: () -> Unit,
     ) {
         if (busy) {
@@ -103,7 +104,10 @@ object ConfirmDialog {
         busyHost = WeakReference(activity)
         if (bypassDedup) {
             try {
-                showInternal(activity, source, type, amount, merchant, timeMillis, channel, loanChild)
+                showInternal(
+                    activity, source, type, amount, merchant, timeMillis, channel, loanChild,
+                    payMethod, payMethodIn,
+                )
             } catch (t: Throwable) {
                 busy = false
                 busyHost = null
@@ -126,7 +130,10 @@ object ConfirmDialog {
                 return@checkSuppress
             }
             try {
-                showInternal(activity, source, type, amount, merchant, timeMillis, channel, loanChild)
+                showInternal(
+                    activity, source, type, amount, merchant, timeMillis, channel, loanChild,
+                    payMethod, payMethodIn,
+                )
             } catch (t: Throwable) {
                 busy = false
                 busyHost = null
@@ -145,9 +152,21 @@ object ConfirmDialog {
         timeMillis: Long,
         channel: String,
         loanChild: String?,
+        payMethod: String?,
+        payMethodIn: String?,
     ) {
         val pageChannel = channel == ConfirmActivity.CHANNEL_PAGE
         val config = ConfigStore.fetchCached(activity)
+        // 来源去向预选（v1.0.15）：线索与本进程配置缓存里的
+        // 账户名匹配，命中才给确认窗预选；结果落 [route] 日志
+        val accountHint = RouteHint.matchAccount(payMethod, config.accounts)
+        val account2Hint = RouteHint.matchAccount(payMethodIn, config.accounts)
+        if (payMethod != null || payMethodIn != null) {
+            DiagLog.log(
+                activity, "route",
+                "线索匹配：出「$payMethod」→ $accountHint；入「$payMethodIn」→ $account2Hint",
+            )
+        }
         val timeLabel = if (pageChannel) {
             "时间：${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(timeMillis))}（账单时间）"
         } else {
@@ -190,15 +209,23 @@ object ConfirmDialog {
                     merchant = merchant,
                     timeLabel = timeLabel,
                     loanChild0 = loanChild,
+                    accountHint = accountHint,
+                    account2Hint = account2Hint,
                     frosted = frosted,
                     onCancel = { dialog?.dismiss() },
                     onSubmit = { t, amt, category, child, account, account2, remark ->
                         val uri = ConfirmFlow.buildSchemeUri(
                             t, amt, category, child, account, account2, remark, merchant, timeMillis,
                         )
-                        try {
-                            activity.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                        } catch (e: Throwable) {
+                        // v1.0.9 分级投递：全程日志（URI 脱敏金额
+                        // 全量、处理方、startActivity 成败、窗口
+                        // 焦点佐证），没发出去就不许走「已记账」
+                        // 口径——小星是预填编辑页，投递成功只算
+                        // 已打开小星、待用户在小星里点保存。
+                        val delivery = SchemeDelivery.deliver(
+                            activity, uri, activity, "$t ¥${ConfirmFlow.formatAmount(amt)} $merchant",
+                        ) { line -> DiagLog.log(activity, "scheme", line.removePrefix("[scheme] ")) }
+                        if (delivery == SchemeDelivery.Result.FAILED) {
                             Toast.makeText(activity, ConfirmFlow.SCHEME_FAIL_HINT, Toast.LENGTH_LONG)
                                 .show()
                             return@ConfirmSheet
@@ -218,6 +245,12 @@ object ConfirmDialog {
                         val amountText = ConfirmFlow.formatAmount(amt)
                         RemoteConfirmStore.notifyBooked(
                             activity, t, amountText, category, account, merchant,
+                            child = child,
+                        )
+                        // 待回查登记：小星探针下次运行去小星账本
+                        // 里核对这笔是否真落库，结果落 [verify] 日志
+                        RemoteConfirmStore.markVerifyPending(
+                            activity, amt, t, System.currentTimeMillis(),
                         )
                         val accountDesc = if (account2.isNullOrBlank()) {
                             account
@@ -226,10 +259,13 @@ object ConfirmDialog {
                         }
                         DiagLog.log(
                             activity, "confirm",
-                            "已记账（Dialog）：$t ¥$amountText $merchant（$accountDesc）",
+                            "已投递小星（待保存）：$t ¥$amountText $merchant（$accountDesc）",
                         )
                         // 即时反馈兜底：不依赖通知权限，宿主内直接可见
-                        Toast.makeText(activity, "已记账 ¥$amountText", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            activity, "已打开小星，点保存完成记账 ¥$amountText",
+                            Toast.LENGTH_SHORT,
+                        ).show()
                         dialog?.dismiss()
                     },
                 )

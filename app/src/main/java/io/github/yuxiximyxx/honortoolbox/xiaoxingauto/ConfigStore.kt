@@ -63,6 +63,20 @@ data class Config(
     val syncCount: Int = 0,
     val syncStage: String = "",
     /**
+     * 最近一次同步成功是经哪个通道送回的（v1.0.14）：取值是
+     * [ConfigStore.CHANNEL_PROVIDER] / [ConfigStore.CHANNEL_BRIDGE] /
+     * [ConfigStore.CHANNEL_BROADCAST] 之一，设置页同步状态区
+     * 的「上次同步来源」小字读它；从未同步成功时为空。
+     */
+    val syncChannel: String = "",
+    /**
+     * 最近一次同步尝试开始的时刻（v1.0.9）：探针在小星进程里
+     * 每轮尝试开始时经 Provider 回报，设置页状态行据此区分
+     * 「探针根本没跑起来」（=0，八成是作用域没勾小星或小星
+     * 没重启过）与「跑了但卡在某个环节」（看 [syncStage]）。
+     */
+    val syncAttemptMillis: Long = 0,
+    /**
      * 账户种子补齐标记（v1.11.35）：false 表示这份存档还是
      * 旧种子（只有微信钱包/支付宝/现金），[ConfigStore.read]
      * 会一次性把缺失的默认账户追加进去并置 true 落盘——只
@@ -215,6 +229,47 @@ object ConfigStore {
     const val PROVIDER_METHOD_SYNC_FAIL = "sync_fail"
     const val KEY_SYNC_JSON = "syncJson"
 
+    // v1.0.9：同步尝试心跳与落账回查。探针每轮尝试开始先经
+    // call("sync_attempt") 报一次到（设置页状态行与导出日志
+    // 据此确认探针到底跑没跑起来）；提交记账后模块侧经
+    // call("verify_pending") 记一笔待回查（金额/类型/时刻），
+    // 小星进程探针经 call("verify_get") 取走、在小星账本里
+    // 只读核对后经 call("verify_result") 报回 found/notfound，
+    // 模块侧落 [verify] 日志——「已记账」不再只凭投递成功自称。
+    const val PROVIDER_METHOD_SYNC_ATTEMPT = "sync_attempt"
+    const val PROVIDER_METHOD_VERIFY_PENDING = "verify_pending"
+    const val PROVIDER_METHOD_VERIFY_GET = "verify_get"
+    const val PROVIDER_METHOD_VERIFY_RESULT = "verify_result"
+    const val KEY_VERIFY_TIME = "verifyTime"
+
+    // v1.0.13：账户同步的广播兜底通道。模块 App 更新后处于
+    // stopped 状态、未被打开过时 Provider 对系统不可解析
+    // （ContentResolver.call 抛 Unknown authority，v1.0.11
+    // 真机铁证 stage=send），探针改用显式广播 +
+    // FLAG_INCLUDE_STOPPED_PACKAGES 投递给 SyncReceiver，
+    // 落盘路径与 Provider 通道完全一致。
+    const val ACTION_SYNC_ACCOUNTS = "io.github.yuxiximyxx.honortoolbox.xiaoxingauto.SYNC_ACCOUNTS"
+    const val ACTION_SYNC_ATTEMPT = "io.github.yuxiximyxx.honortoolbox.xiaoxingauto.SYNC_ATTEMPT"
+    const val ACTION_SYNC_FAIL = "io.github.yuxiximyxx.honortoolbox.xiaoxingauto.SYNC_FAIL"
+    const val KEY_SYNC_STAGE = "syncStage"
+
+    // v1.0.14：账户同步第三通道「前台活动桥」与它的回执。
+    // 真机实证：这台 MagicOS 上模块 App 不在前台/未运行时，
+    // Provider 解析（Unknown authority）与广播唤醒都被系统
+    // 层挡住——v1.0.13 的广播兜底显示「已投递」却石沉大海、
+    // 没有回执无从分辨。改走前台活动桥：探针在小星前台时
+    // 显式 startActivity 拉起模块的透明 SyncBridgeActivity
+    // 落盘，落盘后回发 ACTION_SYNC_ACK 显式广播（extra 里
+    // KEY_SYNC_TOKEN 对暗号），探针侧动态注册的接收器收到
+    // 才算真送达；超时未达才算失败、下一轮重试。
+    const val ACTION_SYNC_ACK = "io.github.yuxiximyxx.honortoolbox.xiaoxingauto.SYNC_ACK"
+    const val KEY_SYNC_TOKEN = "syncToken"
+
+    /** 同步成功来源通道的显示名（落进 Config.syncChannel，设置页原样展示）。 */
+    const val CHANNEL_PROVIDER = "Provider 直连"
+    const val CHANNEL_BRIDGE = "活动桥"
+    const val CHANNEL_BROADCAST = "广播兜底"
+
     const val ACTION_MANUAL_SCAN = "io.github.yuxiximyxx.honortoolbox.xiaoxingauto.MANUAL_SCAN"
     const val PERMISSION_CONFIG = "io.github.yuxiximyxx.honortoolbox.permission.CONFIG"
 
@@ -232,6 +287,8 @@ object ConfigStore {
     const val KEY_PARENT = "parent"
     const val KEY_CHILD = "child"
     const val KEY_ACCOUNT = "account"
+    /** booked 回路的方向小类（v1.0.15）：转账小类/借贷方向，入账通知定金额符号用，与分类 child 分开传。 */
+    const val KEY_DIRECTION = "direction"
 
     // ---------- 序列化 ----------
 
@@ -251,6 +308,8 @@ object ConfigStore {
         o.put("syncMillis", c.syncMillis)
         o.put("syncCount", c.syncCount)
         o.put("syncStage", c.syncStage)
+        o.put("syncChannel", c.syncChannel)
+        o.put("syncAttemptMillis", c.syncAttemptMillis)
         o.put("categories", pairsToJson(c.categories))
         o.put("incomeCategories", pairsToJson(c.incomeCategories))
         val mm = JSONObject()
@@ -358,6 +417,8 @@ object ConfigStore {
                 syncMillis = o.optLong("syncMillis", 0),
                 syncCount = o.optInt("syncCount", 0),
                 syncStage = o.optString("syncStage", ""),
+                syncChannel = o.optString("syncChannel", ""),
+                syncAttemptMillis = o.optLong("syncAttemptMillis", 0),
                 categories = if (cats.isEmpty()) Config.DEFAULT_CATEGORIES else cats,
                 incomeCategories =
                     if (incomeCats.isEmpty()) Config.DEFAULT_INCOME_CATEGORIES else incomeCats,
@@ -411,6 +472,12 @@ object ConfigStore {
 
     // ---------- 小星账户同步（v1.11.39，Provider 落点） ----------
 
+    /** 同步尝试心跳（v1.0.9）：只记最近一次尝试时刻，设置页据此判断探针有没有跑起来。 */
+    fun applySyncAttempt(context: Context) {
+        val c = read(context)
+        save(context, c.copy(syncAttemptMillis = System.currentTimeMillis()))
+    }
+
     /** 同步失败只记环节：旧的同步数据与手动清单都保留，设置页状态行据此显示未同步原因。 */
     fun applySyncFailure(context: Context, stage: String) {
         val c = read(context)
@@ -425,7 +492,11 @@ object ConfigStore {
      * 组随之去掉。默认账户若被合并挪走，按「微信钱包/支付
      * 宝优先、否则第一个账户」重新指认。
      */
-    fun applySyncedAccounts(context: Context, synced: List<AccountGroup>): Config {
+    fun applySyncedAccounts(
+        context: Context,
+        synced: List<AccountGroup>,
+        channel: String,
+    ): Config {
         val c = read(context)
         val syncedNames = synced.flatMap { it.accounts }.toSet()
         val manual = c.accountGroups
@@ -437,6 +508,7 @@ object ConfigStore {
             syncMillis = System.currentTimeMillis(),
             syncCount = syncedNames.size,
             syncStage = "",
+            syncChannel = channel,
         )
         val flat = merged.accounts
         if (merged.wechatAccount !in flat) {

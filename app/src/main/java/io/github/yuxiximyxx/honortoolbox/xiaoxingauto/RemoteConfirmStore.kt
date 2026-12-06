@@ -119,7 +119,30 @@ object RemoteConfirmStore {
         }.apply { isDaemon = true; name = "xa-merchant-save" }.start()
     }
 
-    /** 入账通知回模块进程发（权限与开关都是模块自己的），发后不管。 */
+    /**
+     * 待回查登记（v1.0.9）：投递成功后把这笔（金额/类型/时刻）
+     * 回模块进程记下，小星进程探针下次运行会去小星账本里
+     * 只读核对是否真落库，结果落 [verify] 日志。发后不管。
+     */
+    fun markVerifyPending(context: Context, amount: Double, type: String, timeMillis: Long) {
+        val appCtx = context.applicationContext ?: context
+        Thread {
+            try {
+                val extras = Bundle().apply {
+                    putDouble(ConfigStore.KEY_AMOUNT, amount)
+                    putString(ConfigStore.KEY_TYPE, type)
+                    putLong(ConfigStore.KEY_VERIFY_TIME, timeMillis)
+                }
+                appCtx.contentResolver.call(
+                    providerUri(), ConfigStore.PROVIDER_METHOD_VERIFY_PENDING, null, extras,
+                )
+            } catch (t: Throwable) {
+                // 静默：回查只是抽查通道，坏掉不影响记账本身
+            }
+        }.apply { isDaemon = true; name = "xa-verify-pending" }.start()
+    }
+
+    /** 入账通知回模块进程发（权限与开关都是模块自己的），发后不管。[child] 是转账小类/借贷方向，通知定金额符号用。 */
     fun notifyBooked(
         context: Context,
         type: String,
@@ -127,6 +150,7 @@ object RemoteConfirmStore {
         category: CategoryPair?,
         account: String,
         merchant: String,
+        child: String? = null,
     ) {
         val appCtx = context.applicationContext ?: context
         Thread {
@@ -138,6 +162,7 @@ object RemoteConfirmStore {
                     putString(ConfigStore.KEY_CHILD, category?.child)
                     putString(ConfigStore.KEY_ACCOUNT, account)
                     putString(ConfigStore.KEY_MERCHANT, merchant)
+                    putString(ConfigStore.KEY_DIRECTION, child)
                 }
                 appCtx.contentResolver.call(
                     providerUri(), ConfigStore.PROVIDER_METHOD_BOOKED, null, extras,

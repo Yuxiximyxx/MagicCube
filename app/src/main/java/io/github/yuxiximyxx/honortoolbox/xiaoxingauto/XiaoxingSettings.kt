@@ -17,6 +17,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +48,8 @@ import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
 import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.LocalLpBottomInset
 import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.MiuixPage
 import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonColors
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -59,7 +62,7 @@ import java.util.Locale
 
 /**
  * 「小星自动记账」设置子页（v1.11.28 随 XiaoxingAuto 独立版
- * v1.0.8 合入魔方）：独立版设置页全量搬——总开关/微信/支付
+ * v1.0.8 合入魔方；v1.11.44 与独立版 v1.0.15 对齐）：独立版设置页全量搬——总开关/微信/支付
  * 宝分开关/账单页识别开关、账户清单与双默认账户、分类清单
  * （支出/收入两组编辑 + 恢复小星默认分类）、商户分类记忆、
  * Scheme 自检、通知状态、诊断日志（导出文件/复制/清空）、
@@ -305,7 +308,8 @@ private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
     }
 
     Column(modifier = Modifier.padding(vertical = 4.dp)) {
-        // 同步状态行（v1.11.39）：读 Config 的同步三字段
+        // 同步状态行（v1.0.9）：读 Config 的同步四字段——成功/
+        // 卡在哪一环/探针跑没跑起来，三种状态必须分得清。
         Text(
             text = when {
                 config.syncCount > 0 && config.syncMillis > 0 ->
@@ -313,18 +317,64 @@ private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
                         SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(config.syncMillis)) +
                         "。打开小星记账后自动刷新；标「小星同步」的分组以小星为准、不可改。"
                 config.syncStage.isNotEmpty() ->
-                    "账户同步：未成功（卡在「${config.syncStage}」环节），先用下面的手动清单；" +
-                        "卡点详情看诊断日志的 [sync] 行。"
+                    "账户同步：未成功（卡在「${config.syncStage}」环节" +
+                        if (config.syncAttemptMillis > 0) {
+                            "，最近尝试 " +
+                                SimpleDateFormat("MM-dd HH:mm", Locale.US)
+                                    .format(Date(config.syncAttemptMillis))
+                        } else {
+                            ""
+                        } +
+                        "），先用下面的手动清单；卡点详情看诊断日志的 [sync] 行。"
+                config.syncAttemptMillis > 0 ->
+                    "账户同步：探针已在小星进程里运行（最近尝试 " +
+                        SimpleDateFormat("MM-dd HH:mm", Locale.US)
+                            .format(Date(config.syncAttemptMillis)) +
+                        "），还没读到清单；进展看诊断日志的 [sync] 行。"
                 else ->
-                    "账户同步：打开小星记账后，会自动把它的账户清单同步到这里。"
+                    "账户同步：还没收到小星进程探针的任何记录——先在 LSPosed 作用域里勾上「小星记账」，" +
+                        "强停小星再打开一次；打开后仍没有，就导出诊断日志看 [sync] 行。"
             },
             fontSize = 13.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
+        // 探针心跳原始事实（v1.0.10）：不看上面的状态文案，
+        // 这一行只报「最近一次收到小星进程探针心跳」的原始
+        // 记录——有就是探针在小星里跑过，无就是从未收到，
+        // 不许再出现「日志里什么都看不到」。
         Text(
-            text = "说明：同步读不到小星内部数据时，账户只能靠下面的种子与手动清单对齐；" +
-                "账户名必须与小星里一模一样，对不上小星会拒绝入账。",
+            text = if (config.syncAttemptMillis > 0) {
+                "探针心跳：有 · 最近 " +
+                    SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
+                        .format(Date(config.syncAttemptMillis))
+            } else {
+                "探针心跳：无（从未收到）"
+            },
+            fontSize = 12.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+        )
+        // 上次同步来源（v1.0.14）：同步成功后补一行小字——
+        // 经由哪个通道（Provider 直连/活动桥/广播兜底）送
+        // 回的 + 时刻，真机对账一眼看清走通的是哪条路；旧
+        // 存档没有通道记录时只报时刻。
+        if (config.syncMillis > 0) {
+            Text(
+                text = "上次同步来源：" +
+                    (if (config.syncChannel.isNotBlank()) {
+                        "经由${config.syncChannel} · "
+                    } else {
+                        ""
+                    }) +
+                    SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(config.syncMillis)),
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            )
+        }
+        Text(
+            text = "说明：账户名必须与小星里一模一样，分组名（如「储蓄卡」）不是账户、要选组里的具体卡；对不上小星落不了账。",
             fontSize = 12.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
@@ -351,7 +401,8 @@ private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
             )
         }
 
-        // 新增分组（手动组）
+        // 新增分组（手动组）。按钮走统一规格（v1.0.14）在
+        // 行内垂直居中，不再 fillMaxHeight 随输入框撑大。
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -366,7 +417,7 @@ private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
                 singleLine = true,
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Button(onClick = {
+            InputRowButton(text = "加分组") {
                 val name = newGroupName.trim()
                 if (name.isNotEmpty() &&
                     config.accountGroups.none { it.name == name }
@@ -374,7 +425,7 @@ private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
                     replaceGroups(config.accountGroups + AccountGroup(name, emptyList()))
                     newGroupName = ""
                 }
-            }) { Text(text = "加分组") }
+            }
         }
 
         DefaultAccountRow("微信默认账户", config.wechatAccount, pickFor == "wx") {
@@ -403,11 +454,79 @@ private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
 }
 
 /**
- * 单个账户分组的编辑块（v1.11.39）：组标题行 + 组内账户行。
- * 同步组（[AccountGroup.synced]）整组只读——内容以小星为准，
- * 下次同步整组替换；手动组可改组名、删组、组内增删账户。
- * 账户名全局唯一（确认窗与默认账户都按名字指认），添加时
- * 跨组查重。
+ * 账户区按钮的统一规格（v1.0.14，规范 §11）：内容定宽——
+ * 高 40dp、横 padding 16dp、minWidth 0、圆角 16dp，文字
+ * 单行不换行（maxLines=1、softWrap=false）。组头按钮行、
+ * 账户行、添加输入行三处共用，只差填充与否（编辑类低强
+ * 调走 [EditTextButton]、输入行主按钮走 [InputRowButton]）。
+ *
+ * 为什么不用 miuix TextButton 本体、也不写死宽度：v1.0.12
+ * 给 TextButton 写死 64dp 宽，miuix 默认 insideMargin 横向
+ * 16dp×2 吃掉 32dp，剩 32dp 装不下两个汉字（按钮字号约
+ * 17sp），文字被挤成竖排、按钮随之膨胀成巨块（小乐真机
+ * 截图实证）。本版改用 miuix Button 本体自带 Text：颜色
+ * 映射与 TextButton 内部实现完全一致（textButtonColors
+ * 的四色原样搬进 ButtonColors），只把宽度交还给内容、
+ * 并给文字钉死单行。
+ */
+@Composable
+private fun AccountSpecButton(
+    text: String,
+    filled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = if (filled) {
+        ButtonDefaults.buttonColors()
+    } else {
+        val tc = ButtonDefaults.textButtonColors()
+        ButtonColors(
+            color = tc.color,
+            disabledColor = tc.disabledColor,
+            contentColor = tc.textColor,
+            disabledContentColor = tc.disabledTextColor,
+        )
+    }
+    Button(
+        onClick = onClick,
+        cornerRadius = 16.dp,
+        minWidth = 0.dp,
+        minHeight = 40.dp,
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+        colors = colors,
+    ) {
+        Text(
+            text = text,
+            maxLines = 1,
+            softWrap = false,
+            style = MiuixTheme.textStyles.button,
+        )
+    }
+}
+
+/** 行内编辑钮（改名/删组/删除）：低强调文本钮形态，规格见 [AccountSpecButton]。 */
+@Composable
+private fun EditTextButton(text: String, onClick: () -> Unit) {
+    AccountSpecButton(text = text, filled = false, onClick = onClick)
+}
+
+/** 输入行主按钮（添加/保存/加分组）：填充形态，与编辑钮同高同规格，在输入行内垂直居中、不再随输入框高度撑大。 */
+@Composable
+private fun InputRowButton(text: String, onClick: () -> Unit) {
+    AccountSpecButton(text = text, filled = true, onClick = onClick)
+}
+
+/**
+ * 单个账户分组的编辑块（v1.0.12 改默认折叠，规范 §5）：
+ * 组头一行 = 组名 + 账户数摘要 +（同步标）+ 展开箭头，
+ * 整行可点；默认收起，点开才显示组内账户行与全部编辑钮
+ * （推翻 v1.0.9「账户区高频查看、一级平铺」的旧决定——
+ * 小乐真机点名：一大串平铺太乱）。展开状态只在内存里、
+ * 按组名记，同步整组替换后不串位。
+ *
+ * 同步组（[AccountGroup.synced]）整组只读——内容以小星
+ * 为准，下次同步整组替换；手动组可改组名、删组、组内增
+ * 删账户。账户名全局唯一（确认窗与默认账户都按名字指
+ * 认），添加时跨组查重。
  */
 @Composable
 private fun AccountGroupEditor(
@@ -417,14 +536,17 @@ private fun AccountGroupEditor(
     onRemoveGroup: () -> Unit,
 ) {
     val context = LocalContext.current
+    var expanded by remember(group.name) { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var renameText by remember { mutableStateOf(group.name) }
     var newAccount by remember { mutableStateOf("") }
 
+    // 组头（折叠态只见这一行）
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .clickable { expanded = !expanded }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -439,15 +561,37 @@ private fun AccountGroupEditor(
                 fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.primary,
             )
-        } else {
-            TextButton(
-                text = if (renaming) "收起" else "改名",
-                onClick = {
-                    renameText = group.name
-                    renaming = !renaming
-                },
-            )
-            TextButton(text = "删组", onClick = onRemoveGroup)
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+        Text(
+            text = "${group.accounts.size} 个账户",
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = if (expanded) "▲" else "▼",
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+    }
+    if (!expanded) return
+
+    // 组级编辑钮（仅手动组）：改名 / 删组，统一规格、间距 8dp
+    if (!group.synced) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(modifier = Modifier.weight(1f))
+            EditTextButton(text = if (renaming) "收起" else "改名") {
+                renameText = group.name
+                renaming = !renaming
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            EditTextButton(text = "删组", onClick = onRemoveGroup)
         }
     }
     if (renaming && !group.synced) {
@@ -465,7 +609,7 @@ private fun AccountGroupEditor(
                 singleLine = true,
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Button(onClick = {
+            InputRowButton(text = "保存") {
                 val name = renameText.trim()
                 if (name.isNotEmpty() &&
                     (name == group.name || config.accountGroups.none { it.name == name })
@@ -473,7 +617,7 @@ private fun AccountGroupEditor(
                     onReplaceGroup(group.copy(name = name))
                     renaming = false
                 }
-            }) { Text(text = "保存") }
+            }
         }
     }
     if (group.accounts.isEmpty()) {
@@ -505,18 +649,15 @@ private fun AccountGroupEditor(
                 }
             }
             if (!group.synced) {
-                TextButton(
-                    text = "删除",
-                    onClick = {
-                        if (config.accounts.size <= 1) {
-                            Toast.makeText(context, "至少保留一个账户", Toast.LENGTH_SHORT).show()
-                        } else {
-                            onReplaceGroup(
-                                group.copy(accounts = group.accounts - acc),
-                            )
-                        }
-                    },
-                )
+                EditTextButton(text = "删除") {
+                    if (config.accounts.size <= 1) {
+                        Toast.makeText(context, "至少保留一个账户", Toast.LENGTH_SHORT).show()
+                    } else {
+                        onReplaceGroup(
+                            group.copy(accounts = group.accounts - acc),
+                        )
+                    }
+                }
             }
         }
     }
@@ -535,13 +676,13 @@ private fun AccountGroupEditor(
                 singleLine = true,
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Button(onClick = {
+            InputRowButton(text = "添加") {
                 val name = newAccount.trim()
                 if (name.isNotEmpty() && name !in config.accounts) {
                     onReplaceGroup(group.copy(accounts = group.accounts + name))
                     newAccount = ""
                 }
-            }) { Text(text = "添加") }
+            }
         }
     }
 }
@@ -774,21 +915,43 @@ private fun MerchantMemoryContent(config: Config, persist: (Config) -> Unit) {
 @Composable
 private fun SelfCheckContent(config: Config) {
     val context = LocalContext.current
+    // 自检结果走卡内行内文字（v1.0.10）：旧版用 LENGTH_LONG
+    // 的 Toast 报结果，真机上那条浮窗会长时间压住下一节
+    // 「诊断日志」标题——反馈留在卡里，不浮出页面。
+    var resultMsg by remember { mutableStateOf<String?>(null) }
+    // v1.0.11 自检改诚实口径：旧版拿清单第一个账户（同步没
+    // 成功时就是种子名，如「储蓄卡」——分组名不是账户）发
+    // 0.01 投递，名字对不上、小星弹「请选择账户」，自检形同
+    // 虚设。本版：只有同步回来的真实账户才能发自检；从未
+    // 同步成功（没有任何 synced 分组）时按钮不投递、直接在
+    // 卡内说明白。
+    val syncedAccount = config.accountGroups.asSequence()
+        .filter { it.synced }
+        .flatMap { it.accounts.asSequence() }
+        .firstOrNull()
     Column(modifier = Modifier.padding(16.dp)) {
         Text(
-            text = "用清单里的第一个分类和第一个账户拉起一笔 0.01 元的测试账。先确认已在小星「设置 → 扩展功能」开启 URL Scheme；自检后去小星里找到这笔备注为【自检】的账，确认无误后删掉它。",
+            text = if (syncedAccount != null) {
+                "用同步回来的真实账户「$syncedAccount」拉起一笔 0.01 元的测试账。先确认已在小星「设置 → 扩展功能」开启 URL Scheme；自检后去小星里找到这笔备注为【自检】的账（小星是预填页，要点保存才落账），确认无误后删掉它。"
+            } else {
+                "自检要用小星同步回来的真实账户发一笔 0.01 元测试账——账户还没同步成功，自检发不了（拿种子名发过去，小星只会弹「请选择账户」）。先打开小星一次让同步跑通，回来看账户区出现小星的分组后再自检。"
+            },
             fontSize = 14.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         Spacer(modifier = Modifier.height(10.dp))
         Button(
             onClick = {
-                val pair = config.categories.firstOrNull()
-                val account = config.accounts.firstOrNull()
-                if (pair == null || account == null) {
-                    Toast.makeText(context, "先添加至少一个分类和一个账户再自检", Toast.LENGTH_LONG).show()
+                if (syncedAccount == null) {
+                    resultMsg = "账户未同步，自检无法进行——先让同步跑通。"
                     return@Button
                 }
+                val pair = config.categories.firstOrNull()
+                if (pair == null) {
+                    resultMsg = "先添加至少一个分类再自检。"
+                    return@Button
+                }
+                val account = syncedAccount
                 val timeText = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
                 val uri = Uri.Builder()
                     .scheme("xxjz")
@@ -802,19 +965,23 @@ private fun SelfCheckContent(config: Config) {
                     .appendQueryParameter("time", timeText)
                     .appendQueryParameter("remark", "【自检】小星自动记账测试账，确认后请删除")
                     .build()
-                try {
+                resultMsg = try {
                     context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                    Toast.makeText(context, "已发出自检请求，去小星里确认这笔 0.01 元账是否存在", Toast.LENGTH_LONG).show()
+                    "已用同步账户「$account」发出自检请求，去小星里确认这笔 0.01 元账是否存在（预填页应已预选上这个账户）。"
                 } catch (t: Throwable) {
-                    Toast.makeText(
-                        context,
-                        "拉起失败：未装小星记账，或小星的 URL Scheme 开关没开",
-                        Toast.LENGTH_LONG,
-                    ).show()
+                    "拉起失败：未装小星记账，或小星的 URL Scheme 开关没开。"
                 }
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text(text = "发起 0.01 元自检") }
+        resultMsg?.let { msg ->
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = msg,
+                fontSize = 13.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
     }
 }
 

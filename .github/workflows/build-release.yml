@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.11.43-release.apk
+          cp "$SRC" dist/MagicCube-1.11.44-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.43-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.44-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,28 +66,27 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.11.43
-          name: 魔方 MagicCube 1.11.43
+          tag_name: v1.11.44
+          name: 魔方 MagicCube 1.11.44
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.11.43
+            ## 魔方 MagicCube 1.11.44
 
             ### 本版变化
 
-            **顶栏玻璃钮改采渐进模糊带输出，不再是实色盘**
+            **小星自动记账整体对齐独立版 v1.0.15（同步全链 + 三项改进 + 设置页视觉修复）**
 
-            v1.11.40 顶栏改渐进模糊后，真机实证顶栏返回钮/重启钮露馅：钮坐在模糊带之上，采样却仍只采一层平页面底色，渲染成与模糊带完全脱节的纯实色黑圆盘。根因在采样口径没跟上 §9.8——钮的 backdrop 在所有宿主里都只录了不透明底色一层。
+            魔方内的小星模块此前停在 v1.11.39 的移植形态，本版把独立版 XiaoxingAuto 的最新实现整体移植替换：
 
-            本版把顶栏钮的采样源换成模糊带本身的输出：
-
-            - TopBarBlurHost 把模糊带的绘制输出另录进一只 Kyant LayerBackdrop、经 LocalTopBarBackdrop 下发；顶栏玻璃钮（返回钮、重启作用域钮、首页电源钮）优先采它，钮的液态档参数（饱和/模糊/透镜/高光/拖拽形变）不变。
-            - 采样合规性：模糊带按规范 §9.8 不是玻璃层、只是内容层的模糊呈现，其输出完全由内容层决定——采它等于采内容层，不违反 §9.1 采样红线；钮本身仍不进模糊的采样源。可行性已按 Haze 2.0.1 源码核实：本应用 hazeBlur 走 HazeInput.Sources 路径，绘制是 GraphicsLayer 录制 + RenderEffect + drawLayer 的显示列表操作，能被 Kyant 的 recordLayer 完整录下（只有 HazeInput.Backdrop 才走系统 backdrop 滤镜、不可录制，本应用不用）。
-            - 玻璃关时钮照旧回退原生形态（门控仍由页面底色采样的供给决定）；无模糊带的场合回落原底色采样。
-            - 覆盖全部顶栏形态：SubpageTopBar 全部子页、MiuixPage 系约 20 子页、重启作用域页、长按导航条两页、关于页与两耳机详情页的顶栏、首页电源钮——共享宿主与共享钮一处改、全应用生效。
-            - 一并排查、结论不动的：悬浮底栏 Dock 与软重启确认弹窗采的是页面内容层、本来就对；首页状态大卡与关于页头部面板按规范定版只采页面背景层（它们不在模糊带上、身后就是平背景，采样属实）；小星确认窗走系统跨窗口模糊（规范 §9.6 外部弹窗路线），与顶栏无关。
-            - §9.8 模糊链本身、16dp 距边（v1.11.42）、底栏与状态大卡的既有采样口径零改动。
+            - **账户同步全链**：探针在小星进程内只读读回真实账户清单，送回三通道——Provider 直连 → 前台活动桥（新增透明 SyncBridgeActivity，带 ACK 回执）→ 广播兜底（新增 SyncReceiver），同步来源记入设置页「上次同步来源」。这套链路已在独立版 v1.0.14 经小乐真机确认跑通；另带 Scheme 分级投递与落账回查（VerifyStore）。
+            - **灵动胶囊/实况通知右侧只留带符号金额**：contentInfo 与 shortCriticalText 只放 +1.01 / -2.09 形态（收入/借入/收款为 +，支出/借出/还款为 −，转账为 −），普通通知同口径。
+            - **记账弹窗账户选择改手风琴**：默认只显示已选账户一行，点开后点分组逐层展开、点账户即选中收起；转账双账户选择器同此。
+            - **账单来源去向识别**：通知与账单页两通道解析付款/收款方式线索（零钱、零钱通、余额、余额宝、花呗、带尾号的银行卡名等），归一化去尾号后缀、别名映射（零钱→微信钱包、余额→支付宝）后与已同步账户名匹配，命中即预选出账/入账账户；无线索保持原默认账户。线索与命中写诊断日志（[route] 前缀）。
+            - **设置页视觉三修**（小乐此前定的「等小星合回魔方时一起修」）：账户分组改默认折叠（组头=组名+账户数+同步标+箭头，同步状态/心跳/来源行常驻折叠区外）；编辑按钮统一 AccountSpecButton 规格（内容定宽、高 40dp、单行不换行，不再有竖排巨钮）；页面沉浸随魔方 MiuixPage 框架（本页内容已按现行版对齐）。Scheme 自检同步改诚实口径：未同步时不投递、卡内直报。
 
             ### 装后须知
 
-            - 覆盖安装即可，无新增作用域、无需改设置。未真机验证，实际观感以真机为准（重点看锁屏快捷面板等子页顶栏钮是否融进模糊带）。
+            - **装好本版后请停用独立版 XiaoxingAuto**（LSPosed 里取消勾选或停用模块），避免与魔方内的小星模块双重 hook、同一笔弹两次窗。
+            - 覆盖安装即可，作用域不变（微信/支付宝/小星记账）；同步链路细节与独立版一致：打开小星一次即触发同步，设置页账户区可看同步状态与来源通道。
+            - 未真机验证，实际效果以真机为准。
           files: dist/*.apk

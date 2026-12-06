@@ -39,9 +39,6 @@ class XiaoxingConfigProvider : ContentProvider() {
         val ctx = context ?: return null
         return when (method) {
             ConfigStore.PROVIDER_METHOD_GET -> {
-                // 首次被 hook 侧读时顺手触发一次独立版数据迁移
-                // 尝试（内部后台线程 + 只试一次标记，不阻塞本次供出）
-                XiaoxingMigration.maybeMigrate(ctx)
                 Bundle().apply {
                     putString(
                         ConfigStore.PROVIDER_EXTRA_CONFIG,
@@ -112,10 +109,12 @@ class XiaoxingConfigProvider : ContentProvider() {
                     LogStore.append(ctx, "[sync] 收到空的同步清单，已忽略")
                     return null
                 }
-                val merged = ConfigStore.applySyncedAccounts(ctx, groups)
+                val merged = ConfigStore.applySyncedAccounts(
+                    ctx, groups, ConfigStore.CHANNEL_PROVIDER,
+                )
                 LogStore.append(
                     ctx,
-                    "[sync] 小星账户同步完成：${merged.syncCount} 个账户，" +
+                    "[sync] 小星账户同步完成（Provider 直连）：${merged.syncCount} 个账户，" +
                         "${groups.size} 个分组（${groups.joinToString("/") { it.name }}）",
                 )
                 Bundle().apply { putInt("count", merged.syncCount) }
@@ -126,6 +125,49 @@ class XiaoxingConfigProvider : ContentProvider() {
                 val stage = arg?.takeIf { it.isNotBlank() } ?: return null
                 ConfigStore.applySyncFailure(ctx, stage)
                 LogStore.append(ctx, "[sync] 小星账户同步未成功，卡在 $stage 环节（详见诊断日志的字段转储）")
+                null
+            }
+            ConfigStore.PROVIDER_METHOD_SYNC_ATTEMPT -> {
+                // v1.0.9：探针每轮尝试开始的心跳——设置页与
+                // 导出日志据此确认探针在小星进程里跑没跑起来。
+                ConfigStore.applySyncAttempt(ctx)
+                LogStore.append(ctx, "[sync] 收到小星进程探针心跳（同步尝试开始）")
+                null
+            }
+            ConfigStore.PROVIDER_METHOD_VERIFY_PENDING -> {
+                // v1.0.9：确认窗投递成功后记一笔待回查，等小星
+                // 进程探针下次运行时去小星账本里只读核对。
+                val b = extras
+                if (b != null) {
+                    VerifyStore.put(
+                        ctx,
+                        b.getDouble(ConfigStore.KEY_AMOUNT),
+                        b.getString(ConfigStore.KEY_TYPE) ?: "支出",
+                        b.getLong(ConfigStore.KEY_VERIFY_TIME),
+                    )
+                }
+                null
+            }
+            ConfigStore.PROVIDER_METHOD_VERIFY_GET -> {
+                val pending = VerifyStore.get(ctx) ?: return null
+                Bundle().apply {
+                    putDouble(ConfigStore.KEY_AMOUNT, pending.amount)
+                    putString(ConfigStore.KEY_TYPE, pending.type)
+                    putLong(ConfigStore.KEY_VERIFY_TIME, pending.timeMillis)
+                }
+            }
+            ConfigStore.PROVIDER_METHOD_VERIFY_RESULT -> {
+                // arg=found/notfound；对得上待回查的金额才销账，
+                // 结果无论如何落 [verify] 日志留痕。
+                val pending = VerifyStore.get(ctx)
+                val amount = extras?.getDouble(ConfigStore.KEY_AMOUNT) ?: Double.NaN
+                val matched = pending != null && kotlin.math.abs(pending.amount - amount) < 0.005
+                LogStore.append(
+                    ctx,
+                    "[verify] 落账回查结果：$arg（金额 ¥$amount" +
+                        (if (matched) "，与待回查一致，已销账" else "，无对应待回查") + "）",
+                )
+                if (matched) VerifyStore.clear(ctx)
                 null
             }
             ConfigStore.PROVIDER_METHOD_BOOKED -> {
@@ -143,6 +185,7 @@ class XiaoxingConfigProvider : ContentProvider() {
                     category,
                     extras?.getString(ConfigStore.KEY_ACCOUNT) ?: "",
                     extras?.getString(ConfigStore.KEY_MERCHANT) ?: "",
+                    extras?.getString(ConfigStore.KEY_DIRECTION),
                 )
                 null
             }

@@ -12,6 +12,18 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <!-- 小星自动记账账户同步「前台活动桥」桥页的透明主题（v1.11.44，
+         与独立版 Theme.XiaoxingAuto.Bridge 同款）：透明 + 无动画 +
+         禁预览图，桥页 onCreate 落盘后立即 finish，用户至多看到
+         一闪而过的透明层。 -->
+    <style name="Theme.HonorToolbox.XiaoxingBridge" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
     <style name="Theme.HonorToolbox.Chooser" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowIsTranslucent">true</item>

@@ -257,6 +257,35 @@
             android:authorities="io.github.yuxiximyxx.honortoolbox.xiaoxingauto"
             android:exported="true" />
 
+        <!-- 小星账户同步「前台活动桥」的桥页（v1.11.44，随独立版
+             v1.0.14 移植）：小星进程探针送回账户清单的第三通道——
+             探针在小星前台时显式拉起本页（payload 放 intent
+             extra），onCreate 落盘后立即 finish 并回发 ACK 广播。
+             透明主题 + 无动画 + 不进最近任务/历史；必须 exported
+             （调用方是小星进程），payload 只是账户名清单。 -->
+        <activity
+            android:name=".xiaoxingauto.SyncBridgeActivity"
+            android:launchMode="singleInstance"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|mnc|colorMode|density|fontScale|fontWeightAdjustment|keyboard|layoutDirection|locale|mcc|navigation|smallestScreenSize|touchscreen|uiMode"
+            android:theme="@style/Theme.HonorToolbox.XiaoxingBridge"
+            android:exported="true" />
+
+        <!-- 小星账户同步的广播兜底接收器（v1.11.44，随独立版
+             v1.0.13 移植）：探针的主通道（Provider）与活动桥都
+             不通时，经显式广播 + FLAG_INCLUDE_STOPPED_PACKAGES
+             投递到本接收器，落盘路径与 Provider 通道完全一致。 -->
+        <receiver
+            android:name=".xiaoxingauto.SyncReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.yuxiximyxx.honortoolbox.xiaoxingauto.SYNC_ACCOUNTS" />
+                <action android:name="io.github.yuxiximyxx.honortoolbox.xiaoxingauto.SYNC_ATTEMPT" />
+                <action android:name="io.github.yuxiximyxx.honortoolbox.xiaoxingauto.SYNC_FAIL" />
+            </intent-filter>
+        </receiver>
+
         <!-- 小星自动记账的控制中心磁贴（v1.11.36）：「账单
              识别」，用户在微信/支付宝账单页点它主动触发识别；
              声明与 MagicPods/MagicXM4 磁贴同款（BIND_QUICK_

@@ -10,16 +10,15 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import de.robv.android.xposed.IXposedHookLoadPackage
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.callbacks.XC_LoadPackage
 
 /**
- * 抓账侧 hook（传统 Xposed API，v1.11.28 随 XiaoxingAuto 独立
- * 版 v1.0.8 合入魔方）：由统一入口 [io.github.yuxiximyxx.
- * honortoolbox.ToolboxHook] 按宿主包名分发，只进微信与支付
- * 宝的主进程，两条识别通道：
+ * 抓账侧 hook（传统 Xposed API）：由魔方入口 ToolboxHook
+ * 按宿主包名分发，只进微信与支付宝的主进程，两条识别通道：
  * - 通知通道：hook NotificationManager.notify /
  *   notifyAsUser，过滤支付类通知，解析金额/商户；
  * - 账单页通道：[PageCapture] 在进程内看 Activity 页面，
@@ -131,6 +130,7 @@ object XiaoxingHook {
             timeMillis = System.currentTimeMillis(),
             channel = ConfirmActivity.CHANNEL_NOTIFY,
             activity = HostForeground.current(),
+            payMethod = parsed.payMethod,
         )
     }
 
@@ -228,3 +228,4 @@ object XiaoxingHook {
         XposedBridge.log("XiaoxingAuto: $msg")
     }
 }
+
