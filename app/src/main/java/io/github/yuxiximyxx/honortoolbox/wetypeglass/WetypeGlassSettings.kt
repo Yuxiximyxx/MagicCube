@@ -22,7 +22,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,7 +35,6 @@ import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
 import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.MiuixPage
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -80,7 +78,6 @@ internal fun WetypeGlassScreen(
     bottomInset: Dp = 0.dp,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var tick by remember { mutableIntStateOf(0) }
     val bump: () -> Unit = { tick++ }
     var colorReq by remember { mutableStateOf<ColorReq?>(null) }
@@ -165,27 +162,17 @@ internal fun WetypeGlassScreen(
             // 重叠（主视图与高级视图共用此开头，两边都生效）。
             item { Spacer(Modifier.height(12.dp)) }
             if (!showAdvanced) {
-            // ---- 主卡片：总开关 + 重启输入法 + 试用输入框 ----
+            // ---- 主卡片：总开关 + 试用输入框 ----
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     WgSwitch(
                         "总开关", "给微信/豆包输入法的键盘换上系统玻璃（MOS液态输入 · 作者 酷安@熠寻）",
                         Config.ENABLE, bump,
                     )
-                    SuperArrow(
-                        title = "重启输入法",
-                        summary = "改动没有生效时点这里（root 强停两个输入法）",
-                        onClick = {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { restartImesViaRoot() }
-                                Toast.makeText(
-                                    context,
-                                    if (ok) "已重启输入法" else "重启失败：root 不可用，请手动强停输入法",
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                        },
-                    )
+                    // 原页内「重启输入法」行已删（v1.11.37 功能
+                    // 去重）：与右上角「重启作用域」钮是同一个
+                    // 动作（同为 root 强停微信/豆包输入法），
+                    // 统一归右上角钮。
                     TextField(
                         value = testText,
                         onValueChange = { testText = it },
@@ -560,11 +547,3 @@ private fun WgColorDialog(
     }
 }
 
-/** 「重启输入法」：root 强停两个输入法包（原版是写远程配置让输入法进程自杀，合入后等效实现）。 */
-private fun restartImesViaRoot(): Boolean = runCatching {
-    val p = ProcessBuilder(
-        "su", "-c",
-        "am force-stop ${Config.PKG_WECHAT}; am force-stop ${Config.PKG_DOUBAO}",
-    ).redirectErrorStream(true).start()
-    p.waitFor() == 0
-}.getOrDefault(false)

@@ -3002,8 +3002,9 @@ private val HEYBOX_SWITCH_KEYS: List<String> = listOf(
  * - 输入法玻璃：总开关（WgSettingsStore 的 Config.ENABLE）；
  * - 内联填充：InlineFillStore.enabled。
  * 无总开关、任一子项开即算（5）：
- * - 资源库增强：LpConfig 五键（topPullPanel / rightEntry /
- *   swipeUpSearchActive / slideFromRight / useRoot）任一；
+ * - 资源库增强：LpConfig 四键（topPullPanel / rightEntry /
+ *   swipeUpSearchActive / slideFromRight）任一（原 useRoot
+ *   是重启方式偏好、不是功能开关，v1.11.37 已随字段退役）；
  * - 荣耀搜索：同一份 LpConfig 的 search 四键（reqNoAd /
  *   hideAi / onlyLocal / externalBrowser）任一；
  * - 掌盟净化：ModulePrefs 七键（PalmPrefs 现读）任一；
@@ -3039,7 +3040,7 @@ private fun countFeatureSwitches(
     val lp = LpConfigStore.load(context)
     module(
         lp.topPullPanel || lp.rightEntry || lp.swipeUpSearchActive ||
-            lp.slideFromRight || lp.useRoot,
+            lp.slideFromRight,
     ) // 资源库增强
     module(
         lp.search.reqNoAd || lp.search.hideAi || lp.search.onlyLocal ||

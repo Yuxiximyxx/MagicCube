@@ -2,33 +2,18 @@ package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
-import android.widget.Toast
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.yuxiximyxx.honortoolbox.libraryplus.LpConfig
 import io.github.yuxiximyxx.honortoolbox.libraryplus.ScopeControl
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDialog
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -41,46 +26,19 @@ fun HomeScreen(
     onBack: (() -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     val statusVersion = rememberStatusVersion()
     val summary = remember(statusVersion) { ScopeControl.summary(ctx) }
-    var confirm by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
 
+    // 功能去重（v1.11.37，规范 §5）：本页原有页内大按钮
+    // 「重启作用域」+ 确认弹窗与右上角玻璃钮是同一个动作，
+    // 已删；重启作用域只剩右上角钮一个入口（共享通道内部
+    // 按宿主自动选方式：桌面 root 强停→令牌兜底、资源库
+    // root 强停）。原「使用 root 强制停止」开关卡一并删除，
+    // LpConfig.useRoot 字段随之退役。
     MiuixPage(
         title = "资源库增强",
         onBack = onBack,
         actions = { LibraryRestartAction() },
-        extras = {
-            SuperDialog(
-                show = confirm,
-                title = "重启作用域",
-                summary = "将重启桌面、资源库和荣耀搜索，桌面会短暂黑屏。" + if (cfg.useRoot) "\n将先尝试 root。" else "",
-                onDismissRequest = { confirm = false },
-                // 弹窗自身底部 margin 抬过悬浮底栏（只动弹窗、不动页面与沉浸）
-                outsideMargin = DpSize(12.dp, LocalLpBottomInset.current + 12.dp),
-            ) {
-                Row(Modifier.fillMaxWidth()) {
-                    TextButton(text = "取消", onClick = { confirm = false }, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(12.dp))
-                    TextButton(
-                        text = "重启",
-                        onClick = {
-                            confirm = false
-                            busy = true
-                            val useRoot = cfg.useRoot
-                            scope.launch {
-                                val msg = withContext(Dispatchers.IO) { ScopeControl.restart(ctx.applicationContext, useRoot) }
-                                busy = false
-                                Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
-                            }
-                        },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        },
     ) {
         if (!moduleActive) {
             item {
@@ -162,31 +120,12 @@ fun HomeScreen(
             }
         }
         item {
-            TextButton(
-                text = if (busy) "正在重启…" else "重启作用域",
-                onClick = { if (!busy) confirm = true },
-                enabled = !busy,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-                modifier = Modifier.padding(horizontal = 12.dp).padding(top = 18.dp).fillMaxWidth(),
-            )
-        }
-        item {
             Text(
                 if (summary.total == 0) "已生效 0/0 · ${summary.detail}" else "已生效 ${summary.ok}/${summary.total} · ${summary.detail}",
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp).padding(top = 18.dp),
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 style = MiuixTheme.textStyles.footnote1,
             )
-        }
-        item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                SuperSwitch(
-                    title = "使用 root 强制停止",
-                    summary = "没有 root 时自动改用免 root 方式",
-                    checked = cfg.useRoot,
-                    onCheckedChange = { v -> update { it.copy(useRoot = v) } },
-                )
-            }
         }
         item {
             Text(

@@ -235,8 +235,9 @@ data class LpConfig(
     val topPullPanel: Boolean = true,
     /** 开启右侧入口后，上滑（原资源库位置）改为打开荣耀搜索 */
     val swipeUpSearch: Boolean = false,
-    /** 重启作用域时优先使用 root（am force-stop） */
-    val useRoot: Boolean = false,
+    // 原 useRoot（重启作用域方式的手动开关）已于 v1.11.37
+    // 功能去重时删除：重启方式改由共享通道按宿主自动选，
+    // 字段退役；旧配置 JSON 里的 useRoot 键从此被忽略。
     val search: SearchCfg = SearchCfg(),
     /** 新建分类（按创建顺序） */
     val customFolders: List<CustomFolder> = emptyList(),
@@ -319,7 +320,6 @@ data class LpConfig(
         put("slideFromRight", slideFromRight)
         put("topPullPanel", topPullPanel)
         put("swipeUpSearch", swipeUpSearch)
-        put("useRoot", useRoot)
         put("search", search.toJson())
         put("customFolders", JSONArray().apply { customFolders.forEach { put(JSONObject().put("id", it.id).put("name", it.name)) } })
         put("folderSeq", folderSeq)
@@ -380,7 +380,6 @@ data class LpConfig(
                     slideFromRight = o.optBoolean("slideFromRight", false),
                     topPullPanel = o.optBoolean("topPullPanel", true),
                     swipeUpSearch = o.optBoolean("swipeUpSearch", false),
-                    useRoot = o.optBoolean("useRoot", false),
                     search = SearchCfg.fromJson(o.optJSONObject("search")),
                     customFolders = folders,
                     folderSeq = o.optInt("folderSeq", Const.CUSTOM_FOLDER_BASE).coerceIn(Const.CUSTOM_FOLDER_BASE, Const.CUSTOM_FOLDER_MAX_ID),
