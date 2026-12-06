@@ -149,6 +149,13 @@ internal fun XiaoxingScreen(
                             checked = config.billPageEnabled,
                             onCheckedChange = { persist(config.copy(billPageEnabled = it)) },
                         )
+                        Text(
+                            text = "主动触发：在微信/支付宝账单页下拉控制中心，点「账单识别」磁贴可立即识别当前页；" +
+                                "磁贴要先在控制中心编辑界面里把「账单识别」加进去才看得见。",
+                            fontSize = 13.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        )
                     }
                 }
             }
@@ -210,9 +217,10 @@ internal fun XiaoxingScreen(
                         text = "1. 在 LSPosed 里给魔方勾选作用域「微信」和「支付宝」（本版新增），然后强停一次微信和支付宝（或用本页右上角按钮重启作用域）；\n" +
                             "2. 在小星记账「设置 → 扩展功能」里开启 URL Scheme（入账走小星官方接口，不开记不进去）；\n" +
                             "3. 分类已按小星默认分类预置；账户名和分类名要与小星里一模一样——小类和账户名必须在小星里已存在，对不上小星会拒绝入账，不符的在本页改；\n" +
-                            "4. 付款后会弹确认窗（直接浮在微信/支付宝页面上，宿主在后台时才跳模块页面），选好分类账户点「记账」才入账，不会自动静默记；记完会有一条「已记账」通知，6 秒后自动消失，没看到通知就看本页「通知权限」一栏的状态；\n" +
+                            "4. 付款后会弹确认窗（直接浮在微信/支付宝页面上，宿主在后台时才跳模块页面），选好分类账户点「记账」才入账，不会自动静默记；记完会有一条「已记账」通知（开了实况通知时按实况形式发出，短时展示后收进通知栏；没看到通知就看本页「通知权限」一栏的状态）；\n" +
                             "5. 除了付款当时的通知，打开微信/支付宝的账单详情页也会弹记账窗（账单页识别），可以补记以前漏掉的账，入账时间用账单上的交易时间；\n" +
-                            "6. 防重复：通知里同一笔 2 分钟内只弹一次；同一笔账单记过后 24 小时内不再弹，弹窗取消后 1 小时内不再弹；退款和红包不自动记。\n" +
+                            "6. 防重复：通知里同一笔 2 分钟内只弹一次；同一笔账单记过后 24 小时内不再弹，弹窗取消后 1 小时内不再弹；退款和红包不自动记；\n" +
+                            "7. 主动识别：账单页停留太久或自动识别没赶上时，下拉控制中心点「账单识别」磁贴可立即对当前页识别一次（磁贴需先在控制中心编辑界面里添加；与自动识别共用防重复，同一笔不会弹两次）。\n" +
                             "注：模块不 hook 小星记账（它有加固），入账只走它的官方 xxjz://api/create 接口；小星没有回执，「已记账」通知表示入账请求已发出，最终以小星里的账目为准。",
                         modifier = Modifier.padding(16.dp),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -652,12 +660,14 @@ private fun NotificationPermissionContent() {
         onDispose { lifecycle?.removeObserver(observer) }
     }
     val status = remember(resumeTick) { notificationStatus(context) }
+    // 实况（Live Updates）可用状态：跟通知状态同节奏，ON_RESUME 重算
+    val liveStatus = remember(resumeTick) { BookNotifier.liveStatus(context) }
 
     Column(modifier = Modifier.padding(16.dp)) {
         Text(
             text = when {
                 status.allOn ->
-                    "已开启：记完账的「已记账」实况通知会正常弹出，6 秒后自动消失。"
+                    "已开启：记完账的「已记账」通知会正常弹出。"
                 !status.runtimeGranted ->
                     "未开启：魔方的通知权限还没给，「已记账」通知不会出现。记账本身不受影响，" +
                         "确认窗提交后有 Toast 提示已记账。"
@@ -668,6 +678,51 @@ private fun NotificationPermissionContent() {
             fontSize = 14.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = when (liveStatus) {
+                BookNotifier.LiveStatus.READY ->
+                    "实况通知：已开启。记账成功会按实况形式发出（短时展示后收进通知栏）；" +
+                        "是否升上灵动胶囊/实况窗由 MagicOS 决定——荣耀官方口径灵动胶囊主要支持预置功能，第三方应用保证不了。"
+                BookNotifier.LiveStatus.DISABLED ->
+                    "实况通知：未开启。记账成功只有普通通知、没有实况呈现；" +
+                        "去系统设置给魔方打开实况通知（promoted 通知）后再记账才会按实况形式发出。"
+                BookNotifier.LiveStatus.UNSUPPORTED ->
+                    "实况通知：当前系统版本没有 Android 实况更新通道（需 Android 16 以上），记账成功按普通通知发送。"
+            },
+            fontSize = 14.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        if (liveStatus == BookNotifier.LiveStatus.DISABLED) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Button(
+                onClick = {
+                    // Settings.ACTION_MANAGE_APP_PROMOTED_NOTIFICATIONS 是
+                    // API 36.1 的常量，compileSdk 36 桩里没有，用字面量；
+                    // 拉不起来就退回应用通知设置页。
+                    val opened = try {
+                        context.startActivity(
+                            Intent("android.settings.MANAGE_APP_PROMOTED_NOTIFICATIONS")
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                        )
+                        true
+                    } catch (t: Throwable) {
+                        false
+                    }
+                    if (!opened) {
+                        try {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                            )
+                        } catch (ignored: Throwable) {
+                            // 系统设置也拉不起来时算了，不崩
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(text = "去开启实况通知") }
+        }
         if (!status.allOn) {
             Spacer(modifier = Modifier.height(10.dp))
             Button(

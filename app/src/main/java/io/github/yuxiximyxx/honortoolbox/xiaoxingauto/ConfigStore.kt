@@ -141,6 +141,16 @@ object ConfigStore {
     const val PROVIDER_METHOD_MERCHANT = "merchant"
     const val PROVIDER_METHOD_BOOKED = "booked"
 
+    // v1.11.36：控制中心「账单识别」磁贴主动触发。磁贴（模块
+    // 进程）点下后向微信/支付宝发显式广播，hook 侧在宿主进程
+    // 内注册的接收器收到后对当前前台页跑一次账单页捕获；
+    // 接收器带签名权限守门（只有同签名的模块能发），前台宿主
+    // 收到后先经 call("manual_ack") 回模块进程应答，磁贴据此
+    // 决定要不要自己补「未检测到账单页」的兜底提示。
+    const val PROVIDER_METHOD_MANUAL_ACK = "manual_ack"
+    const val ACTION_MANUAL_SCAN = "io.github.yuxiximyxx.honortoolbox.xiaoxingauto.MANUAL_SCAN"
+    const val PERMISSION_CONFIG = "io.github.yuxiximyxx.honortoolbox.permission.CONFIG"
+
     const val PROVIDER_EXTRA_CONFIG = "config"
     const val PROVIDER_EXTRA_SUPPRESS = "suppress"
 

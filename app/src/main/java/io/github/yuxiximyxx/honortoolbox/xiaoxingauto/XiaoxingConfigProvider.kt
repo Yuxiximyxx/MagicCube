@@ -22,7 +22,10 @@ import android.os.Bundle
  *   在配置镜像里，宿主进程拿自己的 context 写会写进宿主
  *   的偏好文件，必须回这里）；
  * - call("booked")（v1.0.8）：入账通知回这里发——通知的
- *   权限与开关都是模块自己的，在宿主进程发会挂在宿主名下。
+ *   权限与开关都是模块自己的，在宿主进程发会挂在宿主名下；
+ * - call("manual_ack")（v1.11.36）：控制中心磁贴主动触发时，
+ *   正处在前台的那个宿主的 hook 侧回来应答一声（arg=来源），
+ *   落到 [ManualScanBridge]，磁贴据此决定不补兜底提示。
  * 只收结构化字段，不提供任意读写。
  */
 class XiaoxingConfigProvider : ContentProvider() {
@@ -87,6 +90,12 @@ class XiaoxingConfigProvider : ContentProvider() {
                         c.copy(merchantMemory = c.merchantMemory + (merchant to idx)),
                     )
                 }
+                null
+            }
+            ConfigStore.PROVIDER_METHOD_MANUAL_ACK -> {
+                // arg 是来源（wechat/alipay）；应答只记内存桥，
+                // 磁贴在同进程里查，不落盘。
+                ManualScanBridge.noteForegroundAck(arg ?: "")
                 null
             }
             ConfigStore.PROVIDER_METHOD_BOOKED -> {

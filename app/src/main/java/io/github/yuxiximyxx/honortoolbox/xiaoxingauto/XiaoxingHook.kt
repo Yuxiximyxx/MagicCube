@@ -3,7 +3,13 @@ package io.github.yuxiximyxx.honortoolbox.xiaoxingauto
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
@@ -26,6 +32,12 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
  * 后台异步刷新（数据源是魔方镜像偏好、经
  * [XiaoxingConfigProvider] 直供），回调里不做同步跨进程
  * 调用。
+ *
+ * v1.11.36 加第三条触发路径：控制中心「账单识别」磁贴的
+ * 主动触发广播（[registerManualScanReceiver]）——用户在账单
+ * 页点磁贴，信号经广播进到正处在前台的那个宿主进程，对
+ * 当前页立刻跑一次账单页捕获（走 [PageCapture] 的手动入口，
+ * 去重与自动识别共用）。
  */
 object XiaoxingHook {
 
@@ -53,6 +65,7 @@ object XiaoxingHook {
                         (param.thisObject as? Application)?.let { app ->
                             HostForeground.install(app)
                             PageCapture.install(app, source)
+                            registerManualScanReceiver(app, source)
                         }
                     }
                 },
@@ -117,6 +130,88 @@ object XiaoxingHook {
             channel = ConfirmActivity.CHANNEL_NOTIFY,
             activity = HostForeground.current(),
         )
+    }
+
+    // ---------- 控制中心磁贴主动触发（v1.11.36） ----------
+
+    @Volatile
+    private var manualReceiverRegistered = false
+
+    /**
+     * 注册磁贴主动触发的广播接收器（进程内只注册一次）。
+     * 守门：接收器带模块的签名权限（[ConfigStore.PERMISSION_CONFIG]），
+     * 只有同签名的模块进程（磁贴）发的广播才投得进来，别的
+     * 应用伪造不了。回调固定在主线程跑（捕获与弹 Toast 都要
+     * 主线程）。
+     *
+     * 收到后的分工：本宿主不是前台（[HostForeground] 没有
+     * resumed 的 Activity）就保持沉默——另一个宿主会处理，
+     * 两个都不在前台时磁贴自己补兜底提示。是前台才先经
+     * Provider 回一声应答（[sendManualAck]，异步发后不管），
+     * 再查开关：没开就用 Toast 把原因说清；都开了才对当前
+     * 页跑一次手动捕获。
+     */
+    private fun registerManualScanReceiver(app: Application, source: String) {
+        if (manualReceiverRegistered) return
+        manualReceiverRegistered = true
+        try {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    try {
+                        handleManualScan(app, source)
+                    } catch (t: Throwable) {
+                        log("手动识别处理异常: $t")
+                    }
+                }
+            }
+            val filter = IntentFilter(ConfigStore.ACTION_MANUAL_SCAN)
+            app.registerReceiver(
+                receiver,
+                filter,
+                ConfigStore.PERMISSION_CONFIG,
+                Handler(Looper.getMainLooper()),
+                Context.RECEIVER_EXPORTED,
+            )
+            log("手动识别接收器已注册（$source）")
+        } catch (t: Throwable) {
+            // 注册不上只是磁贴触发用不了，自动识别不受影响
+            log("手动识别接收器注册失败（$source）: $t")
+        }
+    }
+
+    private fun handleManualScan(app: Application, source: String) {
+        val activity = HostForeground.current() ?: return
+        sendManualAck(app, source)
+        val config = ConfigStore.fetchCached(app)
+        when {
+            !config.enabled -> toast(activity, "小星自动记账未开启")
+            source == Config.SOURCE_WECHAT && !config.wechatEnabled ->
+                toast(activity, "微信识别未开启")
+            source == Config.SOURCE_ALIPAY && !config.alipayEnabled ->
+                toast(activity, "支付宝识别未开启")
+            !config.billPageEnabled -> toast(activity, "账单页识别未开启")
+            else -> PageCapture.triggerManualScan(activity, source)
+        }
+    }
+
+    /** 应答回模块进程（异步、发后不管）：磁贴据此不补兜底提示。 */
+    private fun sendManualAck(app: Application, source: String) {
+        Thread {
+            try {
+                val uri = android.net.Uri.parse("content://${ConfigStore.PROVIDER_AUTHORITY}")
+                app.contentResolver.call(uri, ConfigStore.PROVIDER_METHOD_MANUAL_ACK, source, null)
+            } catch (t: Throwable) {
+                // 应答发不出去最多让磁贴多补一条兜底 Toast，不影响识别本身
+            }
+        }.apply { isDaemon = true; name = "xa-manual-ack" }.start()
+    }
+
+    private fun toast(activity: android.app.Activity, msg: String) {
+        try {
+            Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
+        } catch (t: Throwable) {
+            // 宿主窗口状态异常时 Toast 可能发不出去，静默
+        }
     }
 
     private fun managerContext(nm: NotificationManager): Context? {

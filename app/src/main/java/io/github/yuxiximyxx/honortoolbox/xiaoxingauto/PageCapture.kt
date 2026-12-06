@@ -106,6 +106,9 @@ object PageCapture {
     /** JS 回调迟迟不回时，未命中日志的兜底落点（相对 resumed，须晚于最后一次扫描+一轮尝试链）。 */
     private const val MISS_FINALIZE_DELAY_MS = 19_000L
 
+    /** 手动识别的结果收尾（相对点磁贴时刻）：须盖住一轮 JS 候选尝试链（单候选超时 3 秒）。 */
+    private const val MANUAL_FINALIZE_DELAY_MS = 8_000L
+
     /**
      * 取文脚本（v1.0.4 起）：一次返回一个 JSON 字符串——页面
      * 状态（readyState、href、title）、三路正文
@@ -226,6 +229,14 @@ object PageCapture {
         var finalScan = false
         var jsPending = 0
 
+        /**
+         * 有一次磁贴手动识别正在等结果（v1.11.36）：命中由确认
+         * 窗本身反馈，未命中则在未命中落点补一条 Toast
+         * 「未检测到账单页」——手动触发点了必须有反应，不能像
+         * 自动扫描那样静默记日志就算了。结果落定即清。
+         */
+        var manualPending = false
+
         /** 是否有一条候选尝试链正在进行（防多次扫描重复发链）。 */
         var evalChainActive = false
 
@@ -316,8 +327,69 @@ object PageCapture {
                     emptyList(),
                     state.lastSourceExcerpt.takeIf { it.isNotBlank() },
                 )
+                onManualMiss(activity, state)
             }
         }.also { handler.postDelayed(it, MISS_FINALIZE_DELAY_MS) })
+    }
+
+    /**
+     * 磁贴手动识别入口（v1.11.36）：对当前前台页立刻跑一次
+     * 捕获（原生文本 + JS 取文，与自动扫描同一套 [scan]），
+     * 不等页面打开时的定时补扫，也不看类名关键词初筛——
+     * 用户明确点了磁贴，当前页是什么都试一次，最终以解析
+     * 结果为准。命中走 [onHit]（与自动识别共用
+     * [ConfirmLauncher] 的进程内去重和落盘权威去重，同一笔
+     * 不弹两次）；未命中在未命中落点补 Toast 反馈
+     * （见 [ScanState.manualPending]）。手动轮的未命中收尾
+     * 不等自动扫描的 19 秒兜底：[MANUAL_FINALIZE_DELAY_MS]
+     * 后还没结果就按未命中落日志 + 反馈。
+     */
+    fun triggerManualScan(activity: Activity, source: String) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val state = states.getOrPut(activity) { ScanState() }
+        if (state.triggered) {
+            // 自动识别已经为这张账单出过窗（正在显示/已记/已
+            // 取消都算），再点磁贴不叠窗，只给一句反馈。
+            toast(activity, "这张账单已弹出过记账窗")
+            return
+        }
+        if (!state.extrasLogged) {
+            state.extrasLogged = true
+            DiagLog.log(activity, "page", "${activity.javaClass.name} intent extras: ${describeExtras(activity)}")
+        }
+        state.manualPending = true
+        DiagLog.log(activity, "page", "${activity.javaClass.name} 手动识别触发（$source）")
+        scan(activity, source, state, last = true)
+        handler.postDelayed({
+            if (state.manualPending && !state.triggered) {
+                state.manualPending = false
+                if (!state.missLogged) {
+                    state.missLogged = true
+                    logMiss(
+                        activity,
+                        "手动识别扫描结束仍未命中；JS 取文：${state.lastJsInfo}",
+                        emptyList(),
+                        state.lastSourceExcerpt.takeIf { it.isNotBlank() },
+                    )
+                }
+                toast(activity, "未检测到账单页")
+            }
+        }, MANUAL_FINALIZE_DELAY_MS)
+    }
+
+    /** 手动识别未命中的用户反馈（只对手动轮，自动扫描保持静默记日志）。 */
+    private fun onManualMiss(activity: Activity, state: ScanState) {
+        if (!state.manualPending) return
+        state.manualPending = false
+        toast(activity, "未检测到账单页")
+    }
+
+    private fun toast(activity: Activity, msg: String) {
+        try {
+            android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_SHORT).show()
+        } catch (t: Throwable) {
+            // 宿主窗口状态异常时 Toast 可能发不出去，静默
+        }
     }
 
     /** extras 描述：全部 key + rawUrl/shortUrl/webpageTitle 三个键的值。 */
@@ -376,12 +448,15 @@ object PageCapture {
                 items,
                 state.lastSourceExcerpt.takeIf { it.isNotBlank() },
             )
+            onManualMiss(activity, state)
         }
     }
 
     private fun onHit(activity: Activity, source: String, state: ScanState, bill: ParsedBill) {
         if (state.triggered) return
         state.triggered = true
+        val manual = state.manualPending
+        state.manualPending = false
         val timeText = bill.timeMillis?.let {
             java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
                 .format(java.util.Date(it))
@@ -390,7 +465,7 @@ object PageCapture {
             activity, "page-hit",
             "${activity.javaClass.name} ${bill.type} ¥${bill.amount} 商户=${bill.merchant} 时间=$timeText",
         )
-        ConfirmLauncher.launch(
+        val launched = ConfirmLauncher.launch(
             ctx = activity,
             source = source,
             type = bill.type,
@@ -401,6 +476,11 @@ object PageCapture {
             activity = activity,
             loanChild = bill.loanChild,
         )
+        if (!launched && manual) {
+            // 进程内去重拦下了（同一笔刚由自动识别出过窗）：
+            // 手动点的这一下不能没反应，给一句说明。
+            toast(activity, "这笔账单刚识别过")
+        }
     }
 
     /**
@@ -676,6 +756,7 @@ object PageCapture {
             items,
             state.lastSourceExcerpt.takeIf { it.isNotBlank() },
         )
+        onManualMiss(activity, state)
     }
 
     /** 每个疑似页面只记一行 JS 通道概况：WebView 类名 + URL + 结果。 */

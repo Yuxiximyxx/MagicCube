@@ -45,6 +45,11 @@
          Intent 通知兜底拉起记账确认窗（原独立版同款声明；
          POST_NOTIFICATIONS 已在上方） -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- 小星自动记账实况通知（v1.11.36）：Android 16 起 Live
+         Updates（promoted ongoing）的声明型权限，非运行时
+         权限；记账成功通知请求 promotion 时必须声明，用户还
+         需在系统设置里给本应用开实况通知才真升得上去。 -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <permission
         android:name="io.github.yuxiximyxx.honortoolbox.permission.CONFIG"
@@ -251,6 +256,25 @@
             android:name=".xiaoxingauto.XiaoxingConfigProvider"
             android:authorities="io.github.yuxiximyxx.honortoolbox.xiaoxingauto"
             android:exported="true" />
+
+        <!-- 小星自动记账的控制中心磁贴（v1.11.36）：「账单
+             识别」，用户在微信/支付宝账单页点它主动触发识别；
+             声明与 MagicPods/MagicXM4 磁贴同款（BIND_QUICK_
+             SETTINGS_TILE 守门），需用户在控制中心编辑界面
+             手动把磁贴加进去才显示。 -->
+        <service
+            android:name=".xiaoxingauto.BillScanTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_bill_scan"
+            android:label="账单识别"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+        </service>
 
         <!-- 诊断日志导出文件分享（v1.11.28 随小星自动记账
              合入）：只暴露 cacheDir/exports 里的日志 .txt，
