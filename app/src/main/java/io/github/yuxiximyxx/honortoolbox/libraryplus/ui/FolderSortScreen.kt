@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -22,7 +24,6 @@ import io.github.yuxiximyxx.honortoolbox.libraryplus.StatusStore
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -77,7 +78,7 @@ fun FolderSortScreen(
         },
         listState = listState,
     ) {
-        item { SmallTitle("文件夹顺序 · 长按拖动排序，点文件夹排夹内应用") }
+        item { SectionTitle("文件夹顺序 · 长按拖动排序，点文件夹排夹内应用") }
         items(localOrder, key = { it }) { id ->
             val dragging = reorderState.isDragging(id)
             val count = memberCount(id)
@@ -178,7 +179,7 @@ fun FolderAppSortScreen(
         },
         listState = listState,
     ) {
-        item { SmallTitle("夹内应用顺序 · 共 ${localOrder.size} 个，长按拖动排序") }
+        item { SectionTitle("夹内应用顺序 · 共 ${localOrder.size} 个，长按拖动排序") }
         if (localOrder.isEmpty()) {
             item {
                 Card(Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth()) {

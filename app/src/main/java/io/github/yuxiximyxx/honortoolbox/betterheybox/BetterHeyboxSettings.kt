@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.betterheybox
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +27,6 @@ import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
 import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.MiuixPage
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -545,7 +546,7 @@ private fun BetterHeyboxScreen(
 
 /** 分组小标题（与掌盟子页同款式）。 */
 private fun androidx.compose.foundation.lazy.LazyListScope.group(title: String) {
-    item { SmallTitle(title) }
+    item { SectionTitle(title) }
 }
 
 @Composable

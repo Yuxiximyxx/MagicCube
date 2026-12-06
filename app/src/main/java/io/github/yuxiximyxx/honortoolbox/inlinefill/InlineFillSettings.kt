@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.inlinefill
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +26,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.extra.SuperArrow
 import top.yukonga.miuix.kmp.extra.SuperSwitch
@@ -99,7 +100,7 @@ internal fun InlineFillScreen(
                 }
             }
 
-            item { SmallTitle("已适配输入法") }
+            item { SectionTitle("已适配输入法") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Column {
@@ -122,7 +123,7 @@ internal fun InlineFillScreen(
                 }
             }
 
-            item { SmallTitle("操作") }
+            item { SectionTitle("操作") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     SuperArrow(

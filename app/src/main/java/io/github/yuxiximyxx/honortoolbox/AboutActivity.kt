@@ -19,10 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
@@ -89,14 +86,9 @@ internal fun AboutScreen(onBack: () -> Unit) {
         containerColor = MiuixTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0.dp),
         topBar = {
-            SmallTopAppBar(
+            SubpageTopBar(
                 title = "关于",
-                color = Color.Transparent,
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(imageVector = MiuixIcons.Back, contentDescription = null)
-                    }
-                },
+                onBack = onBack,
             )
         },
     ) { innerPadding ->
@@ -153,7 +145,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
                         )
                     }
                 }
-                SmallTitle(
+                SectionTitle(
                     text = "来源",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )

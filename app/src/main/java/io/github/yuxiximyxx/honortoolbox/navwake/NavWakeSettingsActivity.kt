@@ -1,5 +1,9 @@
 package io.github.yuxiximyxx.honortoolbox.navwake
 
+import io.github.yuxiximyxx.honortoolbox.GlassBackButton
+
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -31,7 +35,6 @@ import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -73,9 +76,9 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                 TopAppBar(
                     title = "长按导航条唤醒",
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(imageVector = MiuixIcons.Back, contentDescription = "返回")
-                        }
+                        // 返回钮与子页统一同款玻璃圆钮（v1.11.31）；
+                        // 顶栏本体是异构的大标题 TopAppBar，本版保留。
+                        GlassBackButton(onClick = onBack)
                     },
                     actions = {
                         RestartScopeAction(
@@ -99,7 +102,7 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                 contentPadding = PaddingValues(bottom = 24.dp + bottomInset)
             ) {
                 item {
-                    SmallTitle(text = "长按重定向")
+                    SectionTitle(text = "长按重定向")
                     Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                         Column {
                             BasicComponent(
@@ -135,7 +138,7 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                     }
                 }
                 item {
-                    SmallTitle(text = "单击返回")
+                    SectionTitle(text = "单击返回")
                     Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                         Column {
                             BasicComponent(
@@ -157,7 +160,7 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                     }
                 }
                 item {
-                    SmallTitle(text = "可唤起的应用")
+                    SectionTitle(text = "可唤起的应用")
                     Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                         Column {
                             BasicComponent(
@@ -178,7 +181,7 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                     }
                 }
                 item {
-                    SmallTitle(text = "默认目标")
+                    SectionTitle(text = "默认目标")
                     Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                         Column {
                             BasicComponent(
@@ -209,7 +212,7 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                     }
                 }
                 item {
-                    SmallTitle(text = "拦截的是什么")
+                    SectionTitle(text = "拦截的是什么")
                     Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                         BasicComponent(
                             summary = "真机实测：长按导航条时，SystemUI 会调 com.hihonor.magicvoice 的 " +
@@ -220,7 +223,7 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                     }
                 }
                 item {
-                    SmallTitle(text = "诊断")
+                    SectionTitle(text = "诊断")
                     Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                         Column {
                             BasicComponent(
@@ -286,9 +289,7 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                 TopAppBar(
                     title = "选择可唤起的应用",
                     navigationIcon = {
-                        IconButton(onClick = onDone) {
-                            Icon(imageVector = MiuixIcons.Back, contentDescription = "返回")
-                        }
+                        GlassBackButton(onClick = onDone)
                     },
                     actions = {
                         TextButton(

@@ -1,6 +1,10 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 package io.github.yuxiximyxx.honortoolbox.magicxm4
 
+import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
+
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import io.github.yuxiximyxx.honortoolbox.AppSettings
 import io.github.yuxiximyxx.honortoolbox.GlassBackdropHost
 import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
@@ -59,11 +63,8 @@ import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -264,7 +265,7 @@ class EarphoneDetailActivity : ComponentActivity() {
         Scaffold(
             containerColor = P.bg,
             topBar = {
-                SmallTopAppBar(
+                SubpageTopBar(
                     title = when (page) {
                         0 -> getString(R.string.detail_device_name)
                         1 -> "均衡器"
@@ -275,16 +276,7 @@ class EarphoneDetailActivity : ComponentActivity() {
                         7 -> "电量历史"
                         else -> "耳机设置"
                     },
-                    color = Color.Transparent,
-                    navigationIcon = {
-                        IconButton(onClick = { if (page == 0) finish() else page = 0 }) {
-                            Image(
-                                painter = painterResource(R.drawable.ic_back),
-                                contentDescription = "返回",
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    },
+                    onBack = { if (page == 0) finish() else page = 0 },
                     actions = {
                         RestartScopeAction(
                             hosts = listOf(
@@ -1229,7 +1221,7 @@ class EarphoneDetailActivity : ComponentActivity() {
 
     @Composable
     private fun SectionTitle(text: String) {
-        SmallTitle(text = text, insideMargin = PaddingValues(start = 4.dp))
+        SectionTitle(text = text, insideMargin = PaddingValues(start = 4.dp))
     }
 
     @Composable

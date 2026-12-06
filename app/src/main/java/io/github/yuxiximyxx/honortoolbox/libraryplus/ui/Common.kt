@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.GlassBackButton
+
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -91,9 +93,9 @@ fun MiuixPage(
                 scrollBehavior = scroll,
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack, modifier = Modifier.padding(start = 16.dp)) {
-                            Icon(BackIcon, contentDescription = "返回", tint = MiuixTheme.colorScheme.onBackground)
-                        }
+                        // 返回钮与子页统一同款玻璃圆钮（v1.11.31）；
+                        // 顶栏本体是可折叠大标题 TopAppBar，本版保留。
+                        GlassBackButton(onClick = onBack, modifier = Modifier.padding(start = 16.dp))
                     }
                 },
                 actions = actions,

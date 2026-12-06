@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import android.widget.Toast
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +25,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.extra.SuperArrow
@@ -93,7 +94,7 @@ fun HomeScreen(
                 }
             }
         }
-        item { SmallTitle("资源库") }
+        item { SectionTitle("资源库") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                 SuperArrow(
@@ -125,7 +126,7 @@ fun HomeScreen(
                 )
             }
         }
-        item { SmallTitle("资源库手势") }
+        item { SectionTitle("资源库手势") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                 SuperSwitch(
@@ -136,7 +137,7 @@ fun HomeScreen(
                 )
             }
         }
-        item { SmallTitle("桌面手势") }
+        item { SectionTitle("桌面手势") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                 SuperSwitch(

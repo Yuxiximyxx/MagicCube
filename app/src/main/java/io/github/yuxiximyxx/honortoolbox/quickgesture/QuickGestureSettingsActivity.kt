@@ -1,5 +1,9 @@
 package io.github.yuxiximyxx.honortoolbox.quickgesture
 
+import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
+
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
 import io.github.yuxiximyxx.honortoolbox.BuildConfig
 
@@ -54,8 +58,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.extra.SuperArrow
@@ -126,21 +128,6 @@ private data class ActivityEntry(
     val name: String,
     val exported: Boolean,
 )
-
-@Composable
-private fun BackNavigationIcon(onClick: () -> Unit) {
-    val layoutDirection = LocalLayoutDirection.current
-    IconButton(onClick = onClick) {
-        Icon(
-            modifier = Modifier.graphicsLayer {
-                if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
-            },
-            imageVector = MiuixIcons.Back,
-            contentDescription = null,
-            tint = MiuixTheme.colorScheme.onBackground,
-        )
-    }
-}
 
 /** 应用图标（IO 线程加载、Drawable 转 Bitmap），加载失败返回 null。 */
 @Composable
@@ -269,17 +256,12 @@ internal fun QuickGestureScreen(onExit: () -> Unit, bottomInset: Dp = 0.dp) {
         // 会进 innerPadding 把内容视口框离物理底边、底部留死带。
         contentWindowInsets = WindowInsets(0.dp),
         topBar = {
-            SmallTopAppBar(
+            SubpageTopBar(
                 title = pageTitle,
-                color = Color.Transparent,
-                navigationIcon = {
-                    if (page != PAGE_HOME) {
-                        BackNavigationIcon {
-                            page = if (page == PAGE_ACTIVITIES) PAGE_APPS else PAGE_HOME
-                        }
-                    } else {
-                        BackNavigationIcon { onExit() }
-                    }
+                onBack = if (page != PAGE_HOME) {
+                    { page = if (page == PAGE_ACTIVITIES) PAGE_APPS else PAGE_HOME }
+                } else {
+                    { onExit() }
                 },
                 actions = {
                     RestartScopeAction(
@@ -397,7 +379,7 @@ private fun HomePage(
 ) {
     Column(modifier = modifier) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            SmallTitle(text = "改向")
+            SectionTitle(text = "改向")
             Card(modifier = Modifier.fillMaxWidth()) {
                 SuperSwitch(
                     title = "手势改向",
@@ -446,7 +428,7 @@ private fun HomePage(
             }
 
             Spacer(Modifier.height(16.dp))
-            SmallTitle(text = "使用前")
+            SectionTitle(text = "使用前")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     "1. 在荣耀快服务里打开「荣耀快服务快捷手势」（快服务的设置 → 手势设置）。\n" +
@@ -498,7 +480,7 @@ private fun TargetSection(
         null
     }
 
-    SmallTitle(text = title)
+    SectionTitle(text = title)
     Card(modifier = Modifier.fillMaxWidth()) {
         if (target.isConfigured) {
             Row(
@@ -754,7 +736,7 @@ private fun ActivityListPage(
             }
             item(key = "manual") {
                 Column {
-                    SmallTitle(
+                    SectionTitle(
                         text = "手动输入",
                         insideMargin = PaddingValues(start = 20.dp, top = 8.dp),
                     )
@@ -836,7 +818,7 @@ private fun ActivityListPage(
                 }
             }
             item(key = "title") {
-                SmallTitle(
+                SectionTitle(
                     text = "指定 activity",
                     insideMargin = PaddingValues(start = 20.dp, top = 8.dp),
                 )

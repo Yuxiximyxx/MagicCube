@@ -11,12 +11,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,8 +34,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -43,9 +50,12 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import kotlin.math.min
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -261,5 +271,125 @@ fun GlassConfirmDialog(
                 }
             }
         }
+    }
+}
+/**
+ * 分组小标题·竖条款（v1.11.31，小乐拍板，全应用统一）：取代
+ * miuix SmallTitle 的形态——左侧一条 4dp 宽、与字高齐的圆
+ * 角竖条（主题 accent 色）落在原 SmallTitle 的左缩进位置，
+ * 文字跟在竖条后、间隔 6dp；字色比 SmallTitle 的
+ * onBackgroundVariant 提亮一档（onBackground），字重加到
+ * Medium。签名与 SmallTitle 对齐（text/modifier/textColor/
+ * insideMargin，默认 insideMargin 与 SmallTitleDefaults 一
+ * 致的水平 28dp/垂直 8dp），调用点平替、上下节奏不变。
+ * 折叠卡的标题行（带条数摘要那种）不是分组小标题，不走
+ * 本组件。
+ */
+@Composable
+fun SectionTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    textColor: Color = MiuixTheme.colorScheme.onBackground,
+    insideMargin: PaddingValues = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
+) {
+    Row(
+        modifier = modifier.padding(insideMargin),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(14.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MiuixTheme.colorScheme.primary),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = textColor,
+        )
+    }
+}
+
+/**
+ * 子页返回玻璃钮（v1.11.31）：与顶栏重启钮同款的单独玻璃
+ * 圆钮（[GlassActionButton]），图标用 miuix Back（RTL 自
+ * 动镜像，与原 BackNavigationIcon 同口径）；无玻璃供给时
+ * 回退原生 IconButton，与重启钮的回退行为一致。
+ */
+@Composable
+fun GlassBackButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val layoutDirection = LocalLayoutDirection.current
+    GlassActionButton(
+        backdrop = LocalPageBackdrop.current,
+        onClick = onClick,
+        modifier = modifier,
+    ) {
+        Icon(
+            imageVector = MiuixIcons.Back,
+            contentDescription = "返回",
+            modifier = Modifier
+                .size(24.dp)
+                .graphicsLayer {
+                    if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
+                },
+        )
+    }
+}
+
+/**
+ * 子页统一顶栏（v1.11.31）：取代 miuix SmallTopAppBar。
+ * 换掉的原因：0.8.8 的 SmallTopAppBar 把状态栏顶部
+ * windowInsets 包进 56dp 的总高上限里扣（heightIn 上限
+ * 含 inset padding），内容行只剩约 26dp——48dp 的玻璃
+ * 圆钮必然被 clipToBounds 裁掉上沿、且与居中标题不在同
+ * 一视觉中线（v1.11.30 真机截图实证：通知中心页重启钮
+ * 圆被顶边切角、第一个分组标题被顶栏压住一半）。
+ * 本组件几何显式可控：statusBarsPadding 在固定高 56dp
+ * 的行之外先吃掉状态栏 inset，行内返回钮/居中标题/动
+ * 作区全部垂直居中；Scaffold 量到的顶栏高度 = inset +
+ * 56dp，内容顶距自然够。标题字样式与 SmallTopAppBar
+ * 同为 textStyles.title3；背景透明（页面底色透出，与
+ * 各子页原 color = Transparent 一致）；不带横贯玻璃带，
+ * 只有返回/动作两个单独玻璃钮（规范 9.2）。
+ */
+@Composable
+fun SubpageTopBar(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(56.dp),
+    ) {
+        Text(
+            text = title,
+            style = MiuixTheme.textStyles.title3,
+            color = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.align(Alignment.Center),
+        )
+        if (onBack != null) {
+            GlassBackButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 6.dp),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions,
+        )
     }
 }

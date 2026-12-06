@@ -180,7 +180,6 @@ import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarDisplayMode
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
@@ -857,13 +856,13 @@ private fun ToolboxHost(
         show = showSoftReboot,
         backdrop = if (glassBar) contentBackdrop else null,
         title = "软重启",
-        summary = "重启系统界面，与下方「重启系统界面」是同一个动作；各功能改完的设置靠它生效。",
+        summary = "重启安卓框架：系统界面与全部应用进程都会重启，LSPosed 模块重新加载；内核不重启，临时 root 不受影响。",
         cancelText = "取消",
         confirmText = "重启",
         onDismiss = { showSoftReboot = false },
         onConfirm = {
             showSoftReboot = false
-            restartSystemUi(context, scope)
+            softRebootFramework(context, scope)
         },
     )
     }
@@ -969,21 +968,25 @@ private fun DrawScope.drawDockHalo(haloBase: Color) {
  *   中 + 先吃导航条 inset 再留 16dp 间隙（规范第 4 节，
  *   v1.11.30 前为泥坛摆法的 10dp），窗口已沉浸、栏下
  *   就是真内容。
- * - 玻璃开：泥坛 LIQUID 档整表——叠纱深 #121212 α0.32
- *   / 浅 #FAFAFA α0.32，效果链饱和 1.5 → 模糊 8dp →
- *   透镜 24/24 带色散，高光 1.0 × 0.85（泥坛外壳系数
- *   DockLiquidHighlightScale）；外壳边缘走 aligned
+ * - 玻璃开·栏体：相对安静的磨砂基底（v1.11.31 起按小
+ *   乐口径与药丸分工，此前的 LIQUID 全表上栏体、药丸只
+ *   剩薄膜的搞法是反的）——叠纱深 #121212 α0.32 / 浅
+ *   #FAFAFA α0.32，效果链只留饱和 1.5 → 模糊 8dp，不
+ *   上透镜/色散，高光压到 0.35；外壳边缘仍走 aligned
  *   surround（双峰边缘 + 八层光晕 + 定色 10dp 投影）。
- *   LIQUID 全表与 v1.2.3 一字未动。
- * - 选中药丸：LIQUID 档的近黑薄膜（深 α0.12 / 浅
- *   α0.08）。v1.3.0 起药丸是真透镜且可拖动（泥坛
- *   MainTabDock 的拖动系统补齐移植）：[DampedDragAnimation]
+ * - 选中药丸：液态玻璃主角（v1.11.31）——深色调玻璃
+ *   （近黑叠色深 α0.30 / 浅 α0.16）+ 常驻 LIQUID 透
+ *   镜 24/24 带色散 + 高光 0.85，拖动时形变与折射跟
+ *   着走（Kyant LiquidBottomTabs 指示器的路子；规范第
+ *   4 节「深色药丸 + 浅字」指药丸的色调——深色调玻璃、
+ *   浅色字，不是实色填充）。拖动系统是 v1.3.0 移植的
+ *   泥坛 MainTabDock 同款：[DampedDragAnimation]
  *   目录弹簧组原样（value ζ1.0/k1000、press ζ1.0/k1000、
  *   scaleX ζ0.6/k250、scaleY ζ0.7/k250、velocity
  *   ζ0.5/k300、pressedScale 78/56），手势决策走纯手势机
  *   [DockGestureMachine]（点按 = 零位移拖动、松手吸附最近
- *   栏并导航）；按压时药丸透镜放大（折射 10/14 ×
- *   pressProgress，色散开），胶囊整体橡皮筋平移（4dp
+ *   栏并导航）；按压时药丸透镜在常驻 24/24 之上再放大
+ *   （+10/14 × pressProgress，色散开），胶囊整体橡皮筋平移（4dp
  *   EaseOut 上限）并绽放（上限 +5%）。
  * - 与泥坛的取舍（魔方标签常显口径优先）：泥坛的可见行
  *   标签随药丸接近才长出/淡入，且药丸采样的是页面 +
@@ -1023,8 +1026,10 @@ private fun FloatingGlassBar(
     } else {
         Color(0xFFFAFAFA).copy(alpha = 0.32f)
     }
-    // LIQUID 档选中药丸：近黑薄膜（深 α0.12 / 浅 α0.08）
-    val pillColor = Color.Black.copy(alpha = if (darkBar) 0.12f else 0.08f)
+    // 选中药丸的深色调玻璃叠色（v1.11.31）：近黑深
+    // α0.30 / 浅 α0.16——比栏体叠纱明显更深，药丸以深色
+    // 调玻璃的形态浮在磨砂栏体之上。
+    val pillColor = Color.Black.copy(alpha = if (darkBar) 0.30f else 0.16f)
     val idleContent = if (darkBar) Color(0xFFF2F2F7) else Color(0xFF3A3A3C)
     val accent = scheme.primary
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
@@ -1199,21 +1204,13 @@ private fun FloatingGlassBar(
                                     backdrop = backdrop,
                                     shape = { shape },
                                     effects = {
+                                        // 磨砂基底（v1.11.31）：只
+                                        // 留饱和 + 模糊，不上透镜/
+                                        // 色散，液态表现让给药丸。
                                         colorControls(saturation = 1.5f)
                                         blur(8.dp.toPx())
-                                        lens(
-                                            refractionHeight = min(
-                                                24.dp.toPx(),
-                                                size.minDimension / 2f,
-                                            ),
-                                            refractionAmount = min(
-                                                24.dp.toPx(),
-                                                size.minDimension,
-                                            ),
-                                            chromaticAberration = true,
-                                        )
                                     },
-                                    highlight = { Highlight(alpha = 0.85f) },
+                                    highlight = { Highlight(alpha = 0.35f) },
                                     shadow = { null },
                                     onDrawSurface = { drawRect(glassTint) },
                                 )
@@ -1250,9 +1247,11 @@ private fun FloatingGlassBar(
                     .padding(DOCK_INNER_PADDING),
             ) {
                 // 药丸：只采样页面 backdrop（取舍见函数头注释）。
-                // 静止时透镜为零、表面就是 v1.2.3 的近黑薄膜，
-                // 观感与静态版一致；按压时透镜 10/14 ×
-                // pressProgress 放大身后的页面内容。
+                // 液态玻璃主角（v1.11.31）：透镜常驻 24/24
+                // 带色散（不再是旧版静止时透镜为零、只剩近
+                // 黑薄膜的扁平色块），按压时在常驻值之上再
+                // 放大；高光常驻，拖动的 layerBlock 形变
+                // （速度拉伸）继续作用于透镜。
                 val pillModifier = if (glass) {
                     Modifier.drawBackdrop(
                         backdrop = backdrop,
@@ -1260,22 +1259,30 @@ private fun FloatingGlassBar(
                         effects = {
                             val p = dampedDragAnimation.pressProgress
                             lens(
-                                refractionHeight = 10.dp.toPx() * p,
-                                refractionAmount = 14.dp.toPx() * p,
+                                refractionHeight = min(
+                                    24.dp.toPx() + 10.dp.toPx() * p,
+                                    size.minDimension / 2f,
+                                ),
+                                refractionAmount = min(
+                                    24.dp.toPx() + 14.dp.toPx() * p,
+                                    size.minDimension,
+                                ),
                                 chromaticAberration = true,
                             )
                         },
-                        highlight = {
-                            Highlight(
-                                alpha = 0.85f * dampedDragAnimation.pressProgress,
-                            )
-                        },
+                        highlight = { Highlight(alpha = 0.85f) },
                         shadow = {
-                            Shadow(alpha = dampedDragAnimation.pressProgress)
+                            Shadow(
+                                alpha = 0.25f +
+                                    0.75f * dampedDragAnimation.pressProgress,
+                            )
                         },
                         innerShadow = {
                             val p = dampedDragAnimation.pressProgress
-                            InnerShadow(radius = 8.dp * p, alpha = p)
+                            InnerShadow(
+                                radius = 8.dp * (0.5f + 0.5f * p),
+                                alpha = 0.5f + 0.5f * p,
+                            )
                         },
                         layerBlock = {
                             scaleX = dampedDragAnimation.scaleX
@@ -1286,7 +1293,9 @@ private fun FloatingGlassBar(
                         },
                         onDrawSurface = {
                             val p = dampedDragAnimation.pressProgress
-                            drawRect(pillColor, alpha = 1f - p)
+                            // 深色调叠色常驻（按压时只略减，
+                            // 不再像旧版那样淡到为零）
+                            drawRect(pillColor, alpha = 1f - 0.3f * p)
                             drawRect(Color.Black.copy(alpha = 0.03f * p))
                         },
                     )
@@ -1373,8 +1382,11 @@ private fun FloatingGlassBar(
  * 首页：状态总览 + 本机信息 + 重启区（v1.11.24 按小乐给的
  * SukiSU 管理器首页参考图改版，版式逐项对位）：
  * - 顶行右上角电源图标按钮 = 软重启快捷入口：点击弹确认，
- *   确认后走与页内「重启系统界面」完全同一实现（写重启令
- *   牌），不另造一套；页内重启三行仍是完整入口、两者并存。
+ *   确认后走真·框架级软重启（root 执行 setprop
+ *   ctl.restart zygote，v1.11.31 起，见
+ *   [frameworkSoftRebootViaRoot]），与页内「重启系统界面」
+ *   （只重启 SystemUI 的令牌通道）是两个不同的动作；页内
+ *   重启三行仍是完整入口、两者并存。
  * - 大标题「魔方」粗黑大字（参考图 SukiSU 的排法）。
  * - 状态大卡改浅色柔和色调（参考图浅绿「工作中」卡）：
  *   激活三态真值不变（自检标记或激活状态文件双信号，见
@@ -1431,6 +1443,12 @@ private fun HomeScreen(
             Column(
                 modifier = Modifier
                     .statusBarsPadding()
+                    // 标题行顶部留白（v1.11.31）：此前只有
+                    // statusBarsPadding、其后零留白，大标题
+                    // 与电源玻璃钮几乎贴着状态栏下沿（真机
+                    // 截图实证）；状态栏 inset 之下再留 12dp
+                    // 呼吸，玻璃钮距 inset ≥8dp（规范 9.2）。
+                    .padding(top = 12.dp)
                     .padding(horizontal = 16.dp)
                     // 底部留白（v1.11.27）：bottomInset 的公式
                     // （栏高 68 + 栏底间隙 16（v1.11.30 前为
@@ -1733,7 +1751,7 @@ private fun HomeScreen(
                 }
 
                 // ── 本机信息卡（机型/系统版本/Android/内核，全真值）──
-                SmallTitle(
+                SectionTitle(
                     text = "本机信息",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -1759,7 +1777,7 @@ private fun HomeScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = "重启作用域",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -2122,9 +2140,9 @@ private fun ScopeRestartScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
             TopAppBar(
                 title = "重启作用域",
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(imageVector = MiuixIcons.Back, contentDescription = "返回")
-                    }
+                    // 返回钮与子页统一同款玻璃圆钮（v1.11.31）；
+                    // 顶栏本体是异构的大标题 TopAppBar，本版保留。
+                    GlassBackButton(onClick = onBack)
                 },
             )
         },
@@ -2150,7 +2168,7 @@ private fun ScopeRestartScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
             visibleGroups.forEachIndexed { groupIndex, group ->
                 item(key = "group-$groupIndex") {
                     Column {
-                        SmallTitle(
+                        SectionTitle(
                             text = group.title,
                             insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                         )
@@ -2367,7 +2385,7 @@ private fun SystemScreen(
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp + bottomInset),
             ) {
-                SmallTitle(
+                SectionTitle(
                     text = "通知中心",
                     insideMargin = PaddingValues(start = 4.dp),
                 )
@@ -2381,7 +2399,7 @@ private fun SystemScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = "锁屏",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -2393,7 +2411,7 @@ private fun SystemScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = "桌面与资源库",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -2412,7 +2430,7 @@ private fun SystemScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = "搜索",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -2424,7 +2442,7 @@ private fun SystemScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = "手势与唤醒",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -2445,7 +2463,7 @@ private fun SystemScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = "设备中心",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -2532,7 +2550,7 @@ private fun AppsScreen(
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp + bottomInset),
             ) {
-                SmallTitle(
+                SectionTitle(
                     text = "去广告与净化",
                     insideMargin = PaddingValues(start = 4.dp),
                 )
@@ -2554,7 +2572,7 @@ private fun AppsScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = "界面与沉浸",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -2581,7 +2599,7 @@ private fun AppsScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = "输入增强",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -2593,7 +2611,7 @@ private fun AppsScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = "工具",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -2667,7 +2685,7 @@ private fun SettingsScreen(
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp + bottomInset),
             ) {
-                SmallTitle(
+                SectionTitle(
                     text = "外观",
                     insideMargin = PaddingValues(start = 4.dp),
                 )
@@ -2693,7 +2711,7 @@ private fun SettingsScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = "底栏",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -2725,7 +2743,7 @@ private fun SettingsScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = "关于",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -2776,6 +2794,29 @@ private fun restartSystemUi(context: Context, scope: CoroutineScope) {
             if (ok) "已发送重启请求，系统界面马上会重启" else "发送失败，请再试一次",
             Toast.LENGTH_SHORT,
         ).show()
+    }
+}
+
+/**
+ * 「软重启」（v1.11.31 起为真·框架级，SukiSU 同款）：确认
+ * 后走 root 通道执行 `setprop ctl.restart zygote`（见
+ * [frameworkSoftRebootViaRoot]）——系统界面与全部 App 进
+ * 程重启、LSPosed 模块重新加载，内核不动、临时 root 不
+ * 丢。与页内「重启系统界面」（只重启 SystemUI 的令牌通
+ * 道）是两个不同的动作。命令被接受后框架立即重启、本进
+ * 程随之被杀，不再弹提示；root 不可用/命令失败时明确报
+ * 错，不退化成重启 SystemUI 冒充。
+ */
+private fun softRebootFramework(context: Context, scope: CoroutineScope) {
+    scope.launch {
+        val ok = withContext(Dispatchers.IO) { frameworkSoftRebootViaRoot() }
+        if (!ok) {
+            Toast.makeText(
+                context,
+                "软重启失败：root 不可用或命令被拒，请确认 SukiSU 已授权魔方",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
     }
 }
 

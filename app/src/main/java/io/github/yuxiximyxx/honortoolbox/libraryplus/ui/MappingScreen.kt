@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +24,6 @@ import io.github.yuxiximyxx.honortoolbox.libraryplus.LpConfig
 import io.github.yuxiximyxx.honortoolbox.libraryplus.StatusStore
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.extra.SuperDropdown
@@ -81,7 +82,7 @@ fun MappingScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, onBac
             }
         }
         item { AppSearchField(query) { query = it } }
-        item { SmallTitle("为应用指定资源库中的分类，已调整 ${cfg.mapping.size} 个") }
+        item { SectionTitle("为应用指定资源库中的分类，已调整 ${cfg.mapping.size} 个") }
         val list = apps
         if (list == null) {
             item { LoadingHint() }

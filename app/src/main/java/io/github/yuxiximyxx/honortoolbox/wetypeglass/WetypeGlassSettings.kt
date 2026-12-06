@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.wetypeglass
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
@@ -35,7 +37,6 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -360,7 +361,7 @@ internal fun WetypeGlassScreen(
 }
 
 private fun LazyListScope.wgGroup(title: String) {
-    item { SmallTitle(title) }
+    item { SectionTitle(title) }
 }
 
 @Composable

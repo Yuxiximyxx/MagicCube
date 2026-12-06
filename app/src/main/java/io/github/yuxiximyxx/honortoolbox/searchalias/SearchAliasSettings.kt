@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.searchalias
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -37,7 +39,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.extra.SuperArrow
@@ -179,13 +180,13 @@ internal fun SearchAliasScreen(onBack: () -> Unit) {
                     )
                 }
             } else {
-                item { SmallTitle("应用") }
+                item { SectionTitle("应用") }
                 item {
                     Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                         AppRow(entry = app, onClick = {})
                     }
                 }
-                item { SmallTitle("别名") }
+                item { SectionTitle("别名") }
                 item {
                     TextField(
                         value = aliasText,
@@ -249,7 +250,7 @@ internal fun SearchAliasScreen(onBack: () -> Unit) {
                 )
             },
         ) {
-            item { SmallTitle("别名列表") }
+            item { SectionTitle("别名列表") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     if (entries.isEmpty()) {
@@ -304,7 +305,7 @@ internal fun SearchAliasScreen(onBack: () -> Unit) {
                     )
                 }
             }
-            item { SmallTitle("使用说明") }
+            item { SectionTitle("使用说明") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Text(

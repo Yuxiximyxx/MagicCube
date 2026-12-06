@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,7 +17,6 @@ import io.github.yuxiximyxx.honortoolbox.libraryplus.Const
 import io.github.yuxiximyxx.honortoolbox.libraryplus.LpConfig
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -26,7 +27,7 @@ fun RenameScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, onBack
     // 输入框本地状态，避免每个字符都回写导致光标跳动
     var resetKey by remember { mutableStateOf(0) }
     MiuixPage(title = "文件夹改名", onBack = onBack, actions = { LibraryRestartAction() }) {
-        item { SmallTitle("留空即使用默认名称（“建议”文件夹不支持改名）") }
+        item { SectionTitle("留空即使用默认名称（“建议”文件夹不支持改名）") }
         items(Const.FOLDERS, key = { "${it.first}-$resetKey" }) { (id, def) ->
             var text by remember(resetKey) { mutableStateOf(cfg.folderNames[id].orEmpty()) }
             Card(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth()) {

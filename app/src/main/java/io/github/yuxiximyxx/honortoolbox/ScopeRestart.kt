@@ -43,6 +43,22 @@ internal fun forceStopViaRoot(pkg: String): Boolean = runCatching {
     p.waitFor(10, TimeUnit.SECONDS) && p.exitValue() == 0
 }.getOrDefault(false)
 
+/**
+ * 框架级软重启（v1.11.31，SukiSU 同款）：走与
+ * [forceStopViaRoot] 同一条 root 通道（ProcessBuilder
+ * su），执行 `setprop ctl.restart zygote`——init 收到后
+ * 重启 zygote，系统界面与全部 App 进程随之重启、LSPosed
+ * 模块重新加载；内核不重启，SukiSU 临时 root 不受影响。
+ * 返回 true = 命令被 init 接受（退出码 0）；root 不可用
+ * 或命令被拒一律返回 false，调用方必须明确报错，不许退
+ * 化成只重启 SystemUI 冒充软重启。
+ */
+internal fun frameworkSoftRebootViaRoot(): Boolean = runCatching {
+    val p = ProcessBuilder("su", "-c", "setprop ctl.restart zygote")
+        .redirectErrorStream(true).start()
+    p.waitFor(10, TimeUnit.SECONDS) && p.exitValue() == 0
+}.getOrDefault(false)
+
 /** 桌面重启兜底令牌（与图标日夜切换页原 writeRestartToken 同口径）。 */
 internal fun writeLauncherRestartToken(context: Context): Boolean {
     val cur = NightIconStore.readState(context) ?: run {

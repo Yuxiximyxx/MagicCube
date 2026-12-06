@@ -1,5 +1,9 @@
 package io.github.yuxiximyxx.honortoolbox.shadeclock
 
+import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
+
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
@@ -58,8 +62,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.extra.SuperArrow
@@ -89,7 +91,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 没有官方折叠/可展开分节组件）——主页只留版本说明卡、一列
  * SuperArrow 入口（主题管理/位置/显示与开关/原系统头部/说
  * 明）与一行重启提示（入口在魔方首页「重启作用域」），每组点进独立子页
- * （SmallTopAppBar+返回、Card 分组、组件全用 miuix 词汇）。
+ * （SubpageTopBar+返回、Card 分组、组件全用 miuix 词汇）。
  * 设置项、存储键、戳记格式一律未动；v2.0.24 的 ui_section_*
  * 展开状态键弃用、打开时清掉。
  *
@@ -136,22 +138,6 @@ internal fun makePrefsReadable(context: Context) {
         File(dir, "$PREFS_NAME.xml").setReadable(true, false)
     } catch (t: Throwable) {
         // 忽略：hook 侧有默认值兜底与诊断日志
-    }
-}
-
-/** 子页返回按钮（照 miuix 官方示例的 BackNavigationIcon 写法）。 */
-@Composable
-private fun BackNavigationIcon(onClick: () -> Unit) {
-    val layoutDirection = LocalLayoutDirection.current
-    IconButton(onClick = onClick) {
-        Icon(
-            modifier = Modifier.graphicsLayer {
-                if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
-            },
-            imageVector = MiuixIcons.Back,
-            contentDescription = null,
-            tint = MiuixTheme.colorScheme.onBackground,
-        )
     }
 }
 
@@ -488,17 +474,14 @@ internal fun ShadeSettingsScreen(
         containerColor = MiuixTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0.dp),
         topBar = {
-            SmallTopAppBar(
+            SubpageTopBar(
                 title = pageTitle,
-                color = Color.Transparent,
-                navigationIcon = {
-                    // 子页返回主页；主页在宿主里是「系统」页的子页，
-                    // 宿主给了 onExit 时主页也放返回箭头回系统页总览
-                    if (page != PAGE_HOME) {
-                        BackNavigationIcon { page = PAGE_HOME }
-                    } else if (onExit != null) {
-                        BackNavigationIcon { onExit() }
-                    }
+                // 子页返回主页；主页在宿主里是「系统」页的子页，
+                // 宿主给了 onExit 时主页也放返回箭头回系统页总览
+                onBack = when {
+                    page != PAGE_HOME -> ({ page = PAGE_HOME })
+                    onExit != null -> onExit
+                    else -> null
                 },
                 actions = {
                     RestartScopeAction(
@@ -634,7 +617,7 @@ internal fun ShadeSettingsScreen(
                     }
 
                     PAGE_DISPLAY -> {
-                        SmallTitle(
+                        SectionTitle(
                             text = "顶部样式",
                             insideMargin = PaddingValues(start = 4.dp),
                         )
@@ -670,7 +653,7 @@ internal fun ShadeSettingsScreen(
                             // 「设备中心退出返回控制中心」开关已迁到
                             // 「系统」根页设备中心组（v1.11.21），此处不再重复出现。
                         }
-                        SmallTitle(
+                        SectionTitle(
                             text = "区域高度",
                             insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                         )
@@ -714,7 +697,7 @@ internal fun ShadeSettingsScreen(
                                 )
                             }
                         }
-                        SmallTitle(
+                        SectionTitle(
                             text = "选择卡片",
                             insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                         )
@@ -955,7 +938,7 @@ internal fun ShadeSettingsScreen(
                         // 主页：版本说明卡 + SuperArrow 入口列 +
                         // 一行重启提示（按钮已集中到魔方首页
                         // 右上角，v1.0.1）。
-                        SmallTitle(
+                        SectionTitle(
                             text = "主题时钟",
                             insideMargin = PaddingValues(start = 4.dp),
                         )
@@ -978,7 +961,7 @@ internal fun ShadeSettingsScreen(
                                 )
                             }
                         }
-                        SmallTitle(
+                        SectionTitle(
                             text = "设置",
                             insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                         )

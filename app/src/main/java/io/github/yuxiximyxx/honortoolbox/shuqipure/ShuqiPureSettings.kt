@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.shuqipure
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.foundation.clickable
@@ -23,7 +25,6 @@ import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
 import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.LocalLpBottomInset
 import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.MiuixPage
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -216,7 +217,7 @@ private fun ShuqiPureScreen(
             }
 
             if (section == ShuqiSection.Ads) {
-            item { SmallTitle("去广告") }
+            item { SectionTitle("去广告") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Column {
@@ -227,7 +228,7 @@ private fun ShuqiPureScreen(
             }
 
             if (section == ShuqiSection.Clean) {
-            item { SmallTitle("跟随系统") }
+            item { SectionTitle("跟随系统") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Column {
@@ -236,7 +237,7 @@ private fun ShuqiPureScreen(
                 }
             }
 
-            item { SmallTitle("界面精简") }
+            item { SectionTitle("界面精简") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Column {
@@ -245,14 +246,14 @@ private fun ShuqiPureScreen(
                 }
             }
 
-            item { SmallTitle("启动") }
+            item { SectionTitle("启动") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     StartupTabRows(bump)
                 }
             }
 
-            item { SmallTitle("底栏页签隐藏") }
+            item { SectionTitle("底栏页签隐藏") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Column {
@@ -263,7 +264,7 @@ private fun ShuqiPureScreen(
             }
 
             if (section == ShuqiSection.Ads) {
-            item { SmallTitle("状态") }
+            item { SectionTitle("状态") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Text(
@@ -278,7 +279,7 @@ private fun ShuqiPureScreen(
                 }
             }
 
-            item { SmallTitle("使用说明") }
+            item { SectionTitle("使用说明") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Text(

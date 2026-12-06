@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -13,7 +15,6 @@ import io.github.yuxiximyxx.honortoolbox.libraryplus.LpConfig
 import io.github.yuxiximyxx.honortoolbox.libraryplus.SearchCfg
 import io.github.yuxiximyxx.honortoolbox.libraryplus.SearchKeys
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.extra.SuperArrow
@@ -83,7 +84,7 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
     val s = cfg.search
     var darkText by remember { mutableStateOf(s.darkWordText) }
     MiuixPage(title = "净化", onBack = onBack, actions = { SearchRestartAction() }) {
-        item { SmallTitle("请求") }
+        item { SectionTitle("请求") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                 SuperSwitch(
@@ -94,7 +95,7 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
                 )
             }
         }
-        item { SmallTitle("结果页隐藏") }
+        item { SectionTitle("结果页隐藏") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                 SearchKeys.CARDS.forEach { (key, name) ->
@@ -106,7 +107,7 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
                 }
             }
         }
-        item { SmallTitle("首页隐藏") }
+        item { SectionTitle("首页隐藏") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                 SearchKeys.HOME.forEach { (key, name) ->
@@ -118,7 +119,7 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
                 }
             }
         }
-        item { SmallTitle("搜索框") }
+        item { SectionTitle("搜索框") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                 SuperDropdown(
@@ -166,7 +167,7 @@ fun SearchScopeScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
     val s = cfg.search
     val modes = listOf("跟随系统", "强制开启", "强制关闭")
     MiuixPage(title = "搜索范围", onBack = onBack, actions = { SearchRestartAction() }) {
-        item { SmallTitle("搜索来源") }
+        item { SectionTitle("搜索来源") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                 SearchKeys.SCOPES.forEach { (key, name) ->
@@ -187,7 +188,7 @@ fun SearchScopeScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
                 }
             }
         }
-        item { SmallTitle("结果页标签") }
+        item { SectionTitle("结果页标签") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                 SuperSwitch(
@@ -216,7 +217,7 @@ fun SearchEngineScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, 
     val s = cfg.search
     var url by remember { mutableStateOf(s.engineUrl) }
     MiuixPage(title = "搜索引擎", onBack = onBack, actions = { SearchRestartAction() }) {
-        item { SmallTitle("网页搜索") }
+        item { SectionTitle("网页搜索") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                 SearchKeys.ENGINES.forEachIndexed { i, name ->
@@ -248,7 +249,7 @@ fun SearchEngineScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, 
                 }
             }
         }
-        item { SmallTitle("打开方式") }
+        item { SectionTitle("打开方式") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                 SuperSwitch(

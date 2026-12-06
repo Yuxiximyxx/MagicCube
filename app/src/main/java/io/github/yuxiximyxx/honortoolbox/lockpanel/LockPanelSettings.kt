@@ -1,5 +1,9 @@
 package io.github.yuxiximyxx.honortoolbox.lockpanel
 
+import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
+
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -52,10 +56,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -161,24 +162,19 @@ internal fun LockPanelScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
             containerColor = MiuixTheme.colorScheme.surface,
             contentWindowInsets = WindowInsets(0.dp),
             topBar = {
-                SmallTopAppBar(
+                SubpageTopBar(
                     title = title,
-                    color = Color.Transparent,
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            if (page == LpPage.Home) {
-                                onBack()
-                            } else {
-                                page = when (val p = page) {
-                                    is LpPage.Slot -> LpPage.Home
-                                    is LpPage.Icons -> LpPage.Slot(p.index)
-                                    is LpPage.Apps -> LpPage.Slot(p.index)
-                                    is LpPage.Act -> LpPage.Slot(p.index)
-                                    LpPage.Home -> LpPage.Home
-                                }
+                    onBack = {
+                        if (page == LpPage.Home) {
+                            onBack()
+                        } else {
+                            page = when (val p = page) {
+                                is LpPage.Slot -> LpPage.Home
+                                is LpPage.Icons -> LpPage.Slot(p.index)
+                                is LpPage.Apps -> LpPage.Slot(p.index)
+                                is LpPage.Act -> LpPage.Slot(p.index)
+                                LpPage.Home -> LpPage.Home
                             }
-                        }) {
-                            Icon(imageVector = MiuixIcons.Back, contentDescription = null)
                         }
                     },
                     actions = {
@@ -291,7 +287,7 @@ private fun LpHomePage(
             }
 
             Column(modifier = Modifier.alpha(if (master) 1f else 0.4f)) {
-                SmallTitle(
+                SectionTitle(
                     text = "面板可用性",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -337,7 +333,7 @@ private fun LpHomePage(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = "快捷槽位",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -453,7 +449,7 @@ private fun LpSlotPage(
     }
     Column(modifier = modifier.verticalScroll(rememberScrollState())) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            SmallTitle(text = "图标", insideMargin = PaddingValues(start = 4.dp))
+            SectionTitle(text = "图标", insideMargin = PaddingValues(start = 4.dp))
             Card(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
@@ -494,7 +490,7 @@ private fun LpSlotPage(
                 }
             }
 
-            SmallTitle(
+            SectionTitle(
                 text = "动作",
                 insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
             )
@@ -506,7 +502,7 @@ private fun LpSlotPage(
                     onClick = { setAction("") },
                 )
             }
-            SmallTitle(
+            SectionTitle(
                 text = "免解锁的动作",
                 insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
             )
@@ -548,7 +544,7 @@ private fun LpSlotPage(
                     onClick = { setAction(Cfg.ACT_SCANNER) },
                 )
             }
-            SmallTitle(
+            SectionTitle(
                 text = "需要解锁的动作，若已解锁则直达",
                 insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
             )

@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.xiaoxingauto
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import android.Manifest
 import android.app.Activity
 import android.content.ClipData
@@ -46,7 +48,6 @@ import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.LocalLpBottomInset
 import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.MiuixPage
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -120,7 +121,7 @@ internal fun XiaoxingScreen(
                 }
             }
 
-            item { SmallTitle("识别开关") }
+            item { SectionTitle("识别开关") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Column {
@@ -152,7 +153,7 @@ internal fun XiaoxingScreen(
                 }
             }
 
-            item { SmallTitle("账户清单") }
+            item { SectionTitle("账户清单") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     AccountSectionContent(config) { persist(it) }
@@ -181,28 +182,28 @@ internal fun XiaoxingScreen(
                 }
             }
 
-            item { SmallTitle("Scheme 自检") }
+            item { SectionTitle("Scheme 自检") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     SelfCheckContent(config)
                 }
             }
 
-            item { SmallTitle("通知权限") }
+            item { SectionTitle("通知权限") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     NotificationPermissionContent()
                 }
             }
 
-            item { SmallTitle("诊断日志") }
+            item { SectionTitle("诊断日志") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     DiagLogContent()
                 }
             }
 
-            item { SmallTitle("使用说明") }
+            item { SectionTitle("使用说明") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Text(

@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.palmpurify
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -18,7 +20,6 @@ import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.MiuixPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -77,7 +78,7 @@ internal fun PalmPurifyScreen(
                     )
                 }
             }
-            item { SmallTitle("开屏") }
+            item { SectionTitle("开屏") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     PalmSwitch(
@@ -89,7 +90,7 @@ internal fun PalmPurifyScreen(
                     )
                 }
             }
-            item { SmallTitle("首页") }
+            item { SectionTitle("首页") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     PalmSwitch(
@@ -101,7 +102,7 @@ internal fun PalmPurifyScreen(
                     )
                 }
             }
-            item { SmallTitle("弹窗") }
+            item { SectionTitle("弹窗") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     PalmSwitch(
@@ -120,7 +121,7 @@ internal fun PalmPurifyScreen(
                     )
                 }
             }
-            item { SmallTitle("其他") }
+            item { SectionTitle("其他") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     PalmSwitch(
@@ -184,7 +185,7 @@ internal fun PalmImmersiveScreen(
                     )
                 }
             }
-            item { SmallTitle("界面") }
+            item { SectionTitle("界面") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     PalmSwitch(

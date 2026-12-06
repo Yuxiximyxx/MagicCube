@@ -1,6 +1,10 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 package io.github.yuxiximyxx.honortoolbox.magicpods
 
+import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
+
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import io.github.yuxiximyxx.honortoolbox.AppSettings
 import io.github.yuxiximyxx.honortoolbox.GlassBackdropHost
 import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
@@ -40,11 +44,8 @@ import androidx.compose.foundation.Image
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -283,11 +284,11 @@ class EarphoneDetailActivity : ComponentActivity() {
             backdrop = if (glassOn) pageBackdrop else null,
             background = P.bg,
         ) {
-            // —— MIUIX 骨架：Scaffold + SmallTopAppBar（返回钮进行为与旧自绘顶栏一致）——
+            // —— MIUIX 骨架：Scaffold + SubpageTopBar（v1.11.31 统一子页顶栏，返回行为与旧顶栏一致）——
             Scaffold(
                 containerColor = P.bg,
                 topBar = {
-                    SmallTopAppBar(
+                    SubpageTopBar(
                         title = when (page) {
                             0 -> profile.displayName
                             1 -> "均衡器"
@@ -298,16 +299,7 @@ class EarphoneDetailActivity : ComponentActivity() {
                             7 -> "电量历史"
                             else -> "耳机设置"
                         },
-                        color = Color.Transparent,
-                        navigationIcon = {
-                            IconButton(onClick = { if (page == 0) finish() else page = 0 }) {
-                                Image(
-                                    painter = painterResource(R.drawable.ic_back),
-                                    contentDescription = "返回",
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        },
+                        onBack = { if (page == 0) finish() else page = 0 },
                         actions = {
                             RestartScopeAction(
                                 hosts = listOf(
@@ -1322,8 +1314,8 @@ class EarphoneDetailActivity : ComponentActivity() {
 
     @Composable
     private fun SectionTitle(text: String) {
-        // MIUIX 分组标题（原自绘 Text 换 SmallTitle，调用点不变）
-        SmallTitle(text = text, insideMargin = PaddingValues(start = 4.dp))
+        // 分组标题（v1.11.31 起委托共享 SectionTitle 竖条款，调用点不变）
+        SectionTitle(text = text, insideMargin = PaddingValues(start = 4.dp))
     }
 
     @Composable

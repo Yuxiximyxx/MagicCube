@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +34,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -163,7 +164,7 @@ fun CustomFoldersScreen(
                 )
             }
         }
-        item { SmallTitle("我的分类 · 在资源库中长按文件夹可拖动排序") }
+        item { SectionTitle("我的分类 · 在资源库中长按文件夹可拖动排序") }
         if (cfg.customFolders.isEmpty()) {
             item {
                 Card(Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth()) {
@@ -298,7 +299,7 @@ fun FolderDetailScreen(
             }
         }
         item { AppSearchField(query) { query = it } }
-        item { SmallTitle("已加入 $count 个 · 勾选即移入本分类") }
+        item { SectionTitle("已加入 $count 个 · 勾选即移入本分类") }
         val list = apps
         if (list == null) {
             item { LoadingHint() }

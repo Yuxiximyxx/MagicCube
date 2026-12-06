@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -18,7 +20,6 @@ import io.github.yuxiximyxx.honortoolbox.libraryplus.LpConfig
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -53,7 +54,7 @@ fun HiddenAppsScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, on
 
     MiuixPage(title = "隐藏应用", onBack = onBack, actions = { LibraryRestartAction() }) {
         item { AppSearchField(query) { query = it } }
-        item { SmallTitle("已隐藏 ${cfg.hidden.size} 个 · 勾选的应用不会出现在资源库中") }
+        item { SectionTitle("已隐藏 ${cfg.hidden.size} 个 · 勾选的应用不会出现在资源库中") }
         val list = apps
         if (list == null) {
             item { LoadingHint() }

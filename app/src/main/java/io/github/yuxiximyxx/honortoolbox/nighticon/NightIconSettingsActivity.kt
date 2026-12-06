@@ -1,5 +1,9 @@
 package io.github.yuxiximyxx.honortoolbox.nighticon
 
+import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
+
+import io.github.yuxiximyxx.honortoolbox.SectionTitle
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,10 +37,7 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.extra.SuperArrow
 import top.yukonga.miuix.kmp.extra.SuperSwitch
@@ -87,16 +88,9 @@ internal fun NightIconScreen(
         containerColor = MiuixTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0.dp),
         topBar = {
-            SmallTopAppBar(
+            SubpageTopBar(
                 title = "图标日夜切换",
-                color = Color.Transparent,
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(imageVector = MiuixIcons.Back, contentDescription = null)
-                        }
-                    }
-                },
+                onBack = onBack,
                 actions = {
                     RestartScopeAction(
                         hosts = listOf("com.hihonor.android.launcher"),
@@ -126,7 +120,7 @@ internal fun NightIconScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = stringResource(R.string.ni_section_theme),
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
@@ -143,7 +137,7 @@ internal fun NightIconScreen(
                     )
                 }
 
-                SmallTitle(
+                SectionTitle(
                     text = stringResource(R.string.ni_section_status),
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
