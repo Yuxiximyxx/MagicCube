@@ -2,8 +2,10 @@ package io.github.yuxiximyxx.honortoolbox.wetypeglass
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -213,7 +215,14 @@ internal fun WetypeGlassScreen(
             wgGroup("风格")
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
+                    // 独立按钮排（布局规范 §11.3，v1.11.33）：钮间
+                    // 10dp 间距、左右与卡内文字同 16dp 边距对齐；
+                    // 选中态纯派生（见 isPresetActive），选中钮走
+                    // 主色、未选走默认色，一眼可辨。
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         for ((name, preset) in Config.PRESETS) {
                             TextButton(
                                 text = name.replace("（默认）", ""),
@@ -223,6 +232,11 @@ internal fun WetypeGlassScreen(
                                     Toast.makeText(context, "已切换到「$name」", Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.weight(1f),
+                                colors = if (isPresetActive(context, preset)) {
+                                    ButtonDefaults.textButtonColorsPrimary()
+                                } else {
+                                    ButtonDefaults.textButtonColors()
+                                },
                             )
                         }
                     }
@@ -336,7 +350,11 @@ internal fun WetypeGlassScreen(
             if (!showAdvanced) {
             // ---- 高级设置入口（v1.11.21：高级 5 组下沉二级页） ----
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                // 与上方「常用」卡同为无 SmallTitle 相邻卡，补 top=12
+                // 间隙防贴脸（v1.11.33，布局规范 §3；v1.11.29 只补了
+                // 下方「恢复默认设置」卡，漏了这一对，两卡 0dp 贴合
+                // 同色相接、末行副标题看着像被压掉一半）
+                Card(Modifier.padding(horizontal = 12.dp).padding(top = 12.dp).fillMaxWidth()) {
                     SuperArrow(
                         title = "高级设置",
                         summary = "背景、按键、拼音行位置、玻璃质感与场景",
@@ -362,6 +380,25 @@ internal fun WetypeGlassScreen(
 
 private fun LazyListScope.wgGroup(title: String) {
     item { SectionTitle(title) }
+}
+
+/**
+ * 预设是否「当前生效」（v1.11.33）：现值逐键与「套用该预设
+ * 后的有效值」比对——预设未列出的键回落默认值，与
+ * [WgSettingsStore.applyPreset] 的写入口径一致，全等才算
+ * 选中；用户手动改过任一参数后无预设高亮。总开关与两个
+ * 输入法开关不参与（applyPreset 本就不写它们）。值全是
+ * 字符串口径（滑杆落盘走 fmtValue，与预设字面量格式一致）。
+ */
+private fun isPresetActive(context: Context, preset: Map<String, String>): Boolean {
+    for (key in Config.DEFAULTS.keys) {
+        if (key == Config.ENABLE || key == Config.IME_WECHAT || key == Config.IME_DOUBAO) {
+            continue
+        }
+        val effective = preset[key] ?: Config.def(key)
+        if (WgSettingsStore.get(context, key) != effective) return false
+    }
+    return true
 }
 
 @Composable

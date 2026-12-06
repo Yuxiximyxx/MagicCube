@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.11.32-release.apk
+          cp "$SRC" dist/MagicCube-1.11.33-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.32-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.33-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,19 +66,20 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.11.32
-          name: 魔方 MagicCube 1.11.32
+          tag_name: v1.11.33
+          name: 魔方 MagicCube 1.11.33
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.11.32
+            ## 魔方 MagicCube 1.11.33
 
-            ### 本版变化（修首页状态卡误报「未激活」）
+            ### 本版变化（按布局规范第 11 节修「挤在一起」）
 
-            - **根因**：激活判定读的是 Download/HonorToolbox 下的状态文件，但读取双路（直读文件 / MediaStore 查自有文件）都以「文件归魔方所有」为前提。文件被宿主进程抢先重建、所有权易主后，分区存储下两路都读不到，而占位自愈又因同名冲突静默失败——于是文件明明是新鲜的当前版本，首页仍报未激活。
-            - **修复**：新增一条直报通道——宿主进程的 hook 就绪后经魔方自己的 Provider 把版本信息直接报回魔方进程保存，首页判定改为三路合并取最高版本，不再只依赖公共目录里那份文件的所有权。原文件通道保留兜底，判定口径（三态）不变。
-            - 其余功能、界面、配置零改动。
+            - **输入法玻璃页 · 风格预设排**：三个预设钮（iOS 风格 / 高可读 / 更通透）原先在 Row 里零间距贴成一片、且样式全同，看不出选中了哪个。改为独立按钮排：钮间 10dp 间距、左右与卡内文字对齐（16dp）；选中态按当前参数逐键派生比对，选中钮走主色、未选为默认色，手动改过任一参数后无预设高亮。
+            - **输入法玻璃页 · 相邻卡片**：根因是本页卡片全靠分组小标题或单卡 top padding 拉开间隙，「常用」卡与紧随其后的「高级设置」入口卡之间两者皆无——0dp 贴合、同色相接，常用卡末行（荣耀键盘振感）的副标题看着像被压掉一半（全仓无负间距，排除重叠；v1.11.29 只补了下方「恢复默认设置」卡、漏了这一对）。已给高级设置卡补 top=12dp 间隙，与全应用口径一致。
+            - **全应用排查**：其余页面（小星记账、书旗两页、内联填充、锁屏面板、搜索别名、掌盟两页、小黑盒四子页、资源库主页与各子页、通知中心、快服务、长按唤醒、图标日夜切换、两个耳机详情页、首页/系统/应用/设置四主页与全部作用域页、小星确认窗、关于页）逐页核过：同排按钮/弹窗双钮间距、分组小标题与卡片间隙、选中态标记均合规范，未动。
+            - 只动布局间距与按钮形态/选中态，功能、配置、文案零改动；底栏与药丸材质（v1.11.31 定版）不动。
 
             ### 装后须知
 
-            - 覆盖安装后，任一作用域宿主进程重新加载一次（或软重启一次），首页状态即应翻为「运行中」；以真机为准。
+            - 覆盖安装即可；输入法玻璃页打开即见新排版，已有设置值不受影响；以真机为准。
           files: dist/*.apk
