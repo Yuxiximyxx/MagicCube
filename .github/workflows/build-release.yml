@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.11.44-release.apk
+          cp "$SRC" dist/MagicCube-1.11.45-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.44-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.45-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,27 +66,21 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.11.44
-          name: 魔方 MagicCube 1.11.44
+          tag_name: v1.11.45
+          name: 魔方 MagicCube 1.11.45
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.11.44
+            ## 魔方 MagicCube 1.11.45
 
             ### 本版变化
 
-            **小星自动记账整体对齐独立版 v1.0.15（同步全链 + 三项改进 + 设置页视觉修复）**
+            **小星自动记账移植独立版 v1.0.16 的两处修复（魔方其他模块零改动）**
 
-            魔方内的小星模块此前停在 v1.11.39 的移植形态，本版把独立版 XiaoxingAuto 的最新实现整体移植替换：
-
-            - **账户同步全链**：探针在小星进程内只读读回真实账户清单，送回三通道——Provider 直连 → 前台活动桥（新增透明 SyncBridgeActivity，带 ACK 回执）→ 广播兜底（新增 SyncReceiver），同步来源记入设置页「上次同步来源」。这套链路已在独立版 v1.0.14 经小乐真机确认跑通；另带 Scheme 分级投递与落账回查（VerifyStore）。
-            - **灵动胶囊/实况通知右侧只留带符号金额**：contentInfo 与 shortCriticalText 只放 +1.01 / -2.09 形态（收入/借入/收款为 +，支出/借出/还款为 −，转账为 −），普通通知同口径。
-            - **记账弹窗账户选择改手风琴**：默认只显示已选账户一行，点开后点分组逐层展开、点账户即选中收起；转账双账户选择器同此。
-            - **账单来源去向识别**：通知与账单页两通道解析付款/收款方式线索（零钱、零钱通、余额、余额宝、花呗、带尾号的银行卡名等），归一化去尾号后缀、别名映射（零钱→微信钱包、余额→支付宝）后与已同步账户名匹配，命中即预选出账/入账账户；无线索保持原默认账户。线索与命中写诊断日志（[route] 前缀）。
-            - **设置页视觉三修**（小乐此前定的「等小星合回魔方时一起修」）：账户分组改默认折叠（组头=组名+账户数+同步标+箭头，同步状态/心跳/来源行常驻折叠区外）；编辑按钮统一 AccountSpecButton 规格（内容定宽、高 40dp、单行不换行，不再有竖排巨钮）；页面沉浸随魔方 MiuixPage 框架（本页内容已按现行版对齐）。Scheme 自检同步改诚实口径：未同步时不投递、卡内直报。
+            - **微信支付成功页识别**：此前微信钱包的原生支付成功页不在账单页识别的监视范围内（真机日志实证：支付时段零条微信侧页面记录，两条通道全漏）。本版给微信钱包页（com.tencent.mm.plugin.wallet 树）专项待遇：扫描时刻拉长到 60 秒（0.6/2/4/7/10/15/25/40/60 秒），并给钱包页窗口挂内容变化监视（布局变化节流 2.5 秒补扫、监视窗 90 秒，命中/暂停/销毁即摘）——输密码页与成功页常是同一个 Activity 的前后状态，成功画面换上的那一刻必被扫到。文本判定仍走同一套门控（「支付成功/付款成功」+ ¥金额 + 商户相邻控件，付款方式线索经 RouteHint 一并带上），命中后走与账单详情页完全相同的确认弹窗全链，去重与通知/详情页通道共用现有两层，同页同笔只弹一次。钱包页类名写 [page] 日志、未命中带类名 [page-miss]，下次可直接定案。
+            - **实况通知停留延长**：已记账实况通知的降级延迟由 6 秒延长到 60 秒（真机实证：6 秒就被自己降级收进通知栏，没赶上看就以为没显示）；60 秒内保持实况形态，之后照旧降级收进通知栏，降级日志注明「实况停留 60 秒」。
 
             ### 装后须知
 
-            - **装好本版后请停用独立版 XiaoxingAuto**（LSPosed 里取消勾选或停用模块），避免与魔方内的小星模块双重 hook、同一笔弹两次窗。
-            - 覆盖安装即可，作用域不变（微信/支付宝/小星记账）；同步链路细节与独立版一致：打开小星一次即触发同步，设置页账户区可看同步状态与来源通道。
-            - 未真机验证，实际效果以真机为准。
+            - 覆盖安装即可，作用域不变（微信/支付宝/小星记账）。
+            - 未真机验证，实际效果以真机为准：微信付一笔小额，停留在支付成功页应弹记账确认窗；记账后看灵动胶囊/实况通知是否停留约一分钟。
           files: dist/*.apk
