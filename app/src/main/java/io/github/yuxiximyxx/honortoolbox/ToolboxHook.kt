@@ -21,6 +21,7 @@ import io.github.yuxiximyxx.honortoolbox.quickgesture.QuickGestureHook
 import io.github.yuxiximyxx.honortoolbox.quickgesture.QuickGestureSideHook
 import io.github.yuxiximyxx.honortoolbox.searchalias.SearchAliasHook
 import io.github.yuxiximyxx.honortoolbox.shuqipure.ShuqiPureHook
+import io.github.yuxiximyxx.honortoolbox.qqpure.QQPureHook
 import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.XiaoxingAccountSync
 import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.XiaoxingHook
 import io.github.yuxiximyxx.honortoolbox.shadeclock.DeviceCenterPauseSignal
@@ -73,6 +74,10 @@ import io.github.yuxiximyxx.honortoolbox.wetypeglass.WetypeGlassHook
  *   独立版 v1.0.2 全部 hook 逐字移植、各功能开关即门控不经
  *   FeatureGate，配置走 Provider 直供 + 3 秒缓存，见
  *   shuqipure/ShuqiPureHook）。
+ * - com.qq.reader：QQ阅读净化（QQPure，v1.11.46 合入；
+ *   独立版 v1.0.5 全部 hook 整体移植——夜间主题直通 +
+ *   全局导航条沉浸、各功能开关即门控不经 FeatureGate，
+ *   配置走 Provider 直供 + 3 秒缓存，见 qqpure/QQPureHook）。
  * - com.tencent.mm / com.eg.android.AlipayGphone：小星自动
  *   记账（XiaoxingAuto，v1.11.28 合入；独立版 v1.0.8 全部
  *   功能移植——通知 hook + 账单页识别双通道、进程内 Dialog
@@ -239,6 +244,13 @@ class ToolboxHook : IXposedHookLoadPackage, IXposedHookInitPackageResources {
                 // v1.0.2 全部 hook 逐字移植，开关即门控、配置
                 // Provider 直供 + 3 秒缓存，见 ShuqiPureHook。
                 ShuqiPureHook.install(lpparam)
+            }
+            "com.qq.reader" -> {
+                // QQ阅读净化（QQPure 合入，v1.11.46）：独立版
+                // v1.0.5 全部 hook 整体移植（夜间线 + 沉浸线），
+                // 开关即门控、配置 Provider 直供 + 3 秒缓存，
+                // 见 QQPureHook。
+                QQPureHook.install(lpparam)
             }
             "com.tencent.mm",
             "com.eg.android.AlipayGphone" -> {

@@ -40,6 +40,8 @@
         <item>com.max.xiaoheihe</item>
         <!-- 书旗净化（ShuqiPure 合入，v1.11.20） -->
         <item>com.shuqi.controller</item>
+        <!-- QQ阅读净化（QQPure 合入，v1.11.46） -->
+        <item>com.qq.reader</item>
         <!-- 小星自动记账（XiaoxingAuto 合入，v1.11.28）：微信 +
              支付宝；小星记账本体 v1.11.39 起进作用域，只为只读
              同步它的账户清单（不写入、入账仍走官方 Scheme） -->

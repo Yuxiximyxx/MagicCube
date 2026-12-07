@@ -238,6 +238,10 @@ internal fun AboutScreen(onBack: () -> Unit) {
                             "https://github.com/Yuxiximyxx/ShuqiPure",
                         )
                         SourceRow(
+                            context, "QQPure", "QQ阅读净化",
+                            "https://github.com/Yuxiximyxx/QQPure",
+                        )
+                        SourceRow(
                             context, "XiaoxingAuto", "小星自动记账（思路参考 Ankio 自动记账）",
                             "https://github.com/Yuxiximyxx/XiaoxingAuto",
                         )

@@ -129,6 +129,9 @@ import io.github.yuxiximyxx.honortoolbox.betterheybox.HeyboxMediaScreen
 import io.github.yuxiximyxx.honortoolbox.shuqipure.ShuqiAdsScreen
 import io.github.yuxiximyxx.honortoolbox.shuqipure.ShuqiCleanScreen
 import io.github.yuxiximyxx.honortoolbox.shuqipure.ShuqiConfig
+import io.github.yuxiximyxx.honortoolbox.qqpure.QqConfig
+import io.github.yuxiximyxx.honortoolbox.qqpure.QqImmersiveScreen
+import io.github.yuxiximyxx.honortoolbox.qqpure.QqNightScreen
 import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.ConfigStore as XiaoxingConfigStore
 import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.XiaoxingScreen
 import io.github.yuxiximyxx.honortoolbox.inlinefill.InlineFillScreen
@@ -386,13 +389,15 @@ private enum class SystemPage { Root, QuickGesture, NavWake, Shade, LockPanel, N
 /**
  * 「应用」页内部页（v1.11.21 按用途重排后）：总览 / 掌盟净化 /
  * 掌盟沉浸 / 小黑盒四子页（去广告与过滤、界面精简、浏览增强、
- * 媒体与自动化）/ 书旗两子页（去广告、界面精简）/ 输入法玻璃 /
+ * 媒体与自动化）/ 书旗两子页（去广告、界面精简）/ QQ阅读两
+ * 子页（夜间解锁、沉浸，v1.11.46 合入）/ 输入法玻璃 /
  * 内联填充 / 小星自动记账（v1.11.28 合入）。
  */
 private enum class AppsPage {
     Root, PalmPurify, PalmImmersive,
     HeyboxAds, HeyboxClean, HeyboxBrowse, HeyboxMedia,
     ShuqiAds, ShuqiClean,
+    QqNight, QqImmersive,
     WetypeGlass, InlineFill, XiaoxingAuto,
 }
 
@@ -679,6 +684,8 @@ private fun ToolboxHost(
                     onOpenHeyboxMedia = { appsPage = AppsPage.HeyboxMedia },
                     onOpenShuqiAds = { appsPage = AppsPage.ShuqiAds },
                     onOpenShuqiClean = { appsPage = AppsPage.ShuqiClean },
+                    onOpenQqNight = { appsPage = AppsPage.QqNight },
+                    onOpenQqImmersive = { appsPage = AppsPage.QqImmersive },
                     onOpenWetypeGlass = { appsPage = AppsPage.WetypeGlass },
                     onOpenInlineFill = { appsPage = AppsPage.InlineFill },
                     onOpenXiaoxing = { appsPage = AppsPage.XiaoxingAuto },
@@ -712,6 +719,14 @@ private fun ToolboxHost(
                     bottomInset = bottomInset,
                 )
                 AppsPage.ShuqiClean -> ShuqiCleanScreen(
+                    onBack = { appsPage = AppsPage.Root },
+                    bottomInset = bottomInset,
+                )
+                AppsPage.QqNight -> QqNightScreen(
+                    onBack = { appsPage = AppsPage.Root },
+                    bottomInset = bottomInset,
+                )
+                AppsPage.QqImmersive -> QqImmersiveScreen(
                     onBack = { appsPage = AppsPage.Root },
                     bottomInset = bottomInset,
                 )
@@ -2076,7 +2091,8 @@ private data class ScopeGroup(val title: String, val hosts: List<ScopeHost>)
  *   ToolboxHook 分发一致）；
  * - 应用增强：掌盟净化的 com.tencent.qt.qtl + 小黑盒增强的
  *   com.max.xiaoheihe（v1.7.0 起同组并列）+ 书旗净化的
- *   com.shuqi.controller（v1.11.20 起同组并列）+ 输入法玻璃的
+ *   com.shuqi.controller（v1.11.20 起同组并列）+ QQ阅读净化
+ *   的 com.qq.reader（v1.11.46 起同组并列）+ 输入法玻璃的
  *   两个输入法（v1.8.0 起同组）+ 内联填充的系统框架与
  *   六个输入法（v1.11.0 起同组，微信/豆包与输入法玻璃共用
  *   一行、注记合并）+ 小星自动记账的微信与支付宝
@@ -2133,6 +2149,7 @@ private val SCOPE_GROUPS: List<ScopeGroup> = listOf(
             ScopeHost("com.tencent.qt.qtl", "掌盟净化"),
             ScopeHost("com.max.xiaoheihe", "小黑盒增强"),
             ScopeHost("com.shuqi.controller", "书旗净化"),
+            ScopeHost("com.qq.reader", "QQ阅读净化"),
             ScopeHost("com.tencent.wetype", "输入法玻璃 / 内联填充"),
             ScopeHost("com.bytedance.android.doubaoime", "输入法玻璃 / 内联填充"),
             ScopeHost("android", "内联填充 · 系统框架"),
@@ -2567,9 +2584,10 @@ private fun SystemScreen(
 
 /**
  * 应用页：给第三方应用做的增强放这里。v1.11.21 起按用途
- * 分组、条目是功能不是模块（4 组 10 条）：去广告与净化 /
+ * 分组、条目是功能不是模块（4 组 12 条）：去广告与净化 /
  * 界面与沉浸 / 输入增强 / 工具。掌盟、书旗各拆净化与沉浸
- * （精简）两个入口，小黑盒拆四个子页分流三组，小星自动
+ * （精简）两个入口，QQ阅读拆夜间解锁与沉浸两个入口
+ * （v1.11.46 合入），小黑盒拆四个子页分流三组，小星自动
  * 记账（v1.11.28 合入）进工具组；每个子功能只出现一次。
  */
 @Composable
@@ -2583,6 +2601,8 @@ private fun AppsScreen(
     onOpenHeyboxMedia: () -> Unit,
     onOpenShuqiAds: () -> Unit,
     onOpenShuqiClean: () -> Unit,
+    onOpenQqNight: () -> Unit,
+    onOpenQqImmersive: () -> Unit,
     onOpenWetypeGlass: () -> Unit,
     onOpenInlineFill: () -> Unit,
     onOpenXiaoxing: () -> Unit,
@@ -2627,6 +2647,11 @@ private fun AppsScreen(
                         summary = "开屏、阅读插页/横幅、书架横幅",
                         onClick = onOpenShuqiAds,
                     )
+                    SuperArrow(
+                        title = "QQ阅读夜间解锁",
+                        summary = "夜间换预置主题/自定义背景/装扮主题不退出夜间",
+                        onClick = onOpenQqNight,
+                    )
                 }
 
                 SectionTitle(
@@ -2648,6 +2673,11 @@ private fun AppsScreen(
                         title = "书旗界面精简",
                         summary = "隐藏页签、跟随系统日夜、底栏页签",
                         onClick = onOpenShuqiClean,
+                    )
+                    SuperArrow(
+                        title = "QQ阅读沉浸",
+                        summary = "QQ阅读 · 全局导航条透明沉浸",
+                        onClick = onOpenQqImmersive,
                     )
                     SuperArrow(
                         title = "输入法玻璃",
@@ -3044,10 +3074,10 @@ private val HEYBOX_SWITCH_KEYS: List<String> = listOf(
 /**
  * 首页「已启用模块」计数（v1.11.26 大开关口径，小乐拍板，
  * 取代 v1.11.25 的逐开关 136 口径）：按功能模块计，总数
- * 12——有总开关的模块看总开关，没总开关的模块任一子开
+ * 14——有总开关的模块看总开关，没总开关的模块任一子开
  * 关开着即算启用。判定逐项走各功能自己的配置通道现读、
  * 缺省按各开关自己的默认值：
- * 有总开关（7）：
+ * 有总开关（8）：
  * - 通知中心主题：总开关（FeatureGate，与 loadHomeState
  *   同源读的 shadeMaster）；
  * - 快服务改向：enabled（与 loadHomeState 同源读）；
@@ -3069,8 +3099,10 @@ private val HEYBOX_SWITCH_KEYS: List<String> = listOf(
  * - 书旗净化：ShuqiConfig 全表（readAll 现读）任一。
  * - 小星自动记账（v1.11.28 起）：XiaoxingConfigStore 的
  *   enabled 总开关（有总开关组，计第 8 个）。
+ * - QQ阅读净化（v1.11.46 起）：QqConfig 全表（readAll
+ *   现读）任一（无总开关组，计第 6 个；总数随之 13→14）。
  * 耳机（Free4/XM4）模块侧没有功能开关（详情页开关行是
- * 耳机本体实时控制），不在这 13 个里。
+ * 耳机本体实时控制），不在这 14 个里。
  */
 private fun countFeatureSwitches(
     context: Context,
@@ -3092,7 +3124,7 @@ private fun countFeatureSwitches(
     module(WgSettingsStore.bool(context, Config.ENABLE)) // 输入法玻璃
     module(InlineFillStore.enabled(context)) // 内联填充
     module(XiaoxingConfigStore.read(context).enabled) // 小星自动记账
-    // 无总开关（5）：任一子开关开着即算启用
+    // 无总开关（6）：任一子开关开着即算启用
     val lp = LpConfigStore.load(context)
     module(
         lp.topPullPanel || lp.rightEntry || lp.swipeUpSearchActive ||
@@ -3113,7 +3145,8 @@ private fun countFeatureSwitches(
     ) // 掌盟净化
     module(HEYBOX_SWITCH_KEYS.any { HeyboxSettingsStore.bool(context, it) }) // 小黑盒增强
     module(ShuqiConfig.readAll(context).values.any { it }) // 书旗净化
-    return enabled to 13
+    module(QqConfig.readAll(context).values.any { it }) // QQ阅读净化
+    return enabled to 14
 }
 
 /** 写手势改向开关：改镜像偏好 + 落盘文件（保留已选的左右目标）。 */
