@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.11.45-release.apk
+          cp "$SRC" dist/MagicCube-1.11.46-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.45-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.46-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,21 +66,24 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.11.45
-          name: 魔方 MagicCube 1.11.45
+          tag_name: v1.11.46
+          name: 魔方 MagicCube 1.11.46
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.11.45
+            ## 魔方 MagicCube 1.11.46
 
             ### 本版变化
 
-            **小星自动记账移植独立版 v1.0.16 的两处修复（魔方其他模块零改动）**
+            **QQ阅读净化（QQPure）合入魔方（独立版 v1.0.5 整体移植，魔方其他模块零改动）**
 
-            - **微信支付成功页识别**：此前微信钱包的原生支付成功页不在账单页识别的监视范围内（真机日志实证：支付时段零条微信侧页面记录，两条通道全漏）。本版给微信钱包页（com.tencent.mm.plugin.wallet 树）专项待遇：扫描时刻拉长到 60 秒（0.6/2/4/7/10/15/25/40/60 秒），并给钱包页窗口挂内容变化监视（布局变化节流 2.5 秒补扫、监视窗 90 秒，命中/暂停/销毁即摘）——输密码页与成功页常是同一个 Activity 的前后状态，成功画面换上的那一刻必被扫到。文本判定仍走同一套门控（「支付成功/付款成功」+ ¥金额 + 商户相邻控件，付款方式线索经 RouteHint 一并带上），命中后走与账单详情页完全相同的确认弹窗全链，去重与通知/详情页通道共用现有两层，同页同笔只弹一次。钱包页类名写 [page] 日志、未命中带类名 [page-miss]，下次可直接定案。
-            - **实况通知停留延长**：已记账实况通知的降级延迟由 6 秒延长到 60 秒（真机实证：6 秒就被自己降级收进通知栏，没赶上看就以为没显示）；60 秒内保持实况形态，之后照旧降级收进通知栏，降级日志注明「实况停留 60 秒」。
+            - **夜间主题直通**：QQ阅读夜间模式下换预置主题（白/护眼/羊皮纸等）、自定义背景图、装扮主题时，不再弹「切换至日间模式」确认、不再被切回日间，选的配色直接在夜间生效（独立版三轮定案的进程级事务拦截 + 手动链路白名单：阅读页菜单手动切日间、跟随系统照常放行）。
+            - **全局导航条沉浸**：QQ阅读所有界面（含阅读页）的系统导航条保持显示、透明沉浸，内容延伸到导航条之下；条带底色跟随当前皮肤表面色（独立版 v1.0.5 的窗口背景跟随，夜间不再露白色亮带）。
+            - **落位**：应用页「去广告与净化」组新增「QQ阅读夜间解锁」、「界面与沉浸」组新增「QQ阅读沉浸」两个子页，两个开关都在；配置经魔方自己的 Provider 直供，改开关最迟 3 秒生效、不用强停 QQ阅读。首页「已启用模块」计数随之 13 → 14，作用域新增 QQ阅读（com.qq.reader）。
+            - **已知边界**：阅读页评论浮层的配色是 QQ阅读内部写死的日间色，模块侧无抓手，独立版同样不覆盖；与 QQReaderHook（去广告）功能不重叠，可同时启用。
 
             ### 装后须知
 
-            - 覆盖安装即可，作用域不变（微信/支付宝/小星记账）。
-            - 未真机验证，实际效果以真机为准：微信付一笔小额，停留在支付成功页应弹记账确认窗；记账后看灵动胶囊/实况通知是否停留约一分钟。
+            - 覆盖安装即可；在 LSPosed 里给魔方新勾选作用域「QQ阅读」，强停一次 QQ阅读让 hook 进进程。
+            - **装好后请停用独立版 QQPure**（或取消它的 QQ阅读作用域），避免与魔方内置版双重 hook；独立版的开关设置不会迁移，需在魔方子页里重设。
+            - 未真机验证，实际效果以真机为准：夜间在 QQ阅读阅读页换一个预置主题，应套上配色且仍是夜间；翻几个页面看导航条是否全程透明、条带跟随皮肤色。
           files: dist/*.apk
