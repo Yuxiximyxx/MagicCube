@@ -930,50 +930,48 @@ object QQPureHook {
         }
     }
 
-    companion object {
-        private const val TARGET_PACKAGE = "com.qq.reader"
-        private const val CHANNEL_CLASS =
-            "com.qq.reader.flutterreaderpage.channel.theme.qdaa"
-        private const val GATE_B_LAMBDA_CLASS =
-            "com.qq.reader.flutterreaderpage.channel.theme.ReaderThemeChannel\$handleDownloadAndUseTheme\$1"
-        private const val THEME_DATA_CLASS = "com.qq.reader.plugin.search.qdae"
-        private const val SKIN_MANAGER_CLASS = "com.qq.reader.plugin.qddh"
-        private const val SETTING_CHANNEL_CLASS =
-            "com.qq.reader.flutterreaderpage.channel.setting.qdaa"
-        private const val DECO_CONFIG_CLASS =
-            "com.qq.reader.appconfig.qdaa\$qdec"
-        private const val DARK_DISPATCH_CLASS =
-            "com.qq.reader.methodchannel.qdcb"
-        private const val LOCAL_BROADCAST_CLASS =
-            "androidx.localbroadcastmanager.content.LocalBroadcastManager"
-        private const val THEME_CHANNEL_PACKAGE =
-            "com.qq.reader.flutterreaderpage.channel.theme."
-        private const val SETTING_CHANNEL_PACKAGE =
-            "com.qq.reader.flutterreaderpage.channel.setting."
-        private const val METHODCHANNEL_PACKAGE =
-            "com.qq.reader.methodchannel."
-        private const val DIALOG_PACKAGE =
-            "com.qq.reader.common.dialog."
-        private const val DECO_BROADCAST_ACTION =
-            "BROADCAST_DECO_READING_BG_UPDATE"
-        private const val DECO_TYPE_NIGHT = 12
-        private const val PHONE_WINDOW_CLASS =
-            "com.android.internal.policy.PhoneWindow"
-        private const val TRANSLUCENT_NAVIGATION =
-            WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
-        private const val WINDOW_MS = 20_000L
-        private val hitCount = AtomicInteger(0)
-        private val flipCount = AtomicInteger(0)
-        private val readThemeCount = AtomicInteger(0)
-        private val dispatchCount = AtomicInteger(0)
-        private val decoWriteCount = AtomicInteger(0)
-        private val obsCount = AtomicInteger(0)
+    private const val TARGET_PACKAGE = "com.qq.reader"
+    private const val CHANNEL_CLASS =
+        "com.qq.reader.flutterreaderpage.channel.theme.qdaa"
+    private const val GATE_B_LAMBDA_CLASS =
+        "com.qq.reader.flutterreaderpage.channel.theme.ReaderThemeChannel\$handleDownloadAndUseTheme\$1"
+    private const val THEME_DATA_CLASS = "com.qq.reader.plugin.search.qdae"
+    private const val SKIN_MANAGER_CLASS = "com.qq.reader.plugin.qddh"
+    private const val SETTING_CHANNEL_CLASS =
+        "com.qq.reader.flutterreaderpage.channel.setting.qdaa"
+    private const val DECO_CONFIG_CLASS =
+        "com.qq.reader.appconfig.qdaa\$qdec"
+    private const val DARK_DISPATCH_CLASS =
+        "com.qq.reader.methodchannel.qdcb"
+    private const val LOCAL_BROADCAST_CLASS =
+        "androidx.localbroadcastmanager.content.LocalBroadcastManager"
+    private const val THEME_CHANNEL_PACKAGE =
+        "com.qq.reader.flutterreaderpage.channel.theme."
+    private const val SETTING_CHANNEL_PACKAGE =
+        "com.qq.reader.flutterreaderpage.channel.setting."
+    private const val METHODCHANNEL_PACKAGE =
+        "com.qq.reader.methodchannel."
+    private const val DIALOG_PACKAGE =
+        "com.qq.reader.common.dialog."
+    private const val DECO_BROADCAST_ACTION =
+        "BROADCAST_DECO_READING_BG_UPDATE"
+    private const val DECO_TYPE_NIGHT = 12
+    private const val PHONE_WINDOW_CLASS =
+        "com.android.internal.policy.PhoneWindow"
+    private const val TRANSLUCENT_NAVIGATION =
+        WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
+    private const val WINDOW_MS = 20_000L
+    private val hitCount = AtomicInteger(0)
+    private val flipCount = AtomicInteger(0)
+    private val readThemeCount = AtomicInteger(0)
+    private val dispatchCount = AtomicInteger(0)
+    private val decoWriteCount = AtomicInteger(0)
+    private val obsCount = AtomicInteger(0)
 
-        // 进程级主题应用事务（跨线程）：截止时间、来源、主题。
-        private val txnDeadline = AtomicLong(0)
-        private val txnSource = AtomicReference<String?>(null)
-        private val txnTheme = AtomicReference<String?>(null)
-    }
+    // 进程级主题应用事务（跨线程）：截止时间、来源、主题。
+    private val txnDeadline = AtomicLong(0)
+    private val txnSource = AtomicReference<String?>(null)
+    private val txnTheme = AtomicReference<String?>(null)
 
     /** 主题应用同步执行期间置位（同线程信号，事务的快速通道）。 */
     private val applyGuard = ThreadLocal<Boolean>()
