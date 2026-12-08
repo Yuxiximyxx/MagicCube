@@ -60,12 +60,12 @@ class BillScanTileService : TileService() {
             }
         }
         if (sent == 0) {
-            toast(appCtx, "未检测到账单页：先打开微信/支付宝的账单页，再点磁贴")
+            toast(appCtx, "未检测到账单页：先打开微信/支付宝账单页或建行交易详情页，再点磁贴")
             return
         }
         mainHandler.postDelayed({
             if (!ManualScanBridge.hasForegroundAckSinceRequest()) {
-                toast(appCtx, "未检测到账单页：先打开微信/支付宝的账单页，再点磁贴")
+                toast(appCtx, "未检测到账单页：先打开微信/支付宝账单页或建行交易详情页，再点磁贴")
             }
         }, ACK_WAIT_MS)
     }
@@ -80,6 +80,8 @@ class BillScanTileService : TileService() {
 
     companion object {
         private const val ACK_WAIT_MS = 1800L
-        private val HOST_PACKAGES = listOf("com.tencent.mm", "com.eg.android.AlipayGphone")
+        private val HOST_PACKAGES = listOf(
+            "com.tencent.mm", "com.eg.android.AlipayGphone", "com.chinamworld.main",
+        )
     }
 }

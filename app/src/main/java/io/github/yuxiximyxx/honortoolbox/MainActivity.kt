@@ -2159,6 +2159,7 @@ private val SCOPE_GROUPS: List<ScopeGroup> = listOf(
             ScopeHost("com.iflytek.inputmethod", "内联填充"),
             ScopeHost("com.tencent.mm", "小星自动记账"),
             ScopeHost("com.eg.android.AlipayGphone", "小星自动记账"),
+            ScopeHost("com.chinamworld.main", "小星自动记账"),
             ScopeHost("com.cxincx.xxjz", "小星自动记账 · 账户同步（只读）"),
         ),
     ),

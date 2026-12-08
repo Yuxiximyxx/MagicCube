@@ -46,12 +46,16 @@ data class Config(
     val enabled: Boolean = true,
     val wechatEnabled: Boolean = true,
     val alipayEnabled: Boolean = true,
+    /** 建设银行来源开关（v1.11.47 新增来源，小乐点名）。 */
+    val ccbEnabled: Boolean = true,
     /** 账单页识别通道（v1.0.1）：打开支付成功页/账单详情页时抓页面文本识别。 */
     val billPageEnabled: Boolean = true,
     /** 账户分组清单（v1.11.39 取代扁平 accounts；摊平视图见 [accounts]）。 */
     val accountGroups: List<AccountGroup> = DEFAULT_ACCOUNT_GROUPS,
     val wechatAccount: String = DEFAULT_WECHAT_ACCOUNT,
     val alipayAccount: String = DEFAULT_ALIPAY_ACCOUNT,
+    /** 建行来源的默认账户（v1.11.47）：尾号线索对不上任何账户时回落到它。 */
+    val ccbAccount: String = DEFAULT_CCB_ACCOUNT,
     /**
      * 小星账户同步状态（v1.11.39）：[syncMillis] 最近一次
      * 同步成功落盘的时刻、[syncCount] 同步到的账户总数；
@@ -104,8 +108,11 @@ data class Config(
         return categories.getOrNull(idx)
     }
 
-    fun accountFor(source: String): String =
-        if (source == SOURCE_ALIPAY) alipayAccount else wechatAccount
+    fun accountFor(source: String): String = when (source) {
+        SOURCE_ALIPAY -> alipayAccount
+        SOURCE_CCB -> ccbAccount
+        else -> wechatAccount
+    }
 
     /** 按收支方向取分类清单：收入用 [incomeCategories]，其余用支出 [categories]。 */
     fun categoriesFor(type: String): List<CategoryPair> =
@@ -114,6 +121,7 @@ data class Config(
     companion object {
         const val SOURCE_WECHAT = "wechat"
         const val SOURCE_ALIPAY = "alipay"
+        const val SOURCE_CCB = "ccb"
 
         /**
          * 默认账户种子（v1.11.35 扩齐，与小星记账内置账户
@@ -129,6 +137,8 @@ data class Config(
         )
         const val DEFAULT_WECHAT_ACCOUNT = "微信钱包"
         const val DEFAULT_ALIPAY_ACCOUNT = "支付宝"
+        /** 建行默认账户：小乐小星里的实际账户名（同步清单实证），线索对不上时回落到它。 */
+        const val DEFAULT_CCB_ACCOUNT = "建设银行储蓄卡"
 
         /** 老存档的扁平清单迁入分组模型时落进的分组名。 */
         const val LEGACY_GROUP_NAME = "常用"
@@ -297,6 +307,7 @@ object ConfigStore {
         o.put("enabled", c.enabled)
         o.put("wechat", c.wechatEnabled)
         o.put("alipay", c.alipayEnabled)
+        o.put("ccb", c.ccbEnabled)
         o.put("billPage", c.billPageEnabled)
         // 分组是 v1.11.39 起的权威结构；扁平 accounts 照旧
         // 一并写出，老版本读到也不至于丢账户（降级兼容）。
@@ -304,6 +315,7 @@ object ConfigStore {
         o.put("accountGroups", groupsToJson(c.accountGroups))
         o.put("wxAccount", c.wechatAccount)
         o.put("aliAccount", c.alipayAccount)
+        o.put("ccbAccount", c.ccbAccount)
         o.put("accountsSeedV2", c.accountsSeedV2)
         o.put("syncMillis", c.syncMillis)
         o.put("syncCount", c.syncCount)
@@ -409,10 +421,12 @@ object ConfigStore {
                 enabled = o.optBoolean("enabled", true),
                 wechatEnabled = o.optBoolean("wechat", true),
                 alipayEnabled = o.optBoolean("alipay", true),
+                ccbEnabled = o.optBoolean("ccb", true),
                 billPageEnabled = o.optBoolean("billPage", true),
                 accountGroups = groups,
                 wechatAccount = o.optString("wxAccount", Config.DEFAULT_WECHAT_ACCOUNT),
                 alipayAccount = o.optString("aliAccount", Config.DEFAULT_ALIPAY_ACCOUNT),
+                ccbAccount = o.optString("ccbAccount", Config.DEFAULT_CCB_ACCOUNT),
                 accountsSeedV2 = o.optBoolean("accountsSeedV2", false),
                 syncMillis = o.optLong("syncMillis", 0),
                 syncCount = o.optInt("syncCount", 0),

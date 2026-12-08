@@ -353,13 +353,19 @@ object PageCapture {
         if (!config.enabled || !config.billPageEnabled) return
         if (source == Config.SOURCE_WECHAT && !config.wechatEnabled) return
         if (source == Config.SOURCE_ALIPAY && !config.alipayEnabled) return
+        if (source == Config.SOURCE_CCB && !config.ccbEnabled) return
         val lower = className.lowercase()
         // 微信钱包页（v1.0.16）：类名在 wallet 树里的不走普通
         // 关键词初筛待遇——扫描窗拉长 + 挂内容变化监视（理由
         // 见类头注释），命中的类名单独记一行备查。
         val walletPage = source == Config.SOURCE_WECHAT &&
             className.startsWith(WECHAT_WALLET_PREFIX, ignoreCase = true)
-        if (!walletPage && CLASS_KEYWORDS.none { lower.contains(it) }) return
+        // 建设银行（v1.11.47）：宿主 Activity 类名未知，类名
+        // 关键词初筛对它不适用——全放行，靠解析器的金额+语义
+        // +列表页门控兜底；每个新类名仍会打进日志供真机核对。
+        if (!walletPage && source != Config.SOURCE_CCB &&
+            CLASS_KEYWORDS.none { lower.contains(it) }
+        ) return
         if (walletPage && walletLoggedClasses.add(className)) {
             DiagLog.log(activity, "page", "钱包页纳入监视：$className")
         }
@@ -560,7 +566,7 @@ object PageCapture {
         }
         val outcome = BillPageParser.parse(items)
         if (outcome.bill != null) {
-            onHit(activity, source, state, outcome.bill)
+            onHit(activity, source, state, withCcbClue(source, items, outcome.bill))
             return
         }
         if (webCandidates.isNotEmpty()) {
@@ -581,6 +587,20 @@ object PageCapture {
             )
             onManualMiss(activity, state)
         }
+    }
+
+    /**
+     * 建行账单页的账户线索补齐（v1.11.47）：通用解析器给不出
+     * 付款方式时，从页面文本里按 [CcbParser.accountClue] 抠
+     * 「尾号+卡种」线索（如页首交易提醒行的尾号 1185 储蓄
+     * 账户）补进 [ParsedBill.payMethod]，确认窗据此预选
+     * 「建设银行储蓄卡」；抠不到就原样返回（走默认账户）。
+     * 其他来源直接原样返回。
+     */
+    private fun withCcbClue(source: String, items: List<TextItem>, bill: ParsedBill): ParsedBill {
+        if (source != Config.SOURCE_CCB || bill.payMethod != null) return bill
+        val clue = CcbParser.accountClue(items.joinToString(" ") { it.text }) ?: return bill
+        return bill.copy(payMethod = clue)
     }
 
     private fun onHit(activity: Activity, source: String, state: ScanState, bill: ParsedBill) {
@@ -828,7 +848,7 @@ object PageCapture {
                         .forEach { merged.add(TextItem(it, 0f)) }
                     val o = BillPageParser.parse(merged)
                     if (o.bill != null) {
-                        hitBill = o.bill
+                        hitBill = withCcbClue(source, merged, o.bill)
                         hitSource = srcName
                         break
                     }

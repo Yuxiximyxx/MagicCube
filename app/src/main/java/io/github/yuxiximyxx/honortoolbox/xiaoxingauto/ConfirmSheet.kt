@@ -128,7 +128,11 @@ fun ConfirmSheet(
     var catQuery by remember { mutableStateOf("") }
     var catParent by remember { mutableStateOf<String?>(null) }
 
-    val sourceLabel = if (source == Config.SOURCE_ALIPAY) "支付宝" else "微信支付"
+    val sourceLabel = when (source) {
+        Config.SOURCE_ALIPAY -> "支付宝"
+        Config.SOURCE_CCB -> "建设银行"
+        else -> "微信支付"
+    }
     val selectedCategory = if (type == "收入") incomePair else expensePair
     val activeList = config.categoriesFor(type)
     val parents = remember(activeList) { activeList.map { it.parent }.distinct() }

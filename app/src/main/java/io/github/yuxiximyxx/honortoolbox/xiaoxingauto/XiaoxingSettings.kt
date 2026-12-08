@@ -110,16 +110,17 @@ internal fun XiaoxingScreen(
                     hosts = listOf(
                         "com.tencent.mm",
                         "com.eg.android.AlipayGphone",
+                        "com.chinamworld.main",
                         "com.cxincx.xxjz",
                     ),
-                    label = "微信 / 支付宝 / 小星记账",
+                    label = "微信 / 支付宝 / 建设银行 / 小星记账",
                 )
             },
         ) {
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Text(
-                        "识别微信/支付宝的付款通知与账单详情页，弹确认窗选好分类账户后，经小星记账官方 URL Scheme 入账（不往小星里写任何数据）。" +
+                        "识别微信/支付宝的付款通知与账单详情页、建设银行的交易提醒通知与交易详情页，弹确认窗选好分类账户后，经小星记账官方 URL Scheme 入账（不往小星里写任何数据）。" +
                             "v1.11.39 起会只读同步小星记账的账户清单到本页（打开小星一次即同步，读不到就用手动清单）。" +
                             "装好本版后请停用独立版 XiaoxingAuto，避免双重 hook；独立版的账户、分类与商户记忆会在首次打开本页时尝试自动导入一次（独立版还装着才读得到）。",
                         modifier = Modifier.padding(16.dp),
@@ -135,7 +136,7 @@ internal fun XiaoxingScreen(
                     Column {
                         SuperSwitch(
                             title = "自动记账总开关",
-                            summary = "关掉后微信/支付宝的支付通知与账单页都不再识别（首页模块计数看它）",
+                            summary = "关掉后各来源的支付通知与账单页都不再识别（首页模块计数看它）",
                             checked = config.enabled,
                             onCheckedChange = { persist(config.copy(enabled = it)) },
                         )
@@ -152,13 +153,19 @@ internal fun XiaoxingScreen(
                             onCheckedChange = { persist(config.copy(alipayEnabled = it)) },
                         )
                         SuperSwitch(
+                            title = "建设银行",
+                            summary = "识别建行 App 的交易提醒通知与交易详情页，按卡尾号预选账户（v1.11.47 新增）",
+                            checked = config.ccbEnabled,
+                            onCheckedChange = { persist(config.copy(ccbEnabled = it)) },
+                        )
+                        SuperSwitch(
                             title = "账单页识别",
-                            summary = "打开微信/支付宝的账单详情页会自动弹出记账窗（补记旧账单用这个）；与上面的通知识别共用微信/支付宝分开关",
+                            summary = "打开微信/支付宝的账单详情页、建行的交易详情页会自动弹出记账窗（补记旧账单用这个）；与上面的通知识别共用各来源分开关",
                             checked = config.billPageEnabled,
                             onCheckedChange = { persist(config.copy(billPageEnabled = it)) },
                         )
                         Text(
-                            text = "主动触发：在微信/支付宝账单页下拉控制中心，点「账单识别」磁贴可立即识别当前页；" +
+                            text = "主动触发：在微信/支付宝账单页、建行交易详情页下拉控制中心，点「账单识别」磁贴可立即识别当前页；" +
                                 "磁贴要先在控制中心编辑界面里把「账单识别」加进去才看得见。",
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -222,11 +229,11 @@ internal fun XiaoxingScreen(
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Text(
-                        text = "1. 在 LSPosed 里给魔方勾选作用域「微信」「支付宝」和「小星记账」（小星记账是 v1.11.39 新增，只为只读同步它的账户清单），然后强停一次这三个应用（或用本页右上角按钮重启作用域）；\n" +
+                        text = "1. 在 LSPosed 里给魔方勾选作用域「微信」「支付宝」「建设银行」和「小星记账」（小星记账是 v1.11.39 新增，只为只读同步它的账户清单；建设银行是 v1.11.47 新增），然后强停一次这四个应用（或用本页右上角按钮重启作用域）；\n" +
                             "2. 在小星记账「设置 → 扩展功能」里开启 URL Scheme（入账走小星官方接口，不开记不进去）；\n" +
                             "3. 分类已按小星默认分类预置；账户优先用打开小星后自动同步回来的清单，同步不到时靠本页手动清单对齐。账户名和分类名要与小星里一模一样——小类和账户名必须在小星里已存在，对不上小星会拒绝入账，不符的在本页改；\n" +
-                            "4. 付款后会弹确认窗（直接浮在微信/支付宝页面上，宿主在后台时才跳模块页面），选好分类账户点「记账」才入账，不会自动静默记；记完会有一条「已记账」通知（开了实况通知时按实况形式发出，短时展示后收进通知栏；没看到通知就看本页「通知权限」一栏的状态）；\n" +
-                            "5. 除了付款当时的通知，打开微信/支付宝的账单详情页也会弹记账窗（账单页识别），可以补记以前漏掉的账，入账时间用账单上的交易时间；\n" +
+                            "4. 付款后会弹确认窗（直接浮在宿主页面上，宿主在后台时才跳模块页面），选好分类账户点「记账」才入账，不会自动静默记；记完会有一条「已记账」通知（开了实况通知时按实况形式发出，短时展示后收进通知栏；没看到通知就看本页「通知权限」一栏的状态）；\n" +
+                            "5. 除了付款当时的通知，打开微信/支付宝的账单详情页、建行的交易详情页也会弹记账窗（账单页识别），可以补记以前漏掉的账，入账时间用账单上的交易时间；建行的交易提醒通知需要在建行 App 里开着动账通知才有，详情页识别不依赖通知；\n" +
                             "6. 防重复：通知里同一笔 2 分钟内只弹一次；同一笔账单记过后 24 小时内不再弹，弹窗取消后 1 小时内不再弹；退款和红包不自动记；\n" +
                             "7. 主动识别：账单页停留太久或自动识别没赶上时，下拉控制中心点「账单识别」磁贴可立即对当前页识别一次（磁贴需先在控制中心编辑界面里添加；与自动识别共用防重复，同一笔不会弹两次）。\n" +
                             "注：入账只走小星官方 xxjz://api/create 接口、不往小星里写任何东西；对小星的 hook 只有只读账户同步一件事，读不到就静默回退手动清单。小星没有回执，「已记账」通知表示入账请求已发出，最终以小星里的账目为准。",
@@ -303,6 +310,7 @@ private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
         if (flat.isNotEmpty()) {
             if (c.wechatAccount !in flat) c = c.copy(wechatAccount = flat[0])
             if (c.alipayAccount !in flat) c = c.copy(alipayAccount = flat[0])
+            if (c.ccbAccount !in flat) c = c.copy(ccbAccount = flat[0])
         }
         persist(c)
     }
@@ -446,6 +454,17 @@ private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
             config.accounts.forEach { acc ->
                 OptionLine(acc, acc == config.alipayAccount) {
                     persist(config.copy(alipayAccount = acc))
+                    pickFor = null
+                }
+            }
+        }
+        DefaultAccountRow("建行默认账户", config.ccbAccount, pickFor == "ccb") {
+            pickFor = if (pickFor == "ccb") null else "ccb"
+        }
+        if (pickFor == "ccb") {
+            config.accounts.forEach { acc ->
+                OptionLine(acc, acc == config.ccbAccount) {
+                    persist(config.copy(ccbAccount = acc))
                     pickFor = null
                 }
             }
@@ -640,6 +659,7 @@ private fun AccountGroupEditor(
                 val tags = ArrayList<String>()
                 if (acc == config.wechatAccount) tags.add("微信默认")
                 if (acc == config.alipayAccount) tags.add("支付宝默认")
+                if (acc == config.ccbAccount) tags.add("建行默认")
                 if (tags.isNotEmpty()) {
                     Text(
                         text = tags.joinToString(" · "),
@@ -1125,7 +1145,7 @@ private fun DiagLogContent() {
                     val full = LogStore.readAll(context)
                     lineCount = LogStore.readRecent(context).first
                     if (full.isBlank()) {
-                        Toast.makeText(context, "还没有日志：先去微信/支付宝里付一笔或打开一张账单页", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, "还没有日志：先去微信/支付宝里付一笔、或打开一张建行交易详情页", Toast.LENGTH_LONG).show()
                     } else {
                         val name = LogExport.newFileName()
                         val shareFile = LogExport.writeShareCopy(context, name, full)
@@ -1170,7 +1190,7 @@ private fun DiagLogContent() {
                 val (count, text) = LogStore.readLastLines(context, 50)
                 lineCount = count
                 if (text.isBlank()) {
-                    Toast.makeText(context, "还没有日志：先去微信/支付宝里付一笔或打开一张账单页", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "还没有日志：先去微信/支付宝里付一笔、或打开一张建行交易详情页", Toast.LENGTH_LONG).show()
                 } else {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE)
                         as? ClipboardManager
