@@ -295,6 +295,23 @@
             </intent-filter>
         </receiver>
 
+        <!-- 小星自动记账的建行通知监听（v1.11.48）：跑在魔方
+             自身进程，经系统「通知读取」权限读建行 App 的
+             系统通知抓账——建行进程零 hook 足迹（v1.11.47 的
+             进程内路线被其加固自毁顶掉，定案见
+             xiaoxingauto/CcbNotificationListener）。声明本身
+             不生效，用户在系统设置里给魔方开了「通知读取」
+             系统才会绑定本服务。 -->
+        <service
+            android:name=".xiaoxingauto.CcbNotificationListener"
+            android:exported="true"
+            android:label="小星自动记账 · 建设银行通知"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- 小星自动记账的控制中心磁贴（v1.11.36）：「账单
              识别」，用户在微信/支付宝账单页点它主动触发识别；
              声明与 MagicPods/MagicXM4 磁贴同款（BIND_QUICK_

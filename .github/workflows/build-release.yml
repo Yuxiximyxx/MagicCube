@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.11.47-release.apk
+          cp "$SRC" dist/MagicCube-1.11.48-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.47-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.11.48-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,25 +66,26 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.11.47
-          name: 魔方 MagicCube 1.11.47
+          tag_name: v1.11.48
+          name: 魔方 MagicCube 1.11.48
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.11.47
+            ## 魔方 MagicCube 1.11.48
 
             ### 本版变化
 
-            **小星自动记账新增「建设银行」来源（魔方其他模块零改动）**
+            **紧急修复：撤下 v1.11.47 的建行进程内 hook，建行来源改走进程外通知读取（魔方其他模块零改动）**
 
-            - **双通道，与微信/支付宝同一条入账链**：①交易提醒通知——建行 App 的动账通知走专用解析（银行句式：尾号+方向词+金额，与微信/支付宝的「支付成功」句式不同，单独成文）；②交易详情页识别——打开建行任意一笔的交易详情页（就是交易提醒点开的那页），通用账单页解析直接认（带符号主金额、交易对象=商户、交易时间），并从页首「尾号为 xxxx 的储蓄账户」补出账户线索。两条通道命中后都走原确认窗、同一套去重（2 分钟窗）、同一个小星官方 Scheme 入账，不另起炉灶。
-            - **账户按尾号对名预选**：线索「建设银行储蓄卡（尾号）」经既有 RouteHint 归一化（去尾号）按名匹配小星账户清单，命中「建设银行储蓄卡」就预选它；对不上任何账户时回落新增的「建行默认账户」（默认就是建设银行储蓄卡，可在小星子页账户区改），不乱猜。解析结果（金额/商户/方式线索）都打进诊断日志（notify-hit / page-hit 行），可导出核对。
-            - **设置页**：小星自动记账子页新增「建设银行」分开关（默认开）与「建行默认账户」；「账单识别」磁贴的触发范围同步包含建行（在建行交易详情页点磁贴可立即识别当前页）。
-            - **作用域**：新增 com.chinamworld.main（中国建设银行），xposedscope 28 → 29 项；功能模块计数不变（仍 14，小星还是一个模块）。
+            - **事故定案**：v1.11.47 把建设银行列进 Xposed 作用域后，建行（9.8.2）启动约 2 秒即 SIGSEGV 自毁并反复重启、桌面图标点不进去。dropbox tombstone 显示 pc/lr/sp 全被清成异常值、回溯只有 2 帧未知地址——这是建行加固 SDK 检测到进程内 hook 后的故意自毁，不是解析代码的 bug。结论：建行进程内不能留任何 hook 足迹，本版不做任何 stealth 尝试。
+            - **止血**：com.chinamworld.main 从 xposedscope 撤下（29 → 28 项），ToolboxHook 分发与 XiaoxingHook 映射里的建行分支全部移除——建行进程内零 hook 安装，一行不留。装上本版后请在 LSPosed 里同步取消魔方的建行作用域（若还勾着），再强停一次建行 App，它应恢复正常打开。
+            - **新通道（进程外抓账）**：新增通知监听服务，跑在魔方自身进程里，经系统「通知读取」权限只读发件包为建设银行的系统通知，文本喂给 v1.11.47 已有的 CcbParser（银行句式：尾号+方向词+金额）解析，命中后走与微信/支付宝同一条入账链：同一确认窗、同一套去重（2 分钟窗）、RouteHint 按线索预选「建设银行储蓄卡」、小星官方 Scheme 入账。CcbParser 与详情页解析代码保留在仓里，但只准在模块自身进程里用。
+            - **权限引导**：小星子页「建设银行」开关下面新增一行通知读取状态——未授权时明说「建设银行识别尚未生效」并带跳转按钮；授权后显示累计收到的建行通知数。监听连接事件与每一笔建行通知（计数 + 原文摘录 + 解析结论）都写进诊断日志（notify-hit 行注明来源 ccb-listener）。
+            - **如实说明**：建行 App 是否发系统通知、文案是否合 CcbParser 句式，目前都没有样本——若它根本不发通知，这条通道就是空转（日志里监听已连接但计数恒为 0 即可定案），本版不宣称已通。
 
             ### 装后须知
 
-            - 覆盖安装即可；在 LSPosed 里给魔方新勾选作用域「中国建设银行」，强停一次建行 App 让 hook 进进程（或用小星子页右上角按钮重启作用域，宿主列表已含建行）。
-            - 交易详情页识别不依赖通知；通知通道需要建行 App 里开着动账/交易提醒通知才有。
-            - 未真机验证，实际效果以真机为准：打开建行一笔交易详情页（如抖音支付那笔 ¥61），应弹记账窗且账户预选为建设银行储蓄卡；若没弹，在小星子页导出诊断日志搜 page-hit / page-miss 行核对。
+            - 覆盖安装即可；先在 LSPosed 里取消魔方的建行作用域（若 v1.11.47 时勾过），强停一次建行 App，确认它能正常打开。
+            - 再进魔方 → 应用页 → 小星自动记账，确认「建设银行」开关开着，并按其下方的提示给魔方开系统「通知读取」权限；建行 App 内也要开着动账通知。
+            - 未真机验证，效果以真机为准：用建行卡做一笔小额消费，看是否来动账通知、是否弹记账窗且账户预选为建设银行储蓄卡；若没动静，导出小星诊断日志搜 ccb-listener 行核对（有「已连接」但计数不动 = 建行没发系统通知）。
 
           files: dist/*.apk

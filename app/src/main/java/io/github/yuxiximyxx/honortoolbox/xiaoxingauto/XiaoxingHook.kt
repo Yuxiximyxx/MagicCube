@@ -18,9 +18,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
 
 /**
  * 抓账侧 hook（传统 Xposed API）：由魔方入口 ToolboxHook
- * 按宿主包名分发，只进微信、支付宝与建设银行
- * （com.chinamworld.main，v1.11.47 新增，解析见
- * [CcbParser]）的主进程，两条识别通道：
+ * 按宿主包名分发，只进微信、支付宝的主进程，两条识别通道：
  * - 通知通道：hook NotificationManager.notify /
  *   notifyAsUser，过滤支付类通知，解析金额/商户；
  * - 账单页通道：[PageCapture] 在进程内看 Activity 页面，
@@ -45,10 +43,14 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
 object XiaoxingHook {
 
     fun install(lpparam: XC_LoadPackage.LoadPackageParam) {
+        // 建设银行（com.chinamworld.main）永不在此分发：
+        // v1.11.47 曾把它列为第三个来源，其加固检测到进程内
+        // hook 后启动即自毁闪退（tombstone 实证），v1.11.48
+        // 撤下——建行抓账改走模块自身进程的通知监听
+        // （CcbNotificationListener），建行进程零 hook 足迹。
         val source = when (lpparam.packageName) {
             "com.tencent.mm" -> Config.SOURCE_WECHAT
             "com.eg.android.AlipayGphone" -> Config.SOURCE_ALIPAY
-            "com.chinamworld.main" -> Config.SOURCE_CCB
             else -> return
         }
         // 只在主进程装：微信/支付宝的支付通知与账单页都在主
@@ -111,12 +113,8 @@ object XiaoxingHook {
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
-        // 建行文案是银行动账句式，走专用解析（v1.11.47）；其余来源照旧
-        val parsed = if (source == Config.SOURCE_CCB) {
-            CcbParser.parseNotification(title, text, listOf(bigText, subText).joinToString(" "))
-        } else {
-            PayParser.parse(title, text, listOf(bigText, subText).joinToString(" "))
-        } ?: return
+        val parsed = PayParser.parse(title, text, listOf(bigText, subText).joinToString(" "))
+            ?: return
 
         val nm = param.thisObject as? NotificationManager ?: return
         val ctx = managerContext(nm) ?: return
@@ -124,7 +122,6 @@ object XiaoxingHook {
         if (!config.enabled) return
         if (source == Config.SOURCE_WECHAT && !config.wechatEnabled) return
         if (source == Config.SOURCE_ALIPAY && !config.alipayEnabled) return
-        if (source == Config.SOURCE_CCB && !config.ccbEnabled) return
 
         DiagLog.log(
             ctx, "notify-hit",
@@ -200,8 +197,6 @@ object XiaoxingHook {
                 toast(activity, "微信识别未开启")
             source == Config.SOURCE_ALIPAY && !config.alipayEnabled ->
                 toast(activity, "支付宝识别未开启")
-            source == Config.SOURCE_CCB && !config.ccbEnabled ->
-                toast(activity, "建设银行识别未开启")
             !config.billPageEnabled -> toast(activity, "账单页识别未开启")
             else -> PageCapture.triggerManualScan(activity, source)
         }

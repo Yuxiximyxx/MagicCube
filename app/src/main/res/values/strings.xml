@@ -43,12 +43,13 @@
         <!-- QQ阅读净化（QQPure 合入，v1.11.46） -->
         <item>com.qq.reader</item>
         <!-- 小星自动记账（XiaoxingAuto 合入，v1.11.28）：微信 +
-             支付宝 + 建设银行（v1.11.47 新增）；小星记账本体
-             v1.11.39 起进作用域，只为只读同步它的账户清单
-             （不写入、入账仍走官方 Scheme） -->
+             支付宝；小星记账本体 v1.11.39 起进作用域，只为只读
+             同步它的账户清单（不写入、入账仍走官方 Scheme）。
+             建设银行不在此列：v1.11.47 曾短暂进作用域，其加固
+             检测到进程内 hook 后启动即自毁闪退，v1.11.48 撤下，
+             改走模块进程内的系统通知读取（零进程足迹） -->
         <item>com.tencent.mm</item>
         <item>com.eg.android.AlipayGphone</item>
-        <item>com.chinamworld.main</item>
         <item>com.cxincx.xxjz</item>
         <!-- 输入法玻璃（MOS液态输入合入，v1.8.0）：微信输入法 + 豆包输入法 -->
         <item>com.tencent.wetype</item>

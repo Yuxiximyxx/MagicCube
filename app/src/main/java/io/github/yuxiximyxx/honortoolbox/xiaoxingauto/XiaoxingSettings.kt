@@ -110,17 +110,16 @@ internal fun XiaoxingScreen(
                     hosts = listOf(
                         "com.tencent.mm",
                         "com.eg.android.AlipayGphone",
-                        "com.chinamworld.main",
                         "com.cxincx.xxjz",
                     ),
-                    label = "微信 / 支付宝 / 建设银行 / 小星记账",
+                    label = "微信 / 支付宝 / 小星记账",
                 )
             },
         ) {
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Text(
-                        "识别微信/支付宝的付款通知与账单详情页、建设银行的交易提醒通知与交易详情页，弹确认窗选好分类账户后，经小星记账官方 URL Scheme 入账（不往小星里写任何数据）。" +
+                        "识别微信/支付宝的付款通知与账单详情页、建设银行的动账通知（经系统「通知读取」在魔方进程内读，魔方不进建行进程——v1.11.48 起的口径，建行加固会顶掉进程内 hook），弹确认窗选好分类账户后，经小星记账官方 URL Scheme 入账（不往小星里写任何数据）。" +
                             "v1.11.39 起会只读同步小星记账的账户清单到本页（打开小星一次即同步，读不到就用手动清单）。" +
                             "装好本版后请停用独立版 XiaoxingAuto，避免双重 hook；独立版的账户、分类与商户记忆会在首次打开本页时尝试自动导入一次（独立版还装着才读得到）。",
                         modifier = Modifier.padding(16.dp),
@@ -154,18 +153,19 @@ internal fun XiaoxingScreen(
                         )
                         SuperSwitch(
                             title = "建设银行",
-                            summary = "识别建行 App 的交易提醒通知与交易详情页，按卡尾号预选账户（v1.11.47 新增）",
+                            summary = "经系统「通知读取」识别建行 App 的动账通知（魔方不进建行进程、无需给建行勾作用域），按卡尾号预选账户；需先在下面一行把通知读取权限开好",
                             checked = config.ccbEnabled,
                             onCheckedChange = { persist(config.copy(ccbEnabled = it)) },
                         )
+                        CcbListenerPermissionContent()
                         SuperSwitch(
                             title = "账单页识别",
-                            summary = "打开微信/支付宝的账单详情页、建行的交易详情页会自动弹出记账窗（补记旧账单用这个）；与上面的通知识别共用各来源分开关",
+                            summary = "打开微信/支付宝的账单详情页会自动弹出记账窗（补记旧账单用这个）；与上面的通知识别共用各来源分开关（建行无账单页识别，只走通知）",
                             checked = config.billPageEnabled,
                             onCheckedChange = { persist(config.copy(billPageEnabled = it)) },
                         )
                         Text(
-                            text = "主动触发：在微信/支付宝账单页、建行交易详情页下拉控制中心，点「账单识别」磁贴可立即识别当前页；" +
+                            text = "主动触发：在微信/支付宝账单页下拉控制中心，点「账单识别」磁贴可立即识别当前页；" +
                                 "磁贴要先在控制中心编辑界面里把「账单识别」加进去才看得见。",
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -229,11 +229,11 @@ internal fun XiaoxingScreen(
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Text(
-                        text = "1. 在 LSPosed 里给魔方勾选作用域「微信」「支付宝」「建设银行」和「小星记账」（小星记账是 v1.11.39 新增，只为只读同步它的账户清单；建设银行是 v1.11.47 新增），然后强停一次这四个应用（或用本页右上角按钮重启作用域）；\n" +
+                        text = "1. 在 LSPosed 里给魔方勾选作用域「微信」「支付宝」和「小星记账」（小星记账是 v1.11.39 新增，只为只读同步它的账户清单），然后强停一次这三个应用（或用本页右上角按钮重启作用域）；建设银行不要勾作用域（v1.11.48 起撤下：建行加固检测到进程内 hook 会启动自毁闪退），它走下面第 5 条的通知读取；\n" +
                             "2. 在小星记账「设置 → 扩展功能」里开启 URL Scheme（入账走小星官方接口，不开记不进去）；\n" +
                             "3. 分类已按小星默认分类预置；账户优先用打开小星后自动同步回来的清单，同步不到时靠本页手动清单对齐。账户名和分类名要与小星里一模一样——小类和账户名必须在小星里已存在，对不上小星会拒绝入账，不符的在本页改；\n" +
                             "4. 付款后会弹确认窗（直接浮在宿主页面上，宿主在后台时才跳模块页面），选好分类账户点「记账」才入账，不会自动静默记；记完会有一条「已记账」通知（开了实况通知时按实况形式发出，短时展示后收进通知栏；没看到通知就看本页「通知权限」一栏的状态）；\n" +
-                            "5. 除了付款当时的通知，打开微信/支付宝的账单详情页、建行的交易详情页也会弹记账窗（账单页识别），可以补记以前漏掉的账，入账时间用账单上的交易时间；建行的交易提醒通知需要在建行 App 里开着动账通知才有，详情页识别不依赖通知；\n" +
+                            "5. 除了付款当时的通知，打开微信/支付宝的账单详情页也会弹记账窗（账单页识别），可以补记以前漏掉的账，入账时间用账单上的交易时间；建设银行只有通知一条路：先在本页「建设银行」开关下面给魔方开系统「通知读取」权限（未授权时那一行会明说未生效），建行 App 里也要开着动账通知——它若根本不发系统通知，这条路就是空转，诊断日志里有监听连接与建行通知计数可核；\n" +
                             "6. 防重复：通知里同一笔 2 分钟内只弹一次；同一笔账单记过后 24 小时内不再弹，弹窗取消后 1 小时内不再弹；退款和红包不自动记；\n" +
                             "7. 主动识别：账单页停留太久或自动识别没赶上时，下拉控制中心点「账单识别」磁贴可立即对当前页识别一次（磁贴需先在控制中心编辑界面里添加；与自动识别共用防重复，同一笔不会弹两次）。\n" +
                             "注：入账只走小星官方 xxjz://api/create 接口、不往小星里写任何东西；对小星的 hook 只有只读账户同步一件事，读不到就静默回退手动清单。小星没有回执，「已记账」通知表示入账请求已发出，最终以小星里的账目为准。",
@@ -1001,6 +1001,70 @@ private fun SelfCheckContent(config: Config) {
                 fontSize = 13.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
+        }
+    }
+}
+
+/**
+ * 建行通知读取权限行（v1.11.48）：建行来源改走系统「通知
+ * 读取」后，授权与否决定这条通道是否生效——未授权必须在
+ * 本行明说「未生效」，不许静默装作在工作。状态随页面
+ * ON_RESUME 重算（与 [NotificationPermissionContent] 同
+ * 节奏），从系统设置页开完切回来立刻刷新。
+ */
+@Composable
+private fun CcbListenerPermissionContent() {
+    val context = LocalContext.current
+    val activity = context as? ComponentActivity
+    var resumeTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(activity) {
+        val lifecycle = activity?.lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumeTick++
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+    val granted = remember(resumeTick) { CcbNotificationListener.isEnabled(context) }
+    val received = remember(resumeTick) { CcbNotificationListener.receivedCount(context) }
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(
+            text = if (granted) {
+                "通知读取：已授权，建行通知由魔方在自己进程里读（累计收到 $received 条）。" +
+                    "建行若一笔都没进来，先确认建行 App 里动账通知是开着的。"
+            } else {
+                "通知读取：未授权——建设银行识别尚未生效。去系统设置给魔方开启「通知读取」后才会开始读建行通知。"
+            },
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        if (!granted) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Button(
+                onClick = {
+                    val opened = try {
+                        context.startActivity(
+                            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+                        )
+                        true
+                    } catch (t: Throwable) {
+                        false
+                    }
+                    if (!opened) {
+                        try {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:${context.packageName}"),
+                                ),
+                            )
+                        } catch (ignored: Throwable) {
+                            // 系统设置也拉不起来时算了，不崩
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(text = "去开启通知读取") }
         }
     }
 }
