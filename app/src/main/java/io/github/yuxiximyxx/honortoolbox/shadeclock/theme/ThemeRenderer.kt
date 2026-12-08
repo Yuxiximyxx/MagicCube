@@ -57,6 +57,7 @@ class RenderEnv(
 class EvalContext(
     private val model: ThemeModel,
     env: RenderEnv,
+    private val overrides: Map<String, EVal> = emptyMap(),
 ) : VarResolver {
 
     private val builtins: Map<String, EVal>
@@ -94,6 +95,11 @@ class EvalContext(
 
     override fun resolve(name: String): EVal {
         builtins[name]?.let { return it }
+        // 外部覆盖（v2.0.43）：点击切换型主题的样式索引变量靠
+        // 它注入——这类变量在 manifest 里没有 Var 声明、只有
+        // Button 的 VariableCommand 写它，引擎不执行命令，
+        // 当前选中值只能由覆盖层按落盘索引喂进来。
+        overrides[name]?.let { return it }
         if (name.startsWith("Weather.")) {
             weather[name]?.let { return it }
             missingWeatherTouches++
@@ -213,6 +219,32 @@ class ThemeRenderer(private val log: (String) -> Unit) {
     private var widgetSkipNodes: Set<XNode> = emptySet()
 
     /**
+     * 主题自带样式选择面板的剔除根（v2.0.44）：点击切换型主题在
+     * 锁屏上有一张「锁屏样式」选择面板（面板底图 + select1～N
+     * 样式缩略图 + 选中框），靠面板显隐变量（如样本的
+     * #controlVisibility）在锁屏上开合。通知中心里没有这张面板
+     * 的位置——样式切换只走点时钟轮换与设置页——渲染时整组不
+     * 画。识别口径见 [computePanelSkipNode]，load 时算一次，
+     * draw 时按节点身份整组跳过（连 visibility 都不求值，面板
+     * 的触发/变量一概不接）。没有这类面板的主题为 null。
+     */
+    private var panelSkipNode: XNode? = null
+    private var panelThumbCount: Int = 0
+
+    /**
+     * 点击切换型主题的当前样式序号（v2.0.43）：第几套（0 起），
+     * draw 时换算成样式组 visibility 比较的常量值经 EvalContext
+     * 覆盖喂给索引变量。主题没有样式组时无意义。由 HeaderOverlay
+     * 按 StyleStore 落盘值在挂载/戳记变更时赋值、点击切换时即时
+     * 更新；越界值在换算时取模归一，不会画空。
+     */
+    @Volatile
+    var styleIndex: Int = 0
+
+    /** 当前主题的样式套数（没有样式组时 0）。 */
+    val styleCount: Int get() = model?.styleSet?.values?.size ?: 0
+
+    /**
      * 加载主题（v2.0.18）：entry 是主题包本体文件（zip 直读）或
      * 旧版解压目录（迁移前兼容），按形态选 [ThemeSource]。
      */
@@ -234,6 +266,15 @@ class ThemeRenderer(private val log: (String) -> Unit) {
         widgetSkipNodes = model?.let { computeWidgetSkipNodes(it) } ?: emptySet()
         if (widgetSkipNodes.isNotEmpty()) {
             log("theme widgets: ${widgetSkipNodes.size} node(s) marked as data widgets")
+        }
+        val panel = model?.let { computePanelSkipNode(it) }
+        panelSkipNode = panel?.first
+        panelThumbCount = panel?.second ?: 0
+        if (panelSkipNode != null) {
+            log(
+                "theme style-select panel suppressed: $panelThumbCount " +
+                    "select thumbnail(s), panel subtree not rendered in shade"
+            )
         }
         if (model == null) log("theme load failed: no valid manifest.xml in $entry")
         return model != null
@@ -317,6 +358,89 @@ class ThemeRenderer(private val log: (String) -> Unit) {
         return skip
     }
 
+    /** 样式选择面板缩略图的文件名特征：select1.png、select2.png… */
+    private val SELECT_THUMB_NAME =
+        Regex("""(^|/)select\d+\.(png|jpe?g|webp)$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * 预计算样式选择面板的剔除根（load 时一次，v2.0.44）。识别
+     * 口径（拿样本主题 manifest 定）：
+     * 1) 面板标记：可视树里 ≥2 张文件名形如 select<数字>.png 的
+     *    Image——那是面板上的样式缩略图（样本为 select1～6，
+     *    每张 visibility 写 eq(#timeVisibilityMode, N)，是「当前
+     *    选中哪套」的选中框图层）。不足 2 张不成面板，返回 null。
+     * 2) 剔除根：先取全部缩略图的最低公共祖先 Group，再向上
+     *    爬——父 Group 在候选子树之外只多出 Image（面板底图，
+     *    样本的 style_bg.png，标题与关闭叉都烤在里面）或 Text
+     *    （别家主题可能把面板标题写成文字）时继续爬（样本据此
+     *    爬到 visibility=#controlVisibility 的面板组乃至只含
+     *    面板的总组）；父层一旦多出 Group / Time / DateTime
+     *    （真实内容结构，如时钟本体或与面板同级的日期）立即
+     *    停，防把锁屏本体误伤。
+     * 返回剔除根 to 缩略图张数；draw 时整组跳过。
+     */
+    private fun computePanelSkipNode(m: ThemeModel): Pair<XNode, Int>? {
+        val thumbs = ArrayList<XNode>()
+        fun collect(node: XNode) {
+            if (node.tag == "Image") {
+                val src = node.attr("src")?.trim()
+                if (src != null && SELECT_THUMB_NAME.containsMatchIn(src)) {
+                    thumbs.add(node)
+                }
+            }
+            for (c in node.children) collect(c)
+        }
+        for (r in m.roots) collect(r)
+        if (thumbs.size < 2) return null
+
+        val parent = HashMap<XNode, XNode>()
+        fun mapParents(node: XNode) {
+            for (c in node.children) {
+                parent[c] = node
+                mapParents(c)
+            }
+        }
+        for (r in m.roots) mapParents(r)
+
+        fun ancestors(n: XNode): List<XNode> {
+            val out = ArrayList<XNode>()
+            var cur: XNode? = n
+            while (cur != null) {
+                out.add(cur)
+                cur = parent[cur]
+            }
+            return out
+        }
+        var lca: XNode = thumbs[0]
+        for (t in thumbs.drop(1)) {
+            val mine = ancestors(lca).toSet()
+            lca = ancestors(t).first { it in mine }
+        }
+        if (lca.tag != "Group") return null
+
+        var candidate: XNode = lca
+        while (true) {
+            val p = parent[candidate] ?: break
+            if (p.tag != "Group") break
+            val extra = ArrayList<XNode>()
+            fun collectExtra(n: XNode) {
+                if (n === candidate) return
+                // p 本人是待评估的容器、不算「多出的内容」
+                if (n !== p && n.tag in VISUAL_TAGS) extra.add(n)
+                for (c in n.children) collectExtra(c)
+            }
+            collectExtra(p)
+            if (extra.any {
+                    it.tag == "Group" || it.tag == "Time" || it.tag == "DateTime"
+                }
+            ) {
+                break
+            }
+            candidate = p
+        }
+        return candidate to thumbs.size
+    }
+
     val isLoaded: Boolean get() = model != null
 
     /**
@@ -336,6 +460,8 @@ class ThemeRenderer(private val log: (String) -> Unit) {
         missingLogged.clear()
         missingLogged.addAll(other.missingLogged)
         widgetSkipNodes = other.widgetSkipNodes
+        panelSkipNode = other.panelSkipNode
+        panelThumbCount = other.panelThumbCount
         backgroundHandled = false
         backgroundSkipLogged = false
         contentBottomPx = other.contentBottomPx
@@ -401,7 +527,18 @@ class ThemeRenderer(private val log: (String) -> Unit) {
 
     fun draw(canvas: Canvas, env: RenderEnv) {
         val m = model ?: return
-        val ctx = EvalContext(m, env)
+        // 样式索引覆盖（v2.0.43）：序号取模归一后换算成该套的
+        // 常量值——visibility 写的是 eq(#var, 常量)，喂的必须
+        // 是常量本身而不是序号（常量未必从 0 连续编号）。
+        val ss = m.styleSet
+        val overrides: Map<String, EVal> = if (ss != null && ss.values.isNotEmpty()) {
+            val n = ss.values.size
+            val idx = ((styleIndex % n) + n) % n
+            mapOf(ss.varName to EVal.Num(ss.values[idx].toDouble()))
+        } else {
+            emptyMap()
+        }
+        val ctx = EvalContext(m, env, overrides)
         contentBottomPx = 0f
         contentTopPx = Float.MAX_VALUE
         contentLeftPx = Float.MAX_VALUE
@@ -426,6 +563,10 @@ class ThemeRenderer(private val log: (String) -> Unit) {
         scaleAcc: Float,
         alphaAcc: Float,
     ) {
+        // 样式选择面板整组不渲染（v2.0.44）：无条件跳过、连
+        // visibility 都不求值——面板显隐变量与它的触发在通知
+        // 中心一概不接，样式切换只走点时钟轮换与设置页。
+        if (node === panelSkipNode) return
         // 小模块开关关时整组/逐个跳过（v2.0.5）：连表达式都不求值
         if (!showWidgets && widgetSkipNodes.contains(node)) return
         val visExpr = node.attr("visibility")

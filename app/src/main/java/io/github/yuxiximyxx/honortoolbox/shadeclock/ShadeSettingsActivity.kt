@@ -251,6 +251,14 @@ internal fun ShadeSettingsScreen(
     var importStatus by remember { mutableStateOf("") }
     var importing by remember { mutableStateOf(false) }
 
+    // 时钟样式（独立版 v2.0.43 立、本版合入）：点击切换型主题
+    // 的套数与当前序号。套数要解析主题包（IO 线程，见下方
+    // LaunchedEffect 按选中主题刷新），序号读 StyleStore
+    // sidecar——与下拉侧点时钟切换写的是同一份文件，按主题
+    // 各记各的。
+    var styleCount by remember { mutableIntStateOf(0) }
+    var styleIndex by remember { mutableIntStateOf(0) }
+
     var clockSize by remember {
         mutableIntStateOf(
             prefs.getInt(KEY_CLOCK_SIZE, 54).coerceIn(CLOCK_DP_MIN, CLOCK_DP_MAX)
@@ -294,6 +302,20 @@ internal fun ShadeSettingsScreen(
         // 靠 SystemUI 侧的多候选采纳跟上；每次打开设置页都
         // 重申当前选择，保证自愈路径不需要用户多点任何东西。
         syncStamp()
+    }
+
+    // 时钟样式信息（独立版 v2.0.43 立、本版合入）：选中主题
+    // 一变就在 IO 线程重算套数并回读落盘序号；解析失败/非
+    // 这类主题一律 0 套、设置页不出样式节。下拉侧点时钟改
+    // 了序号后设置页已打开的情形不追（下次打开/切主题时读
+    // 到的就是新值）。
+    androidx.compose.runtime.LaunchedEffect(selectedThemeId) {
+        val id = selectedThemeId
+        val (count, index) = withContext(Dispatchers.IO) {
+            StyleStore.styleCount(context, id) to StyleStore.readIndex(context, id)
+        }
+        styleCount = count
+        styleIndex = if (count > 0) ((index % count) + count) % count else 0
     }
 
     // 头部卡片选卡列表（v2.0.32）：全机 provider 有数百个，
@@ -393,6 +415,25 @@ internal fun ShadeSettingsScreen(
         offsetDp = ThemeStore.offsetForTheme(prefs, id)
         offsetXDp = ThemeStore.offsetXForTheme(prefs, id)
         weekdayMondayStart = ThemeStore.weekdayMondayStartForTheme(prefs, id)
+        syncStamp()
+    }
+
+    /**
+     * 时钟样式上一套/下一套（独立版 v2.0.43 立、本版合入）：
+     * 序号写 StyleStore sidecar（与下拉侧点击共用同一份落
+     * 盘），再重写一次戳记——覆盖层随戳记变更重跑挂载同步
+     * 时把新序号读进去，下拉即生效，通道与其它设置一致。
+     */
+    fun cycleStyle(delta: Int) {
+        val count = styleCount
+        if (count < 2 || selectedThemeId.isEmpty()) return
+        val next = ((styleIndex + delta) % count + count) % count
+        if (next == styleIndex) return
+        styleIndex = next
+        val id = selectedThemeId
+        scope.launch(Dispatchers.IO) {
+            StyleStore.writeIndex(context, id, next)
+        }
         syncStamp()
     }
 
@@ -567,6 +608,57 @@ internal fun ShadeSettingsScreen(
                                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                                         )
                                     }
+                                }
+                            }
+                        }
+                        // 时钟样式（独立版 v2.0.43 立、本版合入）：
+                        // 当前选中主题是点击切换型（≥2 套）时才出
+                        // 这一节；序号读写走 StyleStore sidecar，
+                        // 与下拉侧点时钟切换共用同一份落盘值。
+                        if (styleCount >= 2) {
+                            SectionTitle(
+                                text = "时钟样式",
+                                insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
+                            )
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 20.dp,
+                                insideMargin = PaddingValues(16.dp),
+                            ) {
+                                Column {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            "当前第 ${styleIndex + 1} 套 / 共 $styleCount 套",
+                                            fontSize = 15.sp,
+                                            color = MiuixTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Text(
+                                            "上一套",
+                                            fontSize = 14.sp,
+                                            color = MiuixTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .clickable { cycleStyle(-1) }
+                                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                                        )
+                                        Text(
+                                            "下一套",
+                                            fontSize = 14.sp,
+                                            color = MiuixTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .clickable { cycleStyle(1) }
+                                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                                        )
+                                    }
+                                    Text(
+                                        "这类主题自带多套时钟样式：在通知中心直接点时钟也能循环切换，切换结果按主题各记各的、不会丢。",
+                                        fontSize = 13.sp,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        modifier = Modifier.padding(top = 8.dp),
+                                    )
                                 }
                             }
                         }
