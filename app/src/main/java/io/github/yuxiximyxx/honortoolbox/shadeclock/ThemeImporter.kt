@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.Log
 import io.github.yuxiximyxx.honortoolbox.shadeclock.theme.ThemePackage
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,6 +17,15 @@ import java.util.zip.ZipFile
 
 /** 已导入主题的一条登记。 */
 data class ThemeEntry(val id: String, val name: String)
+
+/**
+ * 同步通道的日志标签（魔方 v1.12.1）：此前 PublicStore /
+ * ThemeStore 的写入链每个 catch 都静默吞异常，「设置同步
+ * 到系统界面失败」到底卡在哪一步、底层是什么异常无从查
+ * 起。本版起写入失败一律带步骤与异常打到 logcat（标签
+ * ShadeClockSync），下次再犯抓 logcat 即可定案。
+ */
+internal const val SYNC_LOG_TAG = "ShadeClockSync"
 
 /**
  * 公共 Download 目录的合规读写（MediaStore）：普通应用对
@@ -31,11 +41,20 @@ object PublicStore {
         val cr = context.contentResolver
         val rel = relDir.trim('/') + "/"
         return try {
-            val uri = queryUri(cr, rel, name) ?: insertFile(cr, rel, name) ?: return false
-            val out = cr.openOutputStream(uri, "wt") ?: return false
+            val uri = queryUri(cr, rel, name) ?: insertFile(cr, rel, name)
+            if (uri == null) {
+                Log.w(SYNC_LOG_TAG, "writeFile: 查不到且插入失败 $rel$name")
+                return false
+            }
+            val out = cr.openOutputStream(uri, "wt")
+            if (out == null) {
+                Log.w(SYNC_LOG_TAG, "writeFile: openOutputStream 返回空 $rel$name")
+                return false
+            }
             out.use { it.write(data) }
             true
         } catch (t: Throwable) {
+            Log.w(SYNC_LOG_TAG, "writeFile 失败 $rel$name", t)
             false
         }
     }
@@ -58,11 +77,20 @@ object PublicStore {
         val cr = context.contentResolver
         val rel = relDir.trim('/') + "/"
         return try {
-            val uri = queryUri(cr, rel, name) ?: insertFile(cr, rel, name) ?: return null
-            val out = cr.openOutputStream(uri, "wt") ?: return null
+            val uri = queryUri(cr, rel, name) ?: insertFile(cr, rel, name)
+            if (uri == null) {
+                Log.w(SYNC_LOG_TAG, "writeStream: 查不到且插入失败 $rel$name")
+                return null
+            }
+            val out = cr.openOutputStream(uri, "wt")
+            if (out == null) {
+                Log.w(SYNC_LOG_TAG, "writeStream: openOutputStream 返回空 $rel$name")
+                return null
+            }
             out.use { input.copyTo(it) }
             uri
         } catch (t: Throwable) {
+            Log.w(SYNC_LOG_TAG, "writeStream 失败 $rel$name", t)
             null
         }
     }
@@ -206,6 +234,7 @@ object PublicStore {
             }
             cr.insert(FILES_URI, values)
         } catch (t: Throwable) {
+            Log.w(SYNC_LOG_TAG, "insertFile 失败 $rel$name", t)
             null
         }
     }
@@ -432,6 +461,94 @@ object ThemeStore {
         return false
     }
 
+    // ---- 校验写入的串行化与重试（魔方 v1.12.1）----
+    // v1.12.0 真机出现「设置同步到系统界面失败」：回查代码，
+    // writeStamp 本体自合入前未变，失败出在这条链的三个脆
+    // 弱点叠加——① 全链无重试，MediaStore 任一步瞬时失败
+    // （insert/open 与对端操作交错、provider 忙）就直接报
+    // 错；② 无串行化：打开设置页会自动跑一轮 syncStamp，
+    // 用户随即点选主题/切开关又触发一轮，两轮在 IO 线程池
+    // 并发时，一轮的 deleteOwnCandidates 会删掉另一轮刚写
+    // 好的文件，另一轮回读校验随之判失败（对端实际采纳的
+    // 是较新那份、结果是对的，报错是假的）；③ 回读校验与
+    // SystemUI 侧收敛的竞态：对端每秒 tick 的 readStamp 收
+    // 敛会把胜出副本的内容回写正本后删掉副本本体，设置侧
+    // 写完立刻回读时若收敛恰好在间隙跑完，副本已消失、校
+    // 验假阴性——同步其实已被采纳。点击切换样式合入后
+    // syncStamp 的触发点变密（样式节每点一次就触发一
+    // 轮），三个脆弱点的暴露概率随之上升。
+    // 修法（架构/戳记格式/对端读取逻辑全不动）：进程内一
+    // 把锁串行化全部校验写入；每轮重新生成内容（新时间
+    // 戳）后删候选→写→回读校验，最多 3 轮、轮间短退避；
+    // 回读首查不中先短延迟复查一次（让过 MediaStore 可见
+    // 性延迟与对端收敛的间隙），复查仍不中但自有候选已归
+    // 零时——本轮写入明明成功过、文件却消失，在串行化之
+    // 后能删掉它的只剩对端收敛、而收敛删副本前必已把内容
+    // 回写正本，即同步已被采纳——按成功处理并记日志。
+    // 每轮失败都带步骤打日志（标签 ShadeClockSync），不再
+    // 静默。调用方都在后台线程，锁内短睡可接受。
+    private val verifiedWriteLock = Any()
+
+    private fun writeVerifiedFile(
+        context: Context,
+        nameRegex: Regex,
+        fileName: String,
+        content: () -> ByteArray,
+    ): Boolean = synchronized(verifiedWriteLock) {
+        for (attempt in 1..3) {
+            val bytes = content()
+            deleteOwnCandidates(context, nameRegex)
+            val wrote = PublicStore.writeFile(
+                context, StampStore.STAMP_REL_DIR, fileName, bytes,
+            )
+            if (!wrote) {
+                Log.w(SYNC_LOG_TAG, "writeVerifiedFile $fileName 第 $attempt 轮：写入失败")
+            } else if (verifyWithRecheck(context, nameRegex, bytes)) {
+                return@synchronized true
+            } else {
+                Log.w(
+                    SYNC_LOG_TAG,
+                    "writeVerifiedFile $fileName 第 $attempt 轮：回读校验未过且候选仍在",
+                )
+            }
+            if (attempt < 3) {
+                try {
+                    Thread.sleep(if (attempt == 1) 200L else 500L)
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return@synchronized false
+                }
+            }
+        }
+        Log.e(SYNC_LOG_TAG, "writeVerifiedFile $fileName：3 轮均失败")
+        false
+    }
+
+    /** 回读校验 + 一次短延迟复查 + 「候选归零即已被对端收敛采纳」的兜底判定。 */
+    private fun verifyWithRecheck(
+        context: Context,
+        nameRegex: Regex,
+        expect: ByteArray,
+    ): Boolean {
+        if (verifyOwnContent(context, nameRegex, expect)) return true
+        try {
+            Thread.sleep(300L)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return false
+        }
+        if (verifyOwnContent(context, nameRegex, expect)) return true
+        val vanished = PublicStore
+            .listOwnFiles(context, StampStore.STAMP_REL_DIR, nameRegex).isEmpty()
+        if (vanished) {
+            Log.i(
+                SYNC_LOG_TAG,
+                "回读未见自有候选：刚写入的文件已被 SystemUI 侧收敛采纳，按成功处理",
+            )
+        }
+        return vanished
+    }
+
     /**
      * 按当前偏好重写 stamp.txt（调用方需在 IO 线程执行）；返回
      * 是否经回读校验确认落盘。
@@ -444,63 +561,49 @@ object ThemeStore {
      * 全部戳记候选，再写一份（落盘名仍可能被改成副本，但
      * 自有候选只剩这一份），最后回读校验内容一致才算成功；
      * hook 侧采纳胜者后也会删旧副本收敛（见 StampStore），
-     * 两侧合力保证目录里最新写入就是唯一权威。
+     * 两侧合力保证目录里最新写入就是唯一权威。写入的串行
+     * 化/重试/复查走 writeVerifiedFile（魔方 v1.12.1）。
      */
-    fun writeStamp(context: Context, prefs: SharedPreferences): Boolean {
-        val selected = prefs.getString(KEY_SELECTED_THEME, "") ?: ""
-        val topStyle = prefs.getString(KEY_TOP_STYLE, StampStore.TOP_STYLE_THEME)
-            ?: StampStore.TOP_STYLE_THEME
-        val heightMode = prefs.getInt(KEY_HEIGHT_MODE, StampStore.HEIGHT_FOLLOW)
-        val showBackground = prefs.getBoolean(KEY_SHOW_BACKGROUND, false)
-        val showWidgets = prefs.getBoolean(KEY_SHOW_WIDGETS, false)
-        // 偏移按主题下发（v2.0.21）：戳记第 7 行仍是单个值，
-        // 取当前选中主题的那一份；先跑存量迁移保证旧全局值
-        // 已搬进映射。
-        migrateLegacyOffset(prefs)
-        val offsetDp = offsetForTheme(prefs, selected)
-        val offsetXDp = offsetXForTheme(prefs, selected)
-        // 星期编号模式同样按主题下发（v2.0.23，戳记第 10 行）
-        val weekdayMondayStart = weekdayMondayStartForTheme(prefs, selected)
-        val hideCarrier = prefs.getBoolean(KEY_HIDE_CARRIER, true)
-        // 头部卡片（v2.0.32）：全局一份，下发到戳记第 11/12 行
-        val cardMode = prefs.getBoolean(KEY_CARD_MODE, true)
-        val cardProvider = prefs.getString(KEY_CARD_PROVIDER, StampStore.DEFAULT_CARD_PROVIDER)
-            ?: StampStore.DEFAULT_CARD_PROVIDER
-        // 设备中心退出返回控制中心（v1.11.19 合入）：全局一份，下发到戳记第 13 行
-        val deviceCenterBack = prefs.getBoolean(KEY_DEVICE_CENTER_BACK, true)
-        val content = StampStore.formatStamp(
-            selected, System.currentTimeMillis(), heightMode, topStyle,
-            showBackground, showWidgets, offsetDp, hideCarrier, offsetXDp,
-            weekdayMondayStart, cardMode, cardProvider, deviceCenterBack,
-        )
-        val bytes = content.toByteArray(Charsets.UTF_8)
-        deleteOwnCandidates(context, STAMP_FILE_NAME)
-        if (!PublicStore.writeFile(
-                context, StampStore.STAMP_REL_DIR, StampStore.STAMP_NAME, bytes,
-            )
-        ) {
-            return false
+    fun writeStamp(context: Context, prefs: SharedPreferences): Boolean =
+        writeVerifiedFile(context, STAMP_FILE_NAME, StampStore.STAMP_NAME) {
+            val selected = prefs.getString(KEY_SELECTED_THEME, "") ?: ""
+            val topStyle = prefs.getString(KEY_TOP_STYLE, StampStore.TOP_STYLE_THEME)
+                ?: StampStore.TOP_STYLE_THEME
+            val heightMode = prefs.getInt(KEY_HEIGHT_MODE, StampStore.HEIGHT_FOLLOW)
+            val showBackground = prefs.getBoolean(KEY_SHOW_BACKGROUND, false)
+            val showWidgets = prefs.getBoolean(KEY_SHOW_WIDGETS, false)
+            // 偏移按主题下发（v2.0.21）：戳记第 7 行仍是单个值，
+            // 取当前选中主题的那一份；先跑存量迁移保证旧全局值
+            // 已搬进映射。
+            migrateLegacyOffset(prefs)
+            val offsetDp = offsetForTheme(prefs, selected)
+            val offsetXDp = offsetXForTheme(prefs, selected)
+            // 星期编号模式同样按主题下发（v2.0.23，戳记第 10 行）
+            val weekdayMondayStart = weekdayMondayStartForTheme(prefs, selected)
+            val hideCarrier = prefs.getBoolean(KEY_HIDE_CARRIER, true)
+            // 头部卡片（v2.0.32）：全局一份，下发到戳记第 11/12 行
+            val cardMode = prefs.getBoolean(KEY_CARD_MODE, true)
+            val cardProvider = prefs.getString(KEY_CARD_PROVIDER, StampStore.DEFAULT_CARD_PROVIDER)
+                ?: StampStore.DEFAULT_CARD_PROVIDER
+            // 设备中心退出返回控制中心（v1.11.19 合入）：全局一份，下发到戳记第 13 行
+            val deviceCenterBack = prefs.getBoolean(KEY_DEVICE_CENTER_BACK, true)
+            StampStore.formatStamp(
+                selected, System.currentTimeMillis(), heightMode, topStyle,
+                showBackground, showWidgets, offsetDp, hideCarrier, offsetXDp,
+                weekdayMondayStart, cardMode, cardProvider, deviceCenterBack,
+            ).toByteArray(Charsets.UTF_8)
         }
-        return verifyOwnContent(context, STAMP_FILE_NAME, bytes)
-    }
 
     /**
      * 「重启系统界面」请求（v2.0.12 通道）：把请求时刻写入
      * restart.txt。与 writeStamp 同口径（v2.0.20）：先清本安
      * 装拥有的全部 restart 候选再写一份、回读校验；返回是否
-     * 确认落盘。
+     * 确认落盘。串行化/重试同走 writeVerifiedFile（v1.12.1）。
      */
-    fun writeRestartRequest(context: Context): Boolean {
-        val bytes = System.currentTimeMillis().toString().toByteArray(Charsets.UTF_8)
-        deleteOwnCandidates(context, RESTART_FILE_NAME)
-        if (!PublicStore.writeFile(
-                context, StampStore.STAMP_REL_DIR, StampStore.RESTART_NAME, bytes,
-            )
-        ) {
-            return false
+    fun writeRestartRequest(context: Context): Boolean =
+        writeVerifiedFile(context, RESTART_FILE_NAME, StampStore.RESTART_NAME) {
+            System.currentTimeMillis().toString().toByteArray(Charsets.UTF_8)
         }
-        return verifyOwnContent(context, RESTART_FILE_NAME, bytes)
-    }
 
     /** 删除一个主题：清资产、摘登记、若是当前选中则清选中，最后重写 stamp。 */
     fun deleteTheme(context: Context, prefs: SharedPreferences, id: String) {
