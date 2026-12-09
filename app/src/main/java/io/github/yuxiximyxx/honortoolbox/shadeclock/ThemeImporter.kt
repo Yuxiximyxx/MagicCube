@@ -179,10 +179,21 @@ object PublicStore {
 
     private val FILES_URI: Uri = MediaStore.Files.getContentUri("external")
 
+    /**
+     * 最近一次 insert 的底层异常（魔方 v1.12.3）：writeFile 的
+     * 失败有多种成因，writeVerifiedFile 据此判断是否进孤儿行
+     * 恢复分支——只有 insert 撞 _data 唯一约束（孤儿行占位）
+     * 才走恢复，其余失败维持原重试节奏。writeFile 入口清零。
+     */
+    @Volatile
+    var lastInsertError: Throwable? = null
+        private set
+
     /** relDir 形如 "Download/HonorToolbox/shadeclock/themes/<id>"（无首尾斜杠）。 */
     fun writeFile(context: Context, relDir: String, name: String, data: ByteArray): Boolean {
         val cr = context.contentResolver
         val rel = relDir.trim('/') + "/"
+        lastInsertError = null
         return try {
             val uri = queryUri(cr, rel, name) ?: insertFile(context, cr, rel, name)
             if (uri == null) {
@@ -378,9 +389,123 @@ object PublicStore {
             }
             cr.insert(FILES_URI, values)
         } catch (t: Throwable) {
+            lastInsertError = t
             SyncLog.w(context, "insertFile 失败 $rel$name", t)
             null
         }
+    }
+
+    /**
+     * 孤儿行恢复写入（魔方 v1.12.3）：MediaStore 的 files 表里
+     * 留着目标路径的孤儿行时——系统界面侧用裸文件 IO 删/建戳
+     * 记文件，媒体库索引没跟上，行还在、文件没了——设置侧
+     * insert 该路径撞 _data 唯一约束恒定失败（真机证据：
+     * SQLiteConstraintException: UNIQUE constraint failed:
+     * files._data，附 OS error - 2: No such file or
+     * directory），三轮重试救不回来。恢复三步：
+     * a. 按路径查现有行（不预设归本安装所有），查到且可写就
+     *    经该行 Uri 更新内容并回读比对；
+     * b. 查不到或更新被所有权拒，转裸文件 IO 直写同一路径
+     *    （系统界面侧本来就是裸 IO 读戳，产物等价），回读走
+     *    裸 IO 比对；
+     * c. 对该路径调一次 MediaScannerConnection.scanFile 让媒
+     *    体库对账：文件在则刷新行、文件不在则清掉孤儿行，
+     *    下一轮/下次回归正常 MediaStore 路径。
+     * 恢复走哪条、成败如何一律打日志（ShadeClockSync +
+     * sync.log）；设置侧若连裸 IO 都写不进（无全部文件访
+     * 问），这个事实也明确记下，不许静默吞。调用方在 IO 线
+     * 程；scanFile 回调等待有上限，不许拖死同步链。
+     */
+    fun recoverWrite(
+        context: Context,
+        relDir: String,
+        name: String,
+        data: ByteArray,
+    ): Boolean {
+        val cr = context.contentResolver
+        val rel = relDir.trim('/') + "/"
+        val absPath = "/sdcard/" + relDir.trim('/') + "/" + name
+        var recovered = false
+        // a. 经现有行 Uri 更新
+        val existing = queryUri(cr, rel, name)
+        if (existing != null) {
+            try {
+                val out = cr.openOutputStream(existing, "wt")
+                    ?: throw java.io.IOException("openOutputStream 返回空")
+                out.use { it.write(data) }
+                val back = readOwnFile(context, existing)
+                if (back != null && back.contentEquals(data)) {
+                    SyncLog.i(
+                        context,
+                        "recoverWrite $rel$name：恢复分支 a 经现有行 Uri 更新成功",
+                    )
+                    recovered = true
+                } else {
+                    SyncLog.w(
+                        context,
+                        "recoverWrite $rel$name：恢复分支 a 写入后回读不一致",
+                    )
+                }
+            } catch (t: Throwable) {
+                SyncLog.w(
+                    context,
+                    "recoverWrite $rel$name：恢复分支 a 更新被拒，转裸 IO",
+                    t,
+                )
+            }
+        } else {
+            SyncLog.i(
+                context,
+                "recoverWrite $rel$name：按路径查不到现有行" +
+                    "（孤儿行对本安装不可见），转裸 IO",
+            )
+        }
+        // b. 裸文件 IO 直写
+        if (!recovered) {
+            try {
+                val file = File(absPath)
+                file.parentFile?.mkdirs()
+                file.writeBytes(data)
+                if (file.readBytes().contentEquals(data)) {
+                    SyncLog.i(
+                        context,
+                        "recoverWrite $rel$name：恢复分支 b 裸 IO 直写成功",
+                    )
+                    recovered = true
+                } else {
+                    SyncLog.w(
+                        context,
+                        "recoverWrite $rel$name：恢复分支 b 写入后回读不一致",
+                    )
+                }
+            } catch (t: Throwable) {
+                SyncLog.w(
+                    context,
+                    "recoverWrite $rel$name：恢复分支 b 裸 IO 直写失败",
+                    t,
+                )
+                val msg = t.message ?: ""
+                if (msg.contains("Permission denied") || msg.contains("EACCES")) {
+                    SyncLog.e(
+                        context,
+                        "recoverWrite $rel$name：设置侧无全部文件访问，" +
+                            "裸 IO 直写该目录被系统拒绝",
+                    )
+                }
+            }
+        }
+        // c. 媒体库对账：清/刷新孤儿行，等回调但有上限
+        try {
+            val latch = java.util.concurrent.CountDownLatch(1)
+            android.media.MediaScannerConnection.scanFile(
+                context, arrayOf(absPath), null,
+            ) { _, _ -> latch.countDown() }
+            latch.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
+            SyncLog.i(context, "recoverWrite $rel$name：已调 scanFile 对账该路径")
+        } catch (t: Throwable) {
+            SyncLog.w(context, "recoverWrite $rel$name：scanFile 对账失败", t)
+        }
+        return recovered
     }
 
     private fun mimeFor(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
@@ -631,6 +756,11 @@ object ThemeStore {
     // 回写正本，即同步已被采纳——按成功处理并记日志。
     // 每轮失败都带步骤打日志（标签 ShadeClockSync），不再
     // 静默。调用方都在后台线程，锁内短睡可接受。
+    // v1.12.3 补：v1.12.2 的 sync.log 定案——三轮恒失败不是
+    // 竞态，是 MediaStore 孤儿行占位（对端裸 IO 删文件、索
+    // 引行没跟上），insert 撞 _data 唯一约束。故写入步撞此
+    // 异常时在本轮内进 PublicStore.recoverWrite 恢复分支；
+    // 恢复分支之外的语义（串行/三轮/退避/收敛判成功）不变。
     private val verifiedWriteLock = Any()
 
     private fun writeVerifiedFile(
@@ -646,6 +776,29 @@ object ThemeStore {
             val wrote = PublicStore.writeFile(
                 context, StampStore.STAMP_REL_DIR, fileName, bytes,
             )
+            if (!wrote && isOrphanRowCollision(PublicStore.lastInsertError)) {
+                // 孤儿行占位（魔方 v1.12.3）：insert 撞 _data 唯
+                // 一约束是恒定失败、不是竞态（v1.12.2 的
+                // sync.log 实锤），本轮内直接进恢复分支（查行
+                // 更新 / 裸 IO 直写 / scanFile 对账，见
+                // PublicStore.recoverWrite）；恢复自带回读校
+                // 验，成功即按本轮成功处理，失败才落到下面的
+                // 判负与下一轮重试——下一轮 insert 面对的已是
+                // 对账过的索引，可能直接回归正常路径。
+                SyncLog.w(
+                    context,
+                    "writeVerifiedFile $fileName 第 $attempt 轮：" +
+                        "insert 撞孤儿行，进恢复分支",
+                    PublicStore.lastInsertError,
+                )
+                if (PublicStore.recoverWrite(
+                        context, StampStore.STAMP_REL_DIR, fileName, bytes,
+                    )
+                ) {
+                    SyncDiagnostics.lastFailureDetail = null
+                    return@synchronized true
+                }
+            }
             if (!wrote) {
                 lastStep = "写入失败"
                 SyncLog.w(context, "writeVerifiedFile $fileName 第 $attempt 轮：写入失败")
@@ -682,6 +835,20 @@ object ThemeStore {
             append("（完整日志见 Download/HonorToolbox/shadeclock/sync.log）")
         }
         false
+    }
+
+    /** insert 失败是否为 MediaStore 孤儿行占位（_data 唯一约束撞车）。 */
+    private fun isOrphanRowCollision(t: Throwable?): Boolean {
+        var cur: Throwable? = t
+        while (cur != null) {
+            if (cur is android.database.sqlite.SQLiteConstraintException) return true
+            val msg = cur.message ?: ""
+            if (msg.contains("UNIQUE constraint failed") && msg.contains("_data")) {
+                return true
+            }
+            cur = cur.cause
+        }
+        return false
     }
 
     /** 回读校验 + 一次短延迟复查 + 「候选归零即已被对端收敛采纳」的兜底判定。 */
