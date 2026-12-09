@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.12.2-release.apk
+          cp "$SRC" dist/MagicCube-1.12.3-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.12.2-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.12.3-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,27 +66,28 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.12.2
-          name: 魔方 MagicCube 1.12.2
+          tag_name: v1.12.3
+          name: 魔方 MagicCube 1.12.3
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.12.2
+            ## 魔方 MagicCube 1.12.3
 
             ### 本版变化
 
-            **主题同步失败先补证据链（仅 shadeclock 同步链，魔方其他模块零改动）**
+            **主题同步失败按日志定案修复（仅 shadeclock 同步链，魔方其他模块零改动）**
 
-            v1.12.1 的串行+重试+收敛判成功在真机仍复现「设置同步到系统界面失败」；按 MediaStore 所有权语义复审写入链，未审出能静态定案的恒定失败点（正本归对端时落自有副本的路径判据自洽、收敛竞态的时间窗也解释不了三轮恒失败），真因需要失败当场的日志才能定。本版先把证据送到手边，不凭猜改同步语义：
+            v1.12.2 的 sync.log 把真因送回来了：MediaStore 索引里留着 stamp.txt 路径的孤儿行——系统界面侧用裸文件 IO 删/建戳记文件，媒体库索引没跟上，行还在、文件没了；设置侧每次 insert 该路径都撞 _data 唯一约束（SQLiteConstraintException: UNIQUE constraint failed: files._data），三轮重试是恒定失败、不是竞态。本版在写入步加恢复分支：
 
-            - 同步失败时，报错文案下方直接显示失败详情：卡住的步骤（写入失败 / 回读校验未过）、轮次与最近一次底层异常摘要；
-            - ShadeClockSync 全量日志除 logcat 外再镜像一份到 Download/HonorToolbox/shadeclock/sync.log（带时间戳、追加写），用文件管理器就能打开、能直接发回来定案；
-            - 同步的写入/校验/收敛语义与 v1.12.1 完全一致，戳记格式、目录与系统界面侧读取逻辑均未动。
+            - insert 撞孤儿行时，先按路径查现有行、经其 Uri 更新内容并回读比对；
+            - 查不到或更新被拒，转裸文件 IO 直写同一路径（系统界面侧本来就裸 IO 读戳，产物等价），回读走裸 IO；
+            - 恢复后对该路径调一次媒体扫描对账，清/刷新孤儿行，下次回归正常 MediaStore 写入路径。
+            - 恢复走哪条、成败如何照旧双写日志（ShadeClockSync + sync.log），失败详情仍在报错文案下方上屏；戳记格式、目录、正常写入路径与三轮重试/收敛判据均未动。
 
             ### 装后须知
 
             - 覆盖安装即可；作用域无变化，不用新勾任何应用。
             - 独立版 HonorShadeClock 仍请保持停用（防双重注入）；主题数据仍在魔方目录内，本版不涉及迁移。
-            - 若仍遇到同步失败：复现一次后，把主题管理页报错下方的失败详情截图、再把 Download/HonorToolbox/shadeclock/sync.log 发回来，即可按日志定案修复。
+            - 验证点：主题管理里点选切换主题、再切回，并连点上一套/下一套，应不再出现「设置同步到系统界面失败」；若仍失败，把报错下方详情截图 + Download/HonorToolbox/shadeclock/sync.log 发回。
             - 未真机验证，效果以真机为准。
 
           files: dist/*.apk
