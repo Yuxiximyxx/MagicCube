@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.12.0-release.apk
+          cp "$SRC" dist/MagicCube-1.12.1-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.12.0-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.12.1-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,29 +66,29 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.12.0
-          name: 魔方 MagicCube 1.12.0
+          tag_name: v1.12.1
+          name: 魔方 MagicCube 1.12.1
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.12.0
+            ## 魔方 MagicCube 1.12.1
 
             ### 本版变化
 
-            **通知中心主题（shadeclock）引擎合入独立版 HonorShadeClock v2.0.45–v2.0.49 的全部改动（魔方其他模块零改动）**
+            **修主题管理「设置同步到系统界面失败，请再操作一次」（仅 shadeclock 同步链，魔方其他模块零改动）**
 
-            独立版这五版逐个主题补齐的引擎能力，本版一次性对齐进魔方：
+            回查定案：写戳记的代码本体没有被改坏，失败出在同步链的三个脆弱点叠加——写入无重试（MediaStore 任一步瞬时失败就直接报错）、多次同步无串行化（打开主题管理页会自动同步一轮、随即点选主题又触发一轮，两轮并发时一轮删候选会删掉另一轮刚写好的戳记文件，回读校验随之误判失败）、回读校验与系统界面侧每秒收敛的竞态（戳记其实已被系统界面采纳，回读却扑空）。点击切换样式合入后同步触发变密，竞态暴露概率上升。
 
-            - **Image+srcid 拼数字时钟修通（v2.0.45）**：一类主题不用 Time 元素、靠 Image 的 srcid 表达式现算数字图，此前 srcid 数值不取整会拼出 t_1.7.png 这类不存在的文件、时钟十位恒缺图。现数值 srcid 取整拼图；补内置变量 #time_format / #hour12 / #ampm 并按系统 12/24 小时制下发；DateTime 的 typeface 可按属性名读主题包内字体（锁屏目录），日期格式补 MMM/MMMM/EEE/EEEE 英文月名与星期。
-            - **Bubblegum 双影修复 + 图片真模糊（v2.0.46）**：磨砂玻璃数字主题的两层同尺寸素材（实心体 + 高光层）被误读的 0.9 缩放错位成双影，现 Image 的 scaleX/scaleY 一律不读、两层严格对位；Image 的 blurRadius 实现真模糊（离屏渲染、按路径+半径缓存只算一次、辉光不被裁）。
-            - **农历日期格式（v2.0.47）**：DateTime 格式补农历系字母——N 农历月日（如 冬月初一）、NN 干支月、e 农历日名、ee 干支日、t 当日节气名；农历换算走系统 ICU 中文历。
-            - **干支年 + 时钟字距（v2.0.48）**：格式补 Y 干支年（如 丙午）；Time 元素的 space 属性接入排版，数字间距按主题口径生效、居中不漂移，没写 space 的主题排版不变。
-            - **黄历主题三处补齐（v2.0.49）**：补内置变量 #system.time.hour1/hour2/min1/min2（喂数字字符串、跟随系统时制），黄历类主题的大时钟四位数字可正常拼出；格式补 A 生肖（如 丙午马年）；补内置变量 #lunarMonth/#lunarDay，靠农历月日判断显隐的节日文案可正常触发。
+            - 同步写入改为进程内串行执行，并带最多 3 轮重试（每轮重新生成戳记、轮间短退避），瞬时失败自愈；
+            - 回读校验加一次短延迟复查；戳记文件已被系统界面侧收敛采纳（副本被收敛删除）时按同步成功处理，不再误报；
+            - 同步链全程补日志（logcat 标签 ShadeClockSync，带失败步骤与底层异常），下次再犯可直接从日志定案；
+            - 「重启系统界面」的 restart.txt 写入同走这套加固实现。
+
+            戳记格式、目录与系统界面侧的读取逻辑均未动；v1.12.0 合入的主题引擎能力（农历/干支/生肖/节气、样式切换、space 字距、blurRadius 等）无回退。
 
             ### 装后须知
 
             - 覆盖安装即可；作用域无变化，不用新勾任何应用。
-            - **请停用独立版 HonorShadeClock**：魔方内置的通知中心主题已与独立版功能一致，两份同时启用会双重注入 SystemUI。停用后独立版可以留着不打开，但不要再在独立版里改设置。
-            - **主题数据不迁移**：魔方的主题存放在 Download/HonorToolbox/shadeclock/，与独立版的 Download/HonorShadeClock/ 是两套目录——请在魔方的主题管理里重新导入主题文件；点击切换主题的样式序号也从第一套重新记。
+            - 独立版 HonorShadeClock 仍请保持停用（防双重注入）；主题数据仍在魔方目录内，本版不涉及迁移。
             - 未真机验证，效果以真机为准。
 
           files: dist/*.apk
