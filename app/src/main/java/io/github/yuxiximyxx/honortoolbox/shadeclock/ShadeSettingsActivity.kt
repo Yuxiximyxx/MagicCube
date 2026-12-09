@@ -249,6 +249,10 @@ internal fun ShadeSettingsScreen(
         )
     }
     var importStatus by remember { mutableStateOf("") }
+    // 同步失败详情（v1.12.2）：writeVerifiedFile 记在
+    // SyncDiagnostics 的步骤/轮次/底层异常摘要，报错时显示
+    // 在报错文案下方；同步成功即清空。
+    var syncFailureDetail by remember { mutableStateOf("") }
     var importing by remember { mutableStateOf(false) }
 
     // 时钟样式（独立版 v2.0.43 立、本版合入）：点击切换型主题
@@ -276,9 +280,14 @@ internal fun ShadeSettingsScreen(
             // 不再静默丢弃（v2.0.19 选了主题不跟随就是静默
             // 失败吃掉的）。
             val ok = ThemeStore.writeStamp(context, prefs)
-            if (!ok) {
-                withContext(Dispatchers.Main) {
+            withContext(Dispatchers.Main) {
+                if (!ok) {
                     importStatus = "设置同步到系统界面失败，请再操作一次"
+                    // v1.12.2：失败的步骤/轮次/底层异常摘要一并
+                    // 上屏，不再只有一句无信息量的报错。
+                    syncFailureDetail = SyncDiagnostics.lastFailureDetail ?: ""
+                } else {
+                    syncFailureDetail = ""
                 }
             }
         }
@@ -564,6 +573,14 @@ internal fun ShadeSettingsScreen(
                                     Text(
                                         importStatus,
                                         fontSize = 13.sp,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                    )
+                                }
+                                if (syncFailureDetail.isNotEmpty()) {
+                                    Text(
+                                        syncFailureDetail,
+                                        fontSize = 12.sp,
                                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                                     )

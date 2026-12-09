@@ -12,7 +12,11 @@ import io.github.yuxiximyxx.honortoolbox.shadeclock.theme.ThemePackage
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.text.SimpleDateFormat
 import java.util.Collections
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipFile
 
 /** 已导入主题的一条登记。 */
@@ -23,9 +27,148 @@ data class ThemeEntry(val id: String, val name: String)
  * ThemeStore 的写入链每个 catch 都静默吞异常，「设置同步
  * 到系统界面失败」到底卡在哪一步、底层是什么异常无从查
  * 起。本版起写入失败一律带步骤与异常打到 logcat（标签
- * ShadeClockSync），下次再犯抓 logcat 即可定案。
+ * ShadeClockSync），下次再犯抓 logcat 即可定案。v1.12.2 起
+ * 日志改经 SyncLog 出口：logcat 之外再镜像一份到同目录的
+ * sync.log 落文件（见 SyncLog），失败摘要另记 SyncDiagnostics
+ * 供设置页上屏——v1.12.1 的失败在真机复现后，用户捞不出
+ * logcat，证据链断在最后一公里。
  */
 internal const val SYNC_LOG_TAG = "ShadeClockSync"
+
+/**
+ * 最近一次同步失败的结构化摘要（魔方 v1.12.2）：writeVerifiedFile
+ * 三轮全败时把文件名/最后卡住的步骤/最近底层异常记在这里，
+ * 设置页报错时直接显示在报错文案下方，用户不用捞 logcat
+ * 就能把失败点说清；同步成功时清掉，不留过期信息误导。
+ */
+internal object SyncDiagnostics {
+    @Volatile
+    var lastFailureDetail: String? = null
+}
+
+/**
+ * 同步链日志出口（魔方 v1.12.2）：ShadeClockSync 的每行日志除
+ * 照旧打 logcat 外，再镜像一份到同目录的 sync.log（带时间戳、
+ * 追加写），用户用文件管理器就能把日志发回来定案——v1.12.1
+ * 只打 logcat、用户捞不出来，等于没留证据。
+ * 镜像写 sync.log 走本对象自己的裸 MediaStore 操作（不经
+ * PublicStore，避免日志里套日志的递归），失败只落 logcat、
+ * 绝不反过来影响同步链本体。sync.log 只是戳记目录里一个普
+ * 通文件，文件名不匹配 stamp/restart/style 任何一家的候选
+ * 正则，两侧的候选扫描都不会误认它。调用方都在 IO 线程。
+ */
+internal object SyncLog {
+
+    private val FILES_URI: Uri = MediaStore.Files.getContentUri("external")
+    private const val FILE_NAME = "sync.log"
+    private val LOG_NAME = Regex("""sync( \(\d+\))?\.log""")
+    private const val MAX_BYTES = 192 * 1024
+    private val mirrorLock = Any()
+    private val mirroring = AtomicBoolean(false)
+
+    /** 最近一次带异常的日志摘要（类名+消息），供失败详情引用。 */
+    @Volatile
+    var lastErrorSummary: String? = null
+        private set
+
+    fun i(context: Context, msg: String) {
+        Log.i(SYNC_LOG_TAG, msg)
+        mirror(context, "I", msg, null)
+    }
+
+    fun w(context: Context, msg: String, t: Throwable? = null) {
+        Log.w(SYNC_LOG_TAG, msg, t)
+        noteError(t)
+        mirror(context, "W", msg, t)
+    }
+
+    fun e(context: Context, msg: String, t: Throwable? = null) {
+        Log.e(SYNC_LOG_TAG, msg, t)
+        noteError(t)
+        mirror(context, "E", msg, t)
+    }
+
+    private fun noteError(t: Throwable?) {
+        if (t != null) {
+            lastErrorSummary =
+                "${t.javaClass.simpleName}: ${t.message ?: ""}".take(200)
+        }
+    }
+
+    private fun mirror(context: Context, level: String, msg: String, t: Throwable?) {
+        if (!mirroring.compareAndSet(false, true)) return
+        try {
+            synchronized(mirrorLock) {
+                val ts = SimpleDateFormat(
+                    "yyyy-MM-dd HH:mm:ss.SSS", Locale.US,
+                ).format(Date())
+                val line = buildString {
+                    append(ts).append(' ').append(level).append(' ').append(msg)
+                    if (t != null) {
+                        append(" | ").append(t.javaClass.simpleName)
+                            .append(": ").append(t.message ?: "")
+                    }
+                    append('\n')
+                }
+                appendLine(context, line.toByteArray(Charsets.UTF_8))
+            }
+        } catch (th: Throwable) {
+            // 镜像失败只落 logcat，不许影响同步链本体
+            Log.w(SYNC_LOG_TAG, "sync.log 镜像写入失败", th)
+        } finally {
+            mirroring.set(false)
+        }
+    }
+
+    /** 读回自有 sync.log 旧内容、拼上新行、整体写回（超限留尾部）。 */
+    private fun appendLine(context: Context, line: ByteArray) {
+        val cr = context.contentResolver
+        val rel = StampStore.STAMP_REL_DIR + "/"
+        var uri: Uri? = null
+        cr.query(
+            FILES_URI,
+            arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+            ),
+            "${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+            arrayOf(rel),
+            null,
+        )?.use { cursor ->
+            val idIdx = cursor.getColumnIndex(MediaStore.MediaColumns._ID)
+            val nameIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(nameIdx) ?: continue
+                if (LOG_NAME.matches(name)) {
+                    uri = ContentUris.withAppendedId(FILES_URI, cursor.getLong(idIdx))
+                    break
+                }
+            }
+        }
+        var existing = ByteArray(0)
+        val found = uri
+        if (found != null) {
+            existing = try {
+                cr.openInputStream(found)?.use { it.readBytes() } ?: ByteArray(0)
+            } catch (th: Throwable) {
+                ByteArray(0)
+            }
+        }
+        var merged = existing + line
+        if (merged.size > MAX_BYTES) {
+            merged = merged.copyOfRange(merged.size - MAX_BYTES / 2, merged.size)
+        }
+        val target = found ?: cr.insert(
+            FILES_URI,
+            ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, FILE_NAME)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, rel)
+                put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+            },
+        ) ?: return
+        cr.openOutputStream(target, "wt")?.use { it.write(merged) }
+    }
+}
 
 /**
  * 公共 Download 目录的合规读写（MediaStore）：普通应用对
@@ -41,20 +184,20 @@ object PublicStore {
         val cr = context.contentResolver
         val rel = relDir.trim('/') + "/"
         return try {
-            val uri = queryUri(cr, rel, name) ?: insertFile(cr, rel, name)
+            val uri = queryUri(cr, rel, name) ?: insertFile(context, cr, rel, name)
             if (uri == null) {
-                Log.w(SYNC_LOG_TAG, "writeFile: 查不到且插入失败 $rel$name")
+                SyncLog.w(context, "writeFile: 查不到且插入失败 $rel$name")
                 return false
             }
             val out = cr.openOutputStream(uri, "wt")
             if (out == null) {
-                Log.w(SYNC_LOG_TAG, "writeFile: openOutputStream 返回空 $rel$name")
+                SyncLog.w(context, "writeFile: openOutputStream 返回空 $rel$name")
                 return false
             }
             out.use { it.write(data) }
             true
         } catch (t: Throwable) {
-            Log.w(SYNC_LOG_TAG, "writeFile 失败 $rel$name", t)
+            SyncLog.w(context, "writeFile 失败 $rel$name", t)
             false
         }
     }
@@ -77,20 +220,20 @@ object PublicStore {
         val cr = context.contentResolver
         val rel = relDir.trim('/') + "/"
         return try {
-            val uri = queryUri(cr, rel, name) ?: insertFile(cr, rel, name)
+            val uri = queryUri(cr, rel, name) ?: insertFile(context, cr, rel, name)
             if (uri == null) {
-                Log.w(SYNC_LOG_TAG, "writeStream: 查不到且插入失败 $rel$name")
+                SyncLog.w(context, "writeStream: 查不到且插入失败 $rel$name")
                 return null
             }
             val out = cr.openOutputStream(uri, "wt")
             if (out == null) {
-                Log.w(SYNC_LOG_TAG, "writeStream: openOutputStream 返回空 $rel$name")
+                SyncLog.w(context, "writeStream: openOutputStream 返回空 $rel$name")
                 return null
             }
             out.use { input.copyTo(it) }
             uri
         } catch (t: Throwable) {
-            Log.w(SYNC_LOG_TAG, "writeStream 失败 $rel$name", t)
+            SyncLog.w(context, "writeStream 失败 $rel$name", t)
             null
         }
     }
@@ -222,6 +365,7 @@ object PublicStore {
     }
 
     private fun insertFile(
+        context: Context,
         cr: android.content.ContentResolver,
         rel: String,
         name: String,
@@ -234,7 +378,7 @@ object PublicStore {
             }
             cr.insert(FILES_URI, values)
         } catch (t: Throwable) {
-            Log.w(SYNC_LOG_TAG, "insertFile 失败 $rel$name", t)
+            SyncLog.w(context, "insertFile 失败 $rel$name", t)
             null
         }
     }
@@ -495,6 +639,7 @@ object ThemeStore {
         fileName: String,
         content: () -> ByteArray,
     ): Boolean = synchronized(verifiedWriteLock) {
+        var lastStep = "写入失败"
         for (attempt in 1..3) {
             val bytes = content()
             deleteOwnCandidates(context, nameRegex)
@@ -502,12 +647,15 @@ object ThemeStore {
                 context, StampStore.STAMP_REL_DIR, fileName, bytes,
             )
             if (!wrote) {
-                Log.w(SYNC_LOG_TAG, "writeVerifiedFile $fileName 第 $attempt 轮：写入失败")
+                lastStep = "写入失败"
+                SyncLog.w(context, "writeVerifiedFile $fileName 第 $attempt 轮：写入失败")
             } else if (verifyWithRecheck(context, nameRegex, bytes)) {
+                SyncDiagnostics.lastFailureDetail = null
                 return@synchronized true
             } else {
-                Log.w(
-                    SYNC_LOG_TAG,
+                lastStep = "回读校验未过（候选仍在）"
+                SyncLog.w(
+                    context,
                     "writeVerifiedFile $fileName 第 $attempt 轮：回读校验未过且候选仍在",
                 )
             }
@@ -520,7 +668,19 @@ object ThemeStore {
                 }
             }
         }
-        Log.e(SYNC_LOG_TAG, "writeVerifiedFile $fileName：3 轮均失败")
+        SyncLog.e(context, "writeVerifiedFile $fileName：3 轮均失败")
+        // 失败细节上屏（v1.12.2）：步骤/轮次/底层异常摘要记进
+        // SyncDiagnostics，设置页报错文案下方直接显示——此前
+        // 只有 logcat 里有细节，用户捞不出来、报回来的只有
+        // 一句「同步失败」，无从定案。
+        SyncDiagnostics.lastFailureDetail = buildString {
+            append(fileName).append(" 同步失败：共 3 轮，最后卡在「")
+                .append(lastStep).append("」")
+            SyncLog.lastErrorSummary?.let {
+                append("；最近底层异常：").append(it)
+            }
+            append("（完整日志见 Download/HonorToolbox/shadeclock/sync.log）")
+        }
         false
     }
 
@@ -541,8 +701,8 @@ object ThemeStore {
         val vanished = PublicStore
             .listOwnFiles(context, StampStore.STAMP_REL_DIR, nameRegex).isEmpty()
         if (vanished) {
-            Log.i(
-                SYNC_LOG_TAG,
+            SyncLog.i(
+                context,
                 "回读未见自有候选：刚写入的文件已被 SystemUI 侧收敛采纳，按成功处理",
             )
         }
