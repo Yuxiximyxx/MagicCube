@@ -1021,14 +1021,27 @@ private fun ToolboxHost(
             .align(Alignment.BottomEnd)
             .padding(end = 16.dp, bottom = chipRowBottom + 36.dp + 12.dp),
     ) {
+        // v1.13.1 真机反馈修黑盘：图标此前未指定 tint（默
+        // 认黑），深色下玻璃采样纯黑底叠深色 tint 成黑圆
+        // 盘、箭头看不见。tint 改 onSurface，钮体加一圈细
+        // 描边让轮廓在纯黑/纯白底上可辨（只此一处，顶栏
+        // 钮不波及）。
+        val backToTopDark =
+            MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
         GlassActionButton(
             backdrop = overlayBackdrop,
             onClick = { scrollListTo(0) },
             modifier = Modifier.size(48.dp),
+            borderColor = if (backToTopDark) {
+                Color.White.copy(alpha = 0.12f)
+            } else {
+                Color.Black.copy(alpha = 0.08f)
+            },
         ) {
             Icon(
                 imageVector = MiuixIcons.Back,
                 contentDescription = "回到顶部",
+                tint = MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .size(24.dp)
                     // Back 是左向箭头，顺时针转 90° 即向上。
@@ -1181,19 +1194,32 @@ private fun FilterChip(
                         MiuixTheme.colorScheme.primary,
                         shape,
                     )
-                    backdrop != null -> Modifier.liquidGlass(
-                        backdrop,
-                        shape,
-                        liquidGlassTint(),
-                    )
+                    // v1.13.1：未选中玻璃胶囊在纯黑底上轮廓
+                    // 弱，加与回到顶部钮同款细描边；选中态
+                    // 主色填充不加。
+                    backdrop != null -> Modifier
+                        .liquidGlass(
+                            backdrop,
+                            shape,
+                            liquidGlassTint(),
+                        )
+                        .border(
+                            1.dp,
+                            if (dark) {
+                                Color.White.copy(alpha = 0.12f)
+                            } else {
+                                Color.Black.copy(alpha = 0.08f)
+                            },
+                            shape,
+                        )
                     else -> Modifier
                         .background(MiuixTheme.colorScheme.surfaceContainer, shape)
                         .border(
                             1.dp,
                             if (dark) {
-                                Color.White.copy(alpha = 0.10f)
+                                Color.White.copy(alpha = 0.12f)
                             } else {
-                                Color.Black.copy(alpha = 0.07f)
+                                Color.Black.copy(alpha = 0.08f)
                             },
                             shape,
                         )

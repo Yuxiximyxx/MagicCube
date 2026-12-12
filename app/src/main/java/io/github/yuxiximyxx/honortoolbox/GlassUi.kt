@@ -324,10 +324,23 @@ fun GlassActionButton(
     backdrop: LayerBackdrop?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // 可选细描边（v1.13.1）：默认关、不波及顶栏钮；回到
+    // 顶部钮这类浮在纯黑/纯白底上的玻璃圆钮传入，让轮
+    // 廓可辨。描边跟随形变层一起拉伸回弹。
+    borderColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
     if (backdrop == null) {
-        IconButton(onClick = onClick, modifier = modifier) { content() }
+        IconButton(
+            onClick = onClick,
+            modifier = modifier.then(
+                if (borderColor != null) {
+                    Modifier.border(1.dp, borderColor, CircleShape)
+                } else {
+                    Modifier
+                },
+            ),
+        ) { content() }
         return
     }
     val animationScope = rememberCoroutineScope()
@@ -397,6 +410,14 @@ fun GlassActionButton(
                 .liquidGlass(backdrop, CircleShape, liquidGlassTint(), deformLayer)
                 .clip(CircleShape),
         )
+        if (borderColor != null) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer(deformLayer)
+                    .border(1.dp, borderColor, CircleShape),
+            )
+        }
         Box(
             modifier = Modifier
                 .matchParentSize()

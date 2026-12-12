@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.13.0-release.apk
+          cp "$SRC" dist/MagicCube-1.13.1-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.13.0-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.13.1-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,24 +66,23 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.13.0
-          name: 魔方 MagicCube 1.13.0
+          tag_name: v1.13.1
+          name: 魔方 MagicCube 1.13.1
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.13.0
+            ## 魔方 MagicCube 1.13.1
 
             ### 本版变化
 
-            **按新版软件标准布局规范补三项悬浮玻璃与降级（规范 §6）**
+            **修 v1.13.0 真机反馈：回到顶部钮黑盘 + 未选中胶囊轮廓弱**
 
-            - **系统页/应用页悬浮筛选胶囊 + 回到顶部 + 功能搜索**：两页底部悬浮玻璃胶囊行（分组锚点，点按滚到该组、选中态随滚动跟随），行首搜索胶囊点开功能搜索面板（覆盖系统页 9 入口 + 应用页 13 入口，按名称/分组匹配，点行直达子页）；下滚超过约 600dp 右下浮现回到顶部玻璃钮。浮层与悬浮底栏同级共享内容采样，弹窗/搜索面板在场时胶囊行隐藏。
-            - **应用内提示换玻璃胶囊**：魔方自身界面的系统黑框 Toast 全部换成悬浮玻璃胶囊提示（重启结果、检查更新等）；被 hook 的宿主进程里的提示不变。
-            - **降级口径补齐（规范 §6.9）**：玻璃质感关时新浮层全部回退实色；省电模式下液态玻璃关色散、高光降档（保留模糊折射）；系统移除动画时玻璃钮拖拽形变停用、浮层进出只走淡入淡出、锚点跳转直达。
+            - **回到顶部钮**：图标此前未指定颜色（默认黑），深色下玻璃采样纯黑底叠成黑圆盘、箭头几乎看不见；本版图标改随主题前景色，钮体加一圈细描边，轮廓在纯黑/纯白底上可辨。描边只加在这一处，顶栏玻璃钮外观不变。
+            - **筛选胶囊**：未选中态玻璃胶囊加同款细描边（深色白、浅色黑），选中态主色填充不变；玻璃关时的实色回退描边同步对齐。
 
             ### 装后须知
 
             - 覆盖安装即可；作用域无变化，不用新勾。
-            - 本版三项均为界面层改动，待真机验：胶囊行锚点跳转与选中跟随、搜索直达、玻璃提示、省电/减弱动态降级。
+            - 待真机验：深色下回到顶部钮箭头与轮廓、未选中胶囊轮廓。
             - 独立版 XiaoxingAuto 请保持停用（防双重注入），小星功能以魔方内置版为准。
 
           files: dist/*.apk
