@@ -5,7 +5,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,6 +12,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -124,6 +126,14 @@ internal fun AboutScreen(onBack: () -> Unit) {
         backdrop = if (glass) headerBackdrop else null,
         background = MiuixTheme.colorScheme.surface,
     ) {
+        // 玻璃 Toast 挂在本页宿主层（v1.13.0）：关于页是栏
+        // 外页、宿主的 GlassToastHost 此时已卸载，这里自挂
+        // 一份。采样口径：采本页自带的底色采样层
+        // headerBackdrop——源里只有一层不透明 surface、
+        // Toast 本身不在录制子树内，不违反采样红线；代价
+        // 是折射背后是平底色（与头部玻璃面板同口径），玻
+        // 璃关时传 null 回退实色。
+        Box(modifier = Modifier.fillMaxSize()) {
         SubpageScaffold(
             title = "关于",
             onBack = onBack,
@@ -289,6 +299,17 @@ internal fun AboutScreen(onBack: () -> Unit) {
                 }
             }
         }
+        GlassToastHost(
+            backdrop = if (glass) headerBackdrop else null,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    bottom = WindowInsets.navigationBars
+                        .asPaddingValues()
+                        .calculateBottomPadding() + 16.dp,
+                ),
+        )
+        }
     }
 }
 
@@ -361,20 +382,18 @@ private fun AboutHeader(context: Context) {
                     checking = false
                     when {
                         latest == null ->
-                            Toast.makeText(context, "检查失败，请稍后再试", Toast.LENGTH_SHORT)
-                                .show()
+                            GlassToast.show("检查失败，请稍后再试", fallback = context)
                         !isNewerVersion(latest.first, BuildConfig.VERSION_NAME) ->
-                            Toast.makeText(
-                                context,
+                            GlassToast.show(
                                 "已是最新版本 ${BuildConfig.VERSION_NAME}",
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                                fallback = context,
+                            )
                         else -> {
-                            Toast.makeText(
-                                context,
+                            GlassToast.show(
                                 "发现新版本 ${latest.first}，打开 Release 页",
-                                Toast.LENGTH_LONG,
-                            ).show()
+                                long = true,
+                                fallback = context,
+                            )
                             try {
                                 context.startActivity(
                                     Intent(Intent.ACTION_VIEW, Uri.parse(latest.second))

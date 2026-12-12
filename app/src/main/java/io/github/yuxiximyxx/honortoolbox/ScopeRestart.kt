@@ -1,7 +1,6 @@
 package io.github.yuxiximyxx.honortoolbox
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -110,7 +109,9 @@ fun RestartScopeAction(
                     okCount > 0 -> "已重启$label（${results.size - okCount} 个宿主失败）"
                     else -> "重启${label}失败，请到系统设置里手动强停"
                 }
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                // 玻璃胶囊提示（v1.13.0）；耳机详情等独立
+                // Activity 无宿主层渲染时回落系统 Toast。
+                GlassToast.show(msg, fallback = context)
             }
         },
     ) {

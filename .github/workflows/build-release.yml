@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.12.4-release.apk
+          cp "$SRC" dist/MagicCube-1.13.0-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.12.4-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.13.0-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,28 +66,24 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.12.4
-          name: 魔方 MagicCube 1.12.4
+          tag_name: v1.13.0
+          name: 魔方 MagicCube 1.13.0
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.12.4
+            ## 魔方 MagicCube 1.13.0
 
             ### 本版变化
 
-            **小星自动记账：微信扫码付款账单识别补齐（独立版 v1.0.17+v1.0.18 真机验通后合入）**
+            **按新版软件标准布局规范补三项悬浮玻璃与降级（规范 §6）**
 
-            扫码付给商户后记不了账的根因：成功状态落在通用 fragment 宿主 UIPageFragmentActivity，交易详情页是商户小程序、跑在 appbrand 子进程，两处都够不着旧识别管线。本版两条路并行：
-
-            - 支付流程页监视扩到 remittance 链与 UIPageFragmentActivity，付款成功那一刻在主进程内识别；
-            - 模块放行进微信 appbrand 子进程（只装账单页识别，不装通知 hook），商户小程序交易详情页可直接识别，控制中心「账单识别」磁贴在小程序页也能触发；无关小程序页的未命中不落诊断日志。
-            - 解析门控、去重、通知通道不变；建行进程仍零 hook。
-
-            **设置页外观卡删「软件主题」标题行**，只留跟随系统/浅色/深色三选项（规范 §4.1）。
+            - **系统页/应用页悬浮筛选胶囊 + 回到顶部 + 功能搜索**：两页底部悬浮玻璃胶囊行（分组锚点，点按滚到该组、选中态随滚动跟随），行首搜索胶囊点开功能搜索面板（覆盖系统页 9 入口 + 应用页 13 入口，按名称/分组匹配，点行直达子页）；下滚超过约 600dp 右下浮现回到顶部玻璃钮。浮层与悬浮底栏同级共享内容采样，弹窗/搜索面板在场时胶囊行隐藏。
+            - **应用内提示换玻璃胶囊**：魔方自身界面的系统黑框 Toast 全部换成悬浮玻璃胶囊提示（重启结果、检查更新等）；被 hook 的宿主进程里的提示不变。
+            - **降级口径补齐（规范 §6.9）**：玻璃质感关时新浮层全部回退实色；省电模式下液态玻璃关色散、高光降档（保留模糊折射）；系统移除动画时玻璃钮拖拽形变停用、浮层进出只走淡入淡出、锚点跳转直达。
 
             ### 装后须知
 
-            - 覆盖安装即可；作用域无变化（appbrand 是微信子进程，不用新勾）。
-            - 独立版 XiaoxingAuto 请停用（防双重注入），小星功能以魔方内置版为准。
-            - 强停一次微信后，打开商户小程序交易详情页应能识别记账。
+            - 覆盖安装即可；作用域无变化，不用新勾。
+            - 本版三项均为界面层改动，待真机验：胶囊行锚点跳转与选中跟随、搜索直达、玻璃提示、省电/减弱动态降级。
+            - 独立版 XiaoxingAuto 请保持停用（防双重注入），小星功能以魔方内置版为准。
 
           files: dist/*.apk

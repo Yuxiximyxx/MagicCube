@@ -1,5 +1,9 @@
 package io.github.yuxiximyxx.honortoolbox
 
+import android.content.Context
+import android.os.PowerManager
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -13,6 +17,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -32,14 +37,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,6 +90,7 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.tanh
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -113,6 +124,41 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *   玻璃件一律回退实色/原组件，行为与旧版一致。
  */
 val LocalPageBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+/**
+ * 全局降级状态（v1.13.0，规范 §6.9）：省电模式与减弱动态
+ * 两条自动降级路径的唯一开关源。宿主在 ON_RESUME 时调
+ * [refresh] 重读（系统开关多半在设置里改、切回来即生效，
+ * 不注册广播监听）。玻璃开关关的回退不走这里——那条由
+ * 宿主对采样层的供给（[LocalPageBackdrop] 是否为 null）
+ * 门控，各玻璃件已有实色回退。
+ *
+ * - [powerSave]：省电模式下 [liquidGlass] 与底栏药丸关
+ *   色散、高光降档，保留模糊与折射（LIQUID 档正常参数
+ *   值不动，只在省电时换档）。
+ * - [reduceMotion]：系统动画时长缩放为 0（移除动画）时，
+ *   玻璃钮拖拽形变停用、浮层进出只走淡入淡出。
+ */
+object GlassDegrade {
+    var powerSave by mutableStateOf(false)
+        private set
+    var reduceMotion by mutableStateOf(false)
+        private set
+
+    fun refresh(context: Context) {
+        powerSave = runCatching {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            pm?.isPowerSaveMode == true
+        }.getOrDefault(false)
+        reduceMotion = runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) == 0f
+        }.getOrDefault(false)
+    }
+}
 
 /**
  * 顶栏渐进模糊带的采样层（v1.11.43）：TopBarBlurHost 把
@@ -190,23 +236,28 @@ fun Modifier.liquidGlass(
     shape: Shape,
     tint: Color,
     layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
-): Modifier = drawBackdrop(
-    backdrop = backdrop,
-    shape = { shape },
-    effects = {
-        colorControls(saturation = 1.5f)
-        blur(8.dp.toPx())
-        lens(
-            refractionHeight = min(24.dp.toPx(), size.minDimension / 2f),
-            refractionAmount = min(24.dp.toPx(), size.minDimension),
-            chromaticAberration = true,
-        )
-    },
-    highlight = { Highlight(alpha = 0.85f) },
-    shadow = { null },
-    layerBlock = layerBlock,
-    onDrawSurface = { drawRect(tint) },
-)
+): Modifier {
+    // 省电降档（规范 §6.9）：在组合期读状态订阅变化，省电
+    // 时关色散、高光降档，模糊与折射保留；正常档参数不变。
+    val powerSave = GlassDegrade.powerSave
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            colorControls(saturation = 1.5f)
+            blur(8.dp.toPx())
+            lens(
+                refractionHeight = min(24.dp.toPx(), size.minDimension / 2f),
+                refractionAmount = min(24.dp.toPx(), size.minDimension),
+                chromaticAberration = !powerSave,
+            )
+        },
+        highlight = { Highlight(alpha = if (powerSave) 0.45f else 0.85f) },
+        shadow = { null },
+        layerBlock = layerBlock,
+        onDrawSurface = { drawRect(tint) },
+    )
+}
 
 /**
  * 拖拽形变状态（v1.11.39）：移植 Marea（Kyant catalog 的
@@ -281,7 +332,11 @@ fun GlassActionButton(
     }
     val animationScope = rememberCoroutineScope()
     val deform = remember(animationScope) { DragDeformState(animationScope) }
-    val deformLayer: GraphicsLayerScope.() -> Unit = {
+    // 减弱动态（规范 §6.9）：形变层恒等，按下不放大拉伸，
+    // 点击判定照常走下面的手势。
+    val reduceMotion = GlassDegrade.reduceMotion
+    val deformLayer: GraphicsLayerScope.() -> Unit = deformLayer@{
+        if (reduceMotion) return@deformLayer
         val width = size.width
         val height = size.height
         val progress = deform.pressProgress
@@ -381,10 +436,12 @@ fun GlassConfirmDialog(
     if (show) {
         BackHandler(onBack = onDismiss)
     }
+    // 减弱动态（规范 §6.9）：进出只走淡入淡出，不缩放。
+    val reduceMotion = GlassDegrade.reduceMotion
     AnimatedVisibility(
         visible = show,
-        enter = fadeIn() + scaleIn(initialScale = 0.92f),
-        exit = fadeOut() + scaleOut(targetScale = 0.92f),
+        enter = if (reduceMotion) fadeIn() else fadeIn() + scaleIn(initialScale = 0.92f),
+        exit = if (reduceMotion) fadeOut() else fadeOut() + scaleOut(targetScale = 0.92f),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -655,4 +712,140 @@ fun SubpageScaffold(
         backgroundColor = backgroundColor,
         content = content,
     )
+}
+
+/**
+ * 玻璃胶囊提示（v1.13.0，规范 §6.1 第 8 项）：取代魔方
+ * 自身界面进程内的系统黑框 Toast。全局单例状态，任意
+ * 调用点 [show] 即可；渲染由宿主层的 [GlassToastHost]
+ * 承担（渲染在内容采样子树之外、采样页面内容 backdrop，
+ * 与悬浮底栏/确认弹窗同级，采样源不含玻璃层）。
+ *
+ * 没有渲染宿主在场时（耳机详情等独立 Activity 里复用的
+ * 重启钮）[show] 回落系统 Toast，提示不丢失——独立
+ * Activity 没有宿主层采样供给，硬上玻璃会违反采样红线。
+ * 被 hook 的宿主进程里的 Toast 不走这里、不受影响。
+ */
+object GlassToast {
+    data class Msg(val text: String, val long: Boolean, val seq: Int)
+
+    var current by mutableStateOf<Msg?>(null)
+        private set
+
+    private var seq = 0
+    private var hostCount = 0
+
+    fun show(text: String, long: Boolean = false, fallback: Context? = null) {
+        if (hostCount == 0 && fallback != null) {
+            Toast.makeText(
+                fallback,
+                text,
+                if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        // 新消息顶掉旧的：序号递增，宿主的自动消失计时按
+        // 序号重置，旧计时到点不会误关新消息。
+        current = Msg(text, long, ++seq)
+    }
+
+    internal fun dismiss(seq: Int) {
+        if (current?.seq == seq) current = null
+    }
+
+    internal fun hostAttached() {
+        hostCount++
+    }
+
+    internal fun hostDetached() {
+        hostCount = (hostCount - 1).coerceAtLeast(0)
+    }
+}
+
+/**
+ * [GlassToast] 的宿主层渲染：底部居中悬浮胶囊（高约
+ * 44dp、全圆角），位置由调用方经 [modifier] 对齐到悬浮
+ * 底栏上方（本组件不占满屏、不拦截触摸）。[backdrop]
+ * 非空走液态玻璃采样，为 null（玻璃关）回退实色
+ * surfaceContainer + 1dp 低对比描边 + 阴影（规范 §6.9）。
+ * 淡入 + 微缩放进出（减弱动态时纯淡入淡出），短提示
+ * 2.5 秒、长提示 4 秒自动消失。
+ */
+@Composable
+fun GlassToastHost(
+    backdrop: LayerBackdrop?,
+    modifier: Modifier = Modifier,
+) {
+    DisposableEffect(Unit) {
+        GlassToast.hostAttached()
+        onDispose { GlassToast.hostDetached() }
+    }
+    val msg = GlassToast.current
+    // 退场动画期间保留上一条文案，不闪空胶囊。
+    var lastMsg by remember { mutableStateOf<GlassToast.Msg?>(null) }
+    LaunchedEffect(msg) {
+        if (msg != null) lastMsg = msg
+    }
+    LaunchedEffect(msg?.seq) {
+        val shown = msg ?: return@LaunchedEffect
+        delay(if (shown.long) 4000L else 2500L)
+        GlassToast.dismiss(shown.seq)
+    }
+    val reduceMotion = GlassDegrade.reduceMotion
+    AnimatedVisibility(
+        visible = msg != null,
+        enter = if (reduceMotion) {
+            fadeIn()
+        } else {
+            fadeIn() + scaleIn(initialScale = 0.92f)
+        },
+        exit = if (reduceMotion) {
+            fadeOut()
+        } else {
+            fadeOut() + scaleOut(targetScale = 0.95f)
+        },
+        modifier = modifier,
+    ) {
+        val shape = RoundedCornerShape(22.dp)
+        val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
+        val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 340.dp)
+                .shadow(
+                    elevation = 10.dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = shadowColor,
+                    spotColor = shadowColor,
+                )
+                .then(
+                    if (backdrop != null) {
+                        Modifier.liquidGlass(backdrop, shape, liquidGlassTint())
+                    } else {
+                        Modifier
+                            .background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                            .border(
+                                1.dp,
+                                if (dark) {
+                                    Color.White.copy(alpha = 0.10f)
+                                } else {
+                                    Color.Black.copy(alpha = 0.07f)
+                                },
+                                shape,
+                            )
+                    },
+                )
+                .clip(shape)
+                .padding(horizontal = 18.dp, vertical = 11.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = lastMsg?.text.orEmpty(),
+                fontSize = 14.sp,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+    }
 }

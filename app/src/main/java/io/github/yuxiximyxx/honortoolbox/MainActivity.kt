@@ -9,12 +9,16 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -30,11 +34,17 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -55,6 +65,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.CompositionLocalProvider
@@ -82,7 +93,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -95,6 +110,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -190,6 +206,7 @@ import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.extra.SuperArrow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -198,6 +215,7 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.GridView
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -452,6 +470,19 @@ private fun ToolboxHost(
     var appsPage by remember { mutableStateOf(AppsPage.Root) }
     var homePage by remember { mutableStateOf(HomePage.Root) }
     var showAbout by remember { mutableStateOf(false) }
+    // 系统/应用两页的滚动状态与分组锚点提升到宿主持有
+    // （v1.13.0）：悬浮筛选胶囊/回到顶部/功能搜索是宿主层
+    // 浮层（渲染在内容采样子树之外采样 contentBackdrop，
+    // 与悬浮底栏同级，采样红线），要读滚动位置、驱动滚动
+    // 跳转；锚点由各组 SectionTitle 经 onGloballyPositioned
+    // 上报 positionInParent().y（即目标 scroll 值：标题内容
+    // Y = topPadding + positionInParent.y，滚到该值时标题正
+    // 好落在顶栏下）。
+    val systemScroll = rememberScrollState()
+    val appsScroll = rememberScrollState()
+    val systemAnchors = remember { mutableStateMapOf<String, Int>() }
+    val appsAnchors = remember { mutableStateMapOf<String, Int>() }
+    var showFeatureSearch by remember { mutableStateOf(false) }
     // 软重启确认弹窗（v1.11.30）：状态提到宿主层，弹窗由宿
     // 主渲染在内容采样子树之外（与悬浮底栏同级），采样页
     // 面内容 backdrop 做液态玻璃；弹窗在场时首页大卡与电
@@ -464,6 +495,9 @@ private fun ToolboxHost(
     var syncHint by remember { mutableStateOf<String?>(null) }
 
     fun refresh() {
+        // 降级状态随回前台重读（规范 §6.9）：省电/减弱动态
+        // 多半在系统设置里改，切回来即生效。
+        GlassDegrade.refresh(context)
         moduleActive = ModuleActivation.isActive()
         scope.launch {
             state = withContext(Dispatchers.IO) { loadHomeState(context) }
@@ -615,7 +649,11 @@ private fun ToolboxHost(
                 SystemPage.Root -> SystemScreen(
                     state = state,
                     syncHint = syncHint,
-                    bottomInset = bottomInset,
+                    // +48：给底部悬浮筛选胶囊行（36+间距12）让位，
+                    // 最后一组能滚出胶囊行遮挡。
+                    bottomInset = bottomInset + 48.dp,
+                    scrollState = systemScroll,
+                    onAnchor = { label, y -> systemAnchors[label] = y },
                     onToggleQuickGesture = { setQuickgesture(it) },
                     onToggleNavWake = { setNavwake(it) },
                     onToggleShade = { setShadeclock(it) },
@@ -675,7 +713,9 @@ private fun ToolboxHost(
             }
             ToolboxTab.Apps -> when (appsPage) {
                 AppsPage.Root -> AppsScreen(
-                    bottomInset = bottomInset,
+                    bottomInset = bottomInset + 48.dp,
+                    scrollState = appsScroll,
+                    onAnchor = { label, y -> appsAnchors[label] = y },
                     onOpenPalmPurify = { appsPage = AppsPage.PalmPurify },
                     onOpenPalmImmersive = { appsPage = AppsPage.PalmImmersive },
                     onOpenHeyboxAds = { appsPage = AppsPage.HeyboxAds },
@@ -885,6 +925,479 @@ private fun ToolboxHost(
             softRebootFramework(context, scope)
         },
     )
+    // ── 宿主层浮层组（v1.13.0，规范 §6.1 第 6/8/10/12 项）──
+    // 筛选胶囊行 + 回到顶部 + 功能搜索面板 + 玻璃 Toast：
+    // 全部渲染在本 Box 内、内容采样子树之外，与悬浮底栏/
+    // 确认弹窗同级平级共享 contentBackdrop 采样（采样源只
+    // 含实色内容，不含任何玻璃层，红线照旧）；玻璃关时
+    // backdrop 传 null，各件回退实色（规范 §6.9）。同屏玻
+    // 璃层数：底栏一层 + 本浮层组一层（胶囊行/回到顶部/
+    // Toast 同属一组），弹窗或搜索面板在场时胶囊行与回到
+    // 顶部隐藏，不叠第三层。
+    val overlayBackdrop = if (glassBar) contentBackdrop else null
+    val rootListTab = (tab == ToolboxTab.System && systemPage == SystemPage.Root) ||
+        (tab == ToolboxTab.Apps && appsPage == AppsPage.Root)
+    val chipsVisible = rootListTab && !showSoftReboot && !showFeatureSearch
+    // 胶囊行下缘距屏底：悬浮底栏形态 = 导航 inset + 距底
+    // 16 + 栏高 68 + 间距 12；贴底栏形态 = 导航 inset +
+    // NavigationBar 条目高 64 + 间距 12。
+    val chipRowBottom = if (floatingBar) {
+        navBottomPadding + DOCK_BOTTOM_GAP + DOCK_HEIGHT + 12.dp
+    } else {
+        navBottomPadding + 64.dp + 12.dp
+    }
+    val listScroll = if (tab == ToolboxTab.Apps) appsScroll else systemScroll
+    val listAnchors = if (tab == ToolboxTab.Apps) appsAnchors else systemAnchors
+    val listLabels = if (tab == ToolboxTab.Apps) APPS_GROUP_LABELS else SYSTEM_GROUP_LABELS
+    val density = LocalDensity.current
+    val backToTopThreshold = with(density) { 600.dp.roundToPx() }
+    val selectedLabel by remember(tab, systemPage, appsPage) {
+        derivedStateOf {
+            val scroll = listScroll.value
+            // 滚到底时最后一组锚点可能够不着（maxScroll 不
+            // 足），直接选中最后一组。
+            if (listScroll.maxValue in 1..(scroll + 8)) {
+                listLabels.last()
+            } else {
+                listLabels.lastOrNull { label ->
+                    (listAnchors[label] ?: Int.MAX_VALUE) <= scroll + 8
+                } ?: listLabels.first()
+            }
+        }
+    }
+    val showBackToTop by remember(tab, systemPage, appsPage) {
+        derivedStateOf { listScroll.value > backToTopThreshold }
+    }
+    fun scrollListTo(target: Int) {
+        scope.launch {
+            // 减弱动态（规范 §6.9）：直达不动画。
+            if (GlassDegrade.reduceMotion) {
+                listScroll.scrollTo(target)
+            } else {
+                listScroll.animateScrollTo(target)
+            }
+        }
+    }
+    AnimatedVisibility(
+        visible = chipsVisible,
+        enter = if (GlassDegrade.reduceMotion) {
+            fadeIn()
+        } else {
+            fadeIn() + scaleIn(initialScale = 0.94f)
+        },
+        exit = if (GlassDegrade.reduceMotion) {
+            fadeOut()
+        } else {
+            fadeOut() + scaleOut(targetScale = 0.94f)
+        },
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            // 行内上下各 6dp 给胶囊阴影留呼吸，扣回后胶囊
+            // 本体与底栏的间距正好 12dp。
+            .padding(bottom = chipRowBottom - 6.dp),
+    ) {
+        FloatingFilterChips(
+            backdrop = overlayBackdrop,
+            labels = listLabels,
+            selectedLabel = selectedLabel,
+            onSelect = { label -> listAnchors[label]?.let { scrollListTo(it) } },
+            onSearch = { showFeatureSearch = true },
+        )
+    }
+    AnimatedVisibility(
+        visible = chipsVisible && showBackToTop,
+        enter = if (GlassDegrade.reduceMotion) {
+            fadeIn()
+        } else {
+            fadeIn() + scaleIn(initialScale = 0.8f)
+        },
+        exit = if (GlassDegrade.reduceMotion) {
+            fadeOut()
+        } else {
+            fadeOut() + scaleOut(targetScale = 0.8f)
+        },
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(end = 16.dp, bottom = chipRowBottom + 36.dp + 12.dp),
+    ) {
+        GlassActionButton(
+            backdrop = overlayBackdrop,
+            onClick = { scrollListTo(0) },
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = MiuixIcons.Back,
+                contentDescription = "回到顶部",
+                modifier = Modifier
+                    .size(24.dp)
+                    // Back 是左向箭头，顺时针转 90° 即向上。
+                    .graphicsLayer { rotationZ = 90f },
+            )
+        }
+    }
+    if (showFeatureSearch) {
+        FeatureSearchPanel(
+            backdrop = overlayBackdrop,
+            entries = featureSearchEntries(
+                onSystemPage = { page ->
+                    tab = ToolboxTab.System
+                    systemPage = page
+                },
+                onAppsPage = { page ->
+                    tab = ToolboxTab.Apps
+                    appsPage = page
+                },
+                onEarphone = {
+                    context.startActivity(
+                        Intent(context, EarphoneDetailActivity::class.java),
+                    )
+                },
+                onXm4 = {
+                    context.startActivity(
+                        Intent(context, Xm4EarphoneDetailActivity::class.java),
+                    )
+                },
+            ),
+            onDismiss = { showFeatureSearch = false },
+        )
+    }
+    // 玻璃 Toast 宿主：胶囊行在场时抬到胶囊行上方 12dp，
+    // 否则停在底栏上方 12dp（与胶囊行同口径）。
+    GlassToastHost(
+        backdrop = overlayBackdrop,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(
+                bottom = chipRowBottom + when {
+                    chipsVisible && showBackToTop -> 36.dp + 12.dp + 60.dp
+                    chipsVisible -> 36.dp + 12.dp
+                    else -> 0.dp
+                },
+            ),
+    )
+    }
+}
+
+/** 系统页分组（与 SystemScreen 内 SectionTitle 逐字一致，胶囊行与锚点共用）。 */
+private val SYSTEM_GROUP_LABELS = listOf(
+    "通知中心", "锁屏", "桌面与资源库", "搜索", "手势与唤醒", "设备中心",
+)
+
+/** 应用页分组（与 AppsScreen 内 SectionTitle 逐字一致）。 */
+private val APPS_GROUP_LABELS = listOf(
+    "去广告与净化", "界面与沉浸", "输入增强", "工具",
+)
+
+/**
+ * 悬浮筛选胶囊行（v1.13.0，规范 §6.1 第 6/12 项）：宿主层
+ * 浮层，横向可滚；行首搜索胶囊点开功能搜索，其余胶囊是
+ * 当前页的分组锚点（点按滚到该组、滚动时选中态跟随）。
+ * 玻璃采样宿主 contentBackdrop（与底栏平级共享同一份内
+ * 容采样，禁止采底栏）；[backdrop] 为 null（玻璃关）回
+ * 退实色 surfaceContainer + 1dp 描边（规范 §6.9）。选中
+ * 态主色填充白字，未选中玻璃/实色 + onSurface 字。
+ */
+@Composable
+private fun FloatingFilterChips(
+    backdrop: LayerBackdrop?,
+    labels: List<String>,
+    selectedLabel: String,
+    onSelect: (String) -> Unit,
+    onSearch: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(
+            backdrop = backdrop,
+            selected = false,
+            onClick = onSearch,
+        ) {
+            Icon(
+                imageVector = MiuixIcons.Search,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = "搜索",
+                fontSize = 14.sp,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+        labels.forEach { label ->
+            val selected = label == selectedLabel
+            FilterChip(
+                backdrop = backdrop,
+                selected = selected,
+                onClick = { onSelect(label) },
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 14.sp,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    color = if (selected) {
+                        Color.White
+                    } else {
+                        MiuixTheme.colorScheme.onSurface
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** 单枚筛选胶囊：高 36dp、全圆角、内边距 14dp（规范 §6.1 第 6 项几何）。 */
+@Composable
+private fun FilterChip(
+    backdrop: LayerBackdrop?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
+    Row(
+        modifier = Modifier
+            .height(36.dp)
+            .shadow(
+                elevation = 6.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = shadowColor,
+                spotColor = shadowColor,
+            )
+            .then(
+                when {
+                    selected -> Modifier.background(
+                        MiuixTheme.colorScheme.primary,
+                        shape,
+                    )
+                    backdrop != null -> Modifier.liquidGlass(
+                        backdrop,
+                        shape,
+                        liquidGlassTint(),
+                    )
+                    else -> Modifier
+                        .background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                        .border(
+                            1.dp,
+                            if (dark) {
+                                Color.White.copy(alpha = 0.10f)
+                            } else {
+                                Color.Black.copy(alpha = 0.07f)
+                            },
+                            shape,
+                        )
+                },
+            )
+            .clip(shape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = LocalIndication.current,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+/** 功能搜索索引一条：功能名 + 所属分组/页签 + 跳转动作。 */
+private data class FeatureEntry(
+    val name: String,
+    val group: String,
+    val tabLabel: String,
+    val open: () -> Unit,
+)
+
+/**
+ * 功能搜索索引（v1.13.0）：系统页 9 入口 + 应用页 13 入
+ * 口，与两页总览条目一一对应（功能只出现一次的架构不
+ * 变，搜索只是直达通道）；跳转复用宿主已有的 tab/子页
+ * setter 与耳机 Activity Intent。
+ */
+private fun featureSearchEntries(
+    onSystemPage: (SystemPage) -> Unit,
+    onAppsPage: (AppsPage) -> Unit,
+    onEarphone: () -> Unit,
+    onXm4: () -> Unit,
+): List<FeatureEntry> = listOf(
+    FeatureEntry("通知中心主题", "通知中心", "系统") { onSystemPage(SystemPage.Shade) },
+    FeatureEntry("锁屏快捷面板", "锁屏", "系统") { onSystemPage(SystemPage.LockPanel) },
+    FeatureEntry("图标日夜切换", "桌面与资源库", "系统") { onSystemPage(SystemPage.NightIcon) },
+    FeatureEntry("资源库增强", "桌面与资源库", "系统") { onSystemPage(SystemPage.LibraryPlus) },
+    FeatureEntry("荣耀搜索", "搜索", "系统") { onSystemPage(SystemPage.HonorSearch) },
+    FeatureEntry("快服务手势改向", "手势与唤醒", "系统") { onSystemPage(SystemPage.QuickGesture) },
+    FeatureEntry("长按导航条唤醒", "手势与唤醒", "系统") { onSystemPage(SystemPage.NavWake) },
+    FeatureEntry("OPPO Enco Free4", "设备中心", "系统") { onEarphone() },
+    FeatureEntry("索尼 WH-1000XM4", "设备中心", "系统") { onXm4() },
+    FeatureEntry("掌盟净化", "去广告与净化", "应用") { onAppsPage(AppsPage.PalmPurify) },
+    FeatureEntry("掌盟沉浸", "界面与沉浸", "应用") { onAppsPage(AppsPage.PalmImmersive) },
+    FeatureEntry("小黑盒去广告与过滤", "去广告与净化", "应用") { onAppsPage(AppsPage.HeyboxAds) },
+    FeatureEntry("小黑盒界面精简", "界面与沉浸", "应用") { onAppsPage(AppsPage.HeyboxClean) },
+    FeatureEntry("小黑盒浏览增强", "工具", "应用") { onAppsPage(AppsPage.HeyboxBrowse) },
+    FeatureEntry("小黑盒媒体与自动化", "工具", "应用") { onAppsPage(AppsPage.HeyboxMedia) },
+    FeatureEntry("书旗去广告", "去广告与净化", "应用") { onAppsPage(AppsPage.ShuqiAds) },
+    FeatureEntry("书旗界面精简", "界面与沉浸", "应用") { onAppsPage(AppsPage.ShuqiClean) },
+    FeatureEntry("QQ阅读夜间解锁", "去广告与净化", "应用") { onAppsPage(AppsPage.QqNight) },
+    FeatureEntry("QQ阅读沉浸", "界面与沉浸", "应用") { onAppsPage(AppsPage.QqImmersive) },
+    FeatureEntry("输入法玻璃", "界面与沉浸", "应用") { onAppsPage(AppsPage.WetypeGlass) },
+    FeatureEntry("内联填充", "输入增强", "应用") { onAppsPage(AppsPage.InlineFill) },
+    FeatureEntry("小星自动记账", "工具", "应用") { onAppsPage(AppsPage.XiaoxingAuto) },
+)
+
+/**
+ * 功能搜索面板（v1.13.0，规范 §6.1 第 12 项）：宿主层玻
+ * 璃面板（采样 contentBackdrop、玻璃关回退实色），底部
+ * 浮出、imePadding 随键盘上移不被遮；顶部搜索框自动聚
+ * 焦，下方结果列表可滚，每行功能名 + 分组/页签，点行关
+ * 面板并跳转。返回键先关面板（BackHandler 注册在本组
+ * 件内、晚于宿主的子页返回处理，优先响应）。按名称+分
+ * 组+页签包含匹配，空查询显示全部。
+ */
+@Composable
+private fun FeatureSearchPanel(
+    backdrop: LayerBackdrop?,
+    entries: List<FeatureEntry>,
+    onDismiss: () -> Unit,
+) {
+    BackHandler(onBack = onDismiss)
+    var query by remember { mutableStateOf("") }
+    val results = remember(query, entries) {
+        val q = query.trim()
+        if (q.isEmpty()) {
+            entries
+        } else {
+            entries.filter {
+                it.name.contains(q, ignoreCase = true) ||
+                    it.group.contains(q, ignoreCase = true) ||
+                    it.tabLabel.contains(q, ignoreCase = true)
+            }
+        }
+    }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        shown = true
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
+    val reduceMotion = GlassDegrade.reduceMotion
+    AnimatedVisibility(
+        visible = shown,
+        enter = if (reduceMotion) {
+            fadeIn()
+        } else {
+            fadeIn() + scaleIn(initialScale = 0.96f)
+        },
+        exit = fadeOut(),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.36f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+            )
+            val shape = RoundedCornerShape(28.dp)
+            val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
+            val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .imePadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp)
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = 10.dp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = shadowColor,
+                        spotColor = shadowColor,
+                    )
+                    .then(
+                        if (backdrop != null) {
+                            Modifier.liquidGlass(backdrop, shape, liquidGlassTint())
+                        } else {
+                            Modifier
+                                .background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                                .border(
+                                    1.dp,
+                                    if (dark) {
+                                        Color.White.copy(alpha = 0.10f)
+                                    } else {
+                                        Color.Black.copy(alpha = 0.07f)
+                                    },
+                                    shape,
+                                )
+                        },
+                    )
+                    .clip(shape)
+                    .padding(16.dp),
+            ) {
+                TextField(
+                    value = query,
+                    onValueChange = { query = it.replace("\n", "") },
+                    label = "搜索功能",
+                    useLabelAsPlaceholder = true,
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
+                )
+                Spacer(Modifier.height(8.dp))
+                if (results.isEmpty()) {
+                    Text(
+                        text = "没有匹配的功能",
+                        fontSize = 14.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 340.dp)) {
+                        items(results, key = { it.name }) { entry ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        onDismiss()
+                                        entry.open()
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                            ) {
+                                Text(
+                                    text = entry.name,
+                                    fontSize = 16.sp,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "${entry.tabLabel} · ${entry.group}",
+                                    fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1272,6 +1785,9 @@ private fun FloatingGlassBar(
                 // 黑薄膜的扁平色块），按压时在常驻值之上再
                 // 放大；高光常驻，拖动的 layerBlock 形变
                 // （速度拉伸）继续作用于透镜。
+                // 省电降档（规范 §6.9）：关色散、高光降档，
+                // 折射与形变保留；正常档参数不变。
+                val pillPowerSave = GlassDegrade.powerSave
                 val pillModifier = if (glass) {
                     Modifier.drawBackdrop(
                         backdrop = backdrop,
@@ -1287,10 +1803,12 @@ private fun FloatingGlassBar(
                                     24.dp.toPx() + 14.dp.toPx() * p,
                                     size.minDimension,
                                 ),
-                                chromaticAberration = true,
+                                chromaticAberration = !pillPowerSave,
                             )
                         },
-                        highlight = { Highlight(alpha = 0.85f) },
+                        highlight = {
+                            Highlight(alpha = if (pillPowerSave) 0.45f else 0.85f)
+                        },
                         shadow = {
                             Shadow(
                                 alpha = 0.25f +
@@ -2031,7 +2549,7 @@ private fun openLsposedManager(context: Context) {
         )
     }.isSuccess
     if (!detailOpened) {
-        Toast.makeText(context, "没找到 LSPosed 管理器", Toast.LENGTH_SHORT).show()
+        GlassToast.show("没找到 LSPosed 管理器", fallback = context)
     }
 }
 
@@ -2363,16 +2881,16 @@ private fun ScopeRestartScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                                 results = out
                                 running = false
                                 val okCount = out.values.count { it }
-                                Toast.makeText(
-                                    context,
+                                GlassToast.show(
                                     "已重启 $okCount 个宿主" +
                                         if (okCount < out.size) {
                                             "，${out.size - okCount} 个失败（无 root 时请到系统设置手动强停）"
                                         } else {
                                             ""
                                         },
-                                    Toast.LENGTH_LONG,
-                                ).show()
+                                    long = true,
+                                    fallback = context,
+                                )
                             }
                         },
                         enabled = selectedPkgs.isNotEmpty() && !running,
@@ -2425,6 +2943,8 @@ private fun SystemScreen(
     state: HomeState,
     syncHint: String?,
     bottomInset: Dp,
+    scrollState: ScrollState,
+    onAnchor: (String, Int) -> Unit,
     onToggleQuickGesture: (Boolean) -> Unit,
     onToggleNavWake: (Boolean) -> Unit,
     onToggleShade: (Boolean) -> Unit,
@@ -2452,7 +2972,7 @@ private fun SystemScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(top = topPadding),
         ) {
             Column(
@@ -2462,6 +2982,9 @@ private fun SystemScreen(
             ) {
                 SectionTitle(
                     text = "通知中心",
+                    modifier = Modifier.onGloballyPositioned {
+                        onAnchor("通知中心", it.positionInParent().y.roundToInt())
+                    },
                     insideMargin = PaddingValues(start = 4.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -2476,6 +2999,9 @@ private fun SystemScreen(
 
                 SectionTitle(
                     text = "锁屏",
+                    modifier = Modifier.onGloballyPositioned {
+                        onAnchor("锁屏", it.positionInParent().y.roundToInt())
+                    },
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -2488,6 +3014,9 @@ private fun SystemScreen(
 
                 SectionTitle(
                     text = "桌面与资源库",
+                    modifier = Modifier.onGloballyPositioned {
+                        onAnchor("桌面与资源库", it.positionInParent().y.roundToInt())
+                    },
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -2507,6 +3036,9 @@ private fun SystemScreen(
 
                 SectionTitle(
                     text = "搜索",
+                    modifier = Modifier.onGloballyPositioned {
+                        onAnchor("搜索", it.positionInParent().y.roundToInt())
+                    },
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -2519,6 +3051,9 @@ private fun SystemScreen(
 
                 SectionTitle(
                     text = "手势与唤醒",
+                    modifier = Modifier.onGloballyPositioned {
+                        onAnchor("手势与唤醒", it.positionInParent().y.roundToInt())
+                    },
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -2540,6 +3075,9 @@ private fun SystemScreen(
 
                 SectionTitle(
                     text = "设备中心",
+                    modifier = Modifier.onGloballyPositioned {
+                        onAnchor("设备中心", it.positionInParent().y.roundToInt())
+                    },
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -2593,6 +3131,8 @@ private fun SystemScreen(
 @Composable
 private fun AppsScreen(
     bottomInset: Dp,
+    scrollState: ScrollState,
+    onAnchor: (String, Int) -> Unit,
     onOpenPalmPurify: () -> Unit,
     onOpenPalmImmersive: () -> Unit,
     onOpenHeyboxAds: () -> Unit,
@@ -2619,7 +3159,7 @@ private fun AppsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(top = topPadding),
         ) {
             Column(
@@ -2629,6 +3169,9 @@ private fun AppsScreen(
             ) {
                 SectionTitle(
                     text = "去广告与净化",
+                    modifier = Modifier.onGloballyPositioned {
+                        onAnchor("去广告与净化", it.positionInParent().y.roundToInt())
+                    },
                     insideMargin = PaddingValues(start = 4.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -2656,6 +3199,9 @@ private fun AppsScreen(
 
                 SectionTitle(
                     text = "界面与沉浸",
+                    modifier = Modifier.onGloballyPositioned {
+                        onAnchor("界面与沉浸", it.positionInParent().y.roundToInt())
+                    },
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -2688,6 +3234,9 @@ private fun AppsScreen(
 
                 SectionTitle(
                     text = "输入增强",
+                    modifier = Modifier.onGloballyPositioned {
+                        onAnchor("输入增强", it.positionInParent().y.roundToInt())
+                    },
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -2700,6 +3249,9 @@ private fun AppsScreen(
 
                 SectionTitle(
                     text = "工具",
+                    modifier = Modifier.onGloballyPositioned {
+                        onAnchor("工具", it.positionInParent().y.roundToInt())
+                    },
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -2872,11 +3424,10 @@ private fun ThemeModeRow(
 private fun restartSystemUi(context: Context, scope: CoroutineScope) {
     scope.launch {
         val ok = withContext(Dispatchers.IO) { ThemeStore.writeRestartRequest(context) }
-        Toast.makeText(
-            context,
+        GlassToast.show(
             if (ok) "已发送重启请求，系统界面马上会重启" else "发送失败，请再试一次",
-            Toast.LENGTH_SHORT,
-        ).show()
+            fallback = context,
+        )
     }
 }
 
@@ -2894,11 +3445,11 @@ private fun softRebootFramework(context: Context, scope: CoroutineScope) {
     scope.launch {
         val ok = withContext(Dispatchers.IO) { frameworkSoftRebootViaRoot() }
         if (!ok) {
-            Toast.makeText(
-                context,
+            GlassToast.show(
                 "软重启失败：root 不可用或命令被拒，请确认 SukiSU 已授权魔方",
-                Toast.LENGTH_LONG,
-            ).show()
+                long = true,
+                fallback = context,
+            )
         }
     }
 }
@@ -2917,7 +3468,7 @@ private fun restartLauncher(context: Context, scope: CoroutineScope) {
             else -> "重启桌面失败，请到系统设置里强停桌面"
         }
         withContext(Dispatchers.Main) {
-            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            GlassToast.show(msg, long = true, fallback = context)
         }
     }
 }
@@ -2931,11 +3482,11 @@ private fun forceStopServiceCenter(context: Context, scope: CoroutineScope) {
     scope.launch(Dispatchers.IO) {
         val rootOk = forceStopViaRoot("com.hihonor.servicecenter")
         withContext(Dispatchers.Main) {
-            Toast.makeText(
-                context,
+            GlassToast.show(
                 if (rootOk) "已强停快服务" else "强停失败，请到系统设置里手动强停快服务",
-                Toast.LENGTH_LONG,
-            ).show()
+                long = true,
+                fallback = context,
+            )
         }
     }
 }
