@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox
 
+import androidx.compose.foundation.ScrollState
+
 import android.content.Context
 import android.os.PowerManager
 import android.provider.Settings
@@ -20,6 +22,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -45,7 +56,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -104,6 +117,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
@@ -501,9 +515,29 @@ fun GlassConfirmDialog(
                     )
                     .then(
                         if (backdrop != null) {
-                            Modifier.liquidGlass(backdrop, shape, liquidGlassTint())
+                            Modifier
+                                .liquidGlass(backdrop, shape, liquidGlassTint())
+                                .border(
+                                    1.dp,
+                                    if (dark) {
+                                        Color.White.copy(alpha = 0.10f)
+                                    } else {
+                                        Color.Black.copy(alpha = 0.07f)
+                                    },
+                                    shape,
+                                )
                         } else {
-                            Modifier.background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                            Modifier
+                                .background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                                .border(
+                                    1.dp,
+                                    if (dark) {
+                                        Color.White.copy(alpha = 0.10f)
+                                    } else {
+                                        Color.Black.copy(alpha = 0.07f)
+                                    },
+                                    shape,
+                                )
                         },
                     )
                     .clip(shape),
@@ -881,6 +915,640 @@ fun GlassToastHost(
 }
 
 /**
+ * 带问号说明的开关行（规范第 5 节，v1.15.0）：标题旁 ?
+ * 图标收解释说明，[summary] 只留状态值（可空）。几何与
+ * miuix 开关行同口径：左右 16dp、最小高 56dp、标题
+ * 16sp、副标题 13sp 次级色；整行点按与拨开关同效，
+ * ? 点按只开说明不拨开关。
+ */
+@Composable
+fun HelpSwitchRow(
+    title: String,
+    help: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    summary: String? = null,
+    enabled: Boolean = true,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = enabled,
+            ) { onCheckedChange(!checked) }
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    fontSize = 16.sp,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                HelpIcon(title = title, body = help)
+            }
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = { if (enabled) onCheckedChange(it) },
+        )
+    }
+}
+
+/**
+ * 带问号说明的导航/动作行（规范第 5 节）：同
+ * [HelpSwitchRow] 几何，行尾由 [endContent] 放箭头/值/
+ * 动作钮；[onClick] 为空时整行不可点（? 仍可点）。
+ */
+@Composable
+fun HelpRow(
+    title: String,
+    help: String,
+    summary: String? = null,
+    onClick: (() -> Unit)? = null,
+    endContent: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    fontSize = 16.sp,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                HelpIcon(title = title, body = help)
+            }
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+        endContent()
+    }
+}
+
+/**
+ * 通用玻璃对话框注册表（规范第 5 节，v1.15.0）：主界面内
+ * 子页弹窗经此注册到宿主层 [GlassDialogHost] 渲染（与
+ * [GlassToast]/[GlassHelp] 同模式），采样 contentBackdrop
+ * 背后内容、源只含内容层不含底栏、不自引用；无宿主时
+ * [GlassDialog] 本地浮出、退采底色层。
+ */
+object GlassDialogRegistry {
+    class Req(
+        val seq: Int,
+        val title: String?,
+        val dismissOnClickOutside: Boolean,
+        val onDismiss: () -> Unit,
+        val content: @Composable () -> Unit,
+    )
+
+    var current by mutableStateOf<Req?>(null)
+        private set
+
+    private var seq = 0
+    private var hostCount = 0
+
+    val hostPresent: Boolean get() = hostCount > 0
+
+    internal fun register(
+        title: String?,
+        dismissOnClickOutside: Boolean,
+        onDismiss: () -> Unit,
+        content: @Composable () -> Unit,
+    ): Int {
+        val id = ++seq
+        current = Req(id, title, dismissOnClickOutside, onDismiss, content)
+        return id
+    }
+
+    internal fun update(
+        id: Int,
+        title: String?,
+        dismissOnClickOutside: Boolean,
+        onDismiss: () -> Unit,
+        content: @Composable () -> Unit,
+    ) {
+        if (current?.seq == id) {
+            current = Req(id, title, dismissOnClickOutside, onDismiss, content)
+        }
+    }
+
+    internal fun unregister(id: Int) {
+        if (current?.seq == id) current = null
+    }
+
+    internal fun hostAttached() {
+        hostCount++
+    }
+
+    internal fun hostDetached() {
+        hostCount = (hostCount - 1).coerceAtLeast(0)
+    }
+}
+
+/**
+ * 通用玻璃对话框（规范第 5 节，v1.15.0）：替代 miuix
+ * SuperDialog / WindowDialog 的实色面。原地浮出、居中、
+ * 四周悬浮距边 24dp、圆角 28 与确认弹窗同款，材质真
+ * 液态玻璃 + 1dp 细描边；宿主在场时注册到宿主层采
+ * contentBackdrop 背后内容，无宿主（独立 Activity）时
+ * 本地浮出退采 [LocalPageBackdrop] 底色层；玻璃关回退
+ * 实色 + 描边（§6.9）。弹窗内输入框/按钮落在清晰层
+ * 上。点外/返回关闭，[dismissOnClickOutside] 为 false
+ * 时只走返回与内容按钮。
+ */
+@Composable
+fun GlassDialog(
+    show: Boolean,
+    title: String? = null,
+    onDismiss: () -> Unit,
+    dismissOnClickOutside: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    if (GlassDialogRegistry.hostPresent) {
+        var reqId by remember { mutableStateOf<Int?>(null) }
+        SideEffect {
+            if (show) {
+                val id = reqId
+                if (id == null) {
+                    reqId = GlassDialogRegistry.register(
+                        title, dismissOnClickOutside, onDismiss, content,
+                    )
+                } else {
+                    GlassDialogRegistry.update(
+                        id, title, dismissOnClickOutside, onDismiss, content,
+                    )
+                }
+            } else {
+                reqId?.let { GlassDialogRegistry.unregister(it) }
+                reqId = null
+            }
+        }
+        DisposableEffect(Unit) {
+            onDispose { reqId?.let { GlassDialogRegistry.unregister(it) } }
+        }
+        return
+    }
+    GlassDialogSurface(
+        show = show,
+        title = title,
+        backdrop = LocalPageBackdrop.current,
+        onDismiss = onDismiss,
+        dismissOnClickOutside = dismissOnClickOutside,
+        content = content,
+    )
+}
+
+/** [GlassDialog] 的宿主层渲染（与确认弹窗/底栏同级）。 */
+@Composable
+fun GlassDialogHost(backdrop: LayerBackdrop?) {
+    DisposableEffect(Unit) {
+        GlassDialogRegistry.hostAttached()
+        onDispose { GlassDialogRegistry.hostDetached() }
+    }
+    val req = GlassDialogRegistry.current
+    var lastReq by remember { mutableStateOf<GlassDialogRegistry.Req?>(null) }
+    LaunchedEffect(req) {
+        if (req != null) lastReq = req
+    }
+    val shown = req ?: lastReq
+    GlassDialogSurface(
+        show = req != null,
+        title = shown?.title,
+        backdrop = backdrop,
+        onDismiss = { shown?.onDismiss?.invoke() },
+        dismissOnClickOutside = shown?.dismissOnClickOutside ?: true,
+    ) {
+        shown?.content?.invoke()
+    }
+}
+
+@Composable
+private fun GlassDialogSurface(
+    show: Boolean,
+    title: String?,
+    backdrop: LayerBackdrop?,
+    onDismiss: () -> Unit,
+    dismissOnClickOutside: Boolean,
+    content: @Composable () -> Unit,
+) {
+    if (show) {
+        BackHandler(onBack = onDismiss)
+    }
+    val reduceMotion = GlassDegrade.reduceMotion
+    AnimatedVisibility(
+        visible = show,
+        enter = if (reduceMotion) fadeIn() else fadeIn() + scaleIn(initialScale = 0.92f),
+        exit = if (reduceMotion) fadeOut() else fadeOut() + scaleOut(targetScale = 0.92f),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.36f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        if (dismissOnClickOutside) onDismiss()
+                    },
+            )
+            val shape = RoundedCornerShape(28.dp)
+            val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
+            val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 24.dp, vertical = 24.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .shadow(
+                        elevation = 10.dp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = shadowColor,
+                        spotColor = shadowColor,
+                    )
+                    .then(
+                        if (backdrop != null) {
+                            Modifier
+                                .liquidGlass(backdrop, shape, liquidGlassTint())
+                                .border(
+                                    1.dp,
+                                    if (dark) {
+                                        Color.White.copy(alpha = 0.10f)
+                                    } else {
+                                        Color.Black.copy(alpha = 0.07f)
+                                    },
+                                    shape,
+                                )
+                        } else {
+                            Modifier
+                                .background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                                .border(
+                                    1.dp,
+                                    if (dark) {
+                                        Color.White.copy(alpha = 0.10f)
+                                    } else {
+                                        Color.Black.copy(alpha = 0.07f)
+                                    },
+                                    shape,
+                                )
+                        },
+                    )
+                    .clip(shape),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(24.dp),
+                ) {
+                    if (title != null) {
+                        Text(
+                            text = title,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                    }
+                    content()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 单选行（规范 §4.3/第 5 节，v1.15.0）：替代 miuix
+ * SuperDropdown 的实色弹出列表——行尾显示当前值，点行
+ * 浮出玻璃单选弹窗（竖排勾选行、选中行尾主色对勾）。
+ */
+@Composable
+fun GlassChoiceRow(
+    title: String,
+    items: List<String>,
+    selectedIndex: Int,
+    onSelectedIndexChange: (Int) -> Unit,
+    summary: String? = null,
+    startContent: @Composable () -> Unit = {},
+) {
+    var show by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { show = true }
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        startContent()
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+        Text(
+            text = items.getOrNull(selectedIndex).orEmpty(),
+            fontSize = 14.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Text(
+            text = " ›",
+            fontSize = 16.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+    }
+    GlassDialog(
+        show = show,
+        title = title,
+        onDismiss = { show = false },
+    ) {
+        Column {
+            items.forEachIndexed { index, label ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            onSelectedIndexChange(index)
+                            show = false
+                        }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 16.sp,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (index == selectedIndex) {
+                        Text(
+                            text = "✓",
+                            fontSize = 16.sp,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 问号说明（规范第 5 节，v1.15.0）：设置项的解释说明收进
+ * 标题旁 ? 图标，副标题只留状态值；点 ? 由宿主层
+ * [GlassHelpHost] 浮出说明弹窗（四周悬浮、左对齐、无
+ * 「知道了」按钮、点外/返回关闭），材质与软重启确认弹窗
+ * 同款真液态玻璃（采 contentBackdrop，源只含内容层）。
+ * 调用点 [show] 即可，渲染在内容采样子树之外（与
+ * [GlassToast] 同模式）；无宿主在场（独立 Activity）时
+ * [HelpIcon] 回落本地同形态弹窗、采 [LocalPageBackdrop]
+ * 底色层（无供给则实色），说明不丢失。
+ */
+object GlassHelp {
+    data class Msg(val title: String, val body: String, val seq: Int)
+
+    var current by mutableStateOf<Msg?>(null)
+        private set
+
+    private var seq = 0
+    private var hostCount = 0
+
+    val hostPresent: Boolean get() = hostCount > 0
+
+    fun show(title: String, body: String) {
+        current = Msg(title, body, ++seq)
+    }
+
+    internal fun dismiss() {
+        current = null
+    }
+
+    internal fun hostAttached() {
+        hostCount++
+    }
+
+    internal fun hostDetached() {
+        hostCount = (hostCount - 1).coerceAtLeast(0)
+    }
+}
+
+/** 说明弹窗本体：左对齐标题+正文，无按钮，点外关闭。 */
+@Composable
+private fun GlassHelpDialog(
+    msg: GlassHelp.Msg?,
+    backdrop: LayerBackdrop?,
+    onDismiss: () -> Unit,
+) {
+    if (msg != null) {
+        BackHandler(onBack = onDismiss)
+    }
+    var lastMsg by remember { mutableStateOf<GlassHelp.Msg?>(null) }
+    LaunchedEffect(msg) {
+        if (msg != null) lastMsg = msg
+    }
+    val reduceMotion = GlassDegrade.reduceMotion
+    AnimatedVisibility(
+        visible = msg != null,
+        enter = if (reduceMotion) fadeIn() else fadeIn() + scaleIn(initialScale = 0.92f),
+        exit = if (reduceMotion) fadeOut() else fadeOut() + scaleOut(targetScale = 0.92f),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.36f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+            )
+            val shape = RoundedCornerShape(28.dp)
+            val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
+            val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 24.dp)
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = 10.dp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = shadowColor,
+                        spotColor = shadowColor,
+                    )
+                    .then(
+                        if (backdrop != null) {
+                            Modifier
+                                .liquidGlass(backdrop, shape, liquidGlassTint())
+                                .border(
+                                    1.dp,
+                                    if (dark) {
+                                        Color.White.copy(alpha = 0.10f)
+                                    } else {
+                                        Color.Black.copy(alpha = 0.07f)
+                                    },
+                                    shape,
+                                )
+                        } else {
+                            Modifier
+                                .background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                                .border(
+                                    1.dp,
+                                    if (dark) {
+                                        Color.White.copy(alpha = 0.10f)
+                                    } else {
+                                        Color.Black.copy(alpha = 0.07f)
+                                    },
+                                    shape,
+                                )
+                        },
+                    )
+                    .clip(shape),
+            ) {
+                Column(modifier = Modifier.padding(24.dp)) {
+                    Text(
+                        text = lastMsg?.title.orEmpty(),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = lastMsg?.body.orEmpty(),
+                        fontSize = 14.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** [GlassHelp] 的宿主层渲染（与确认弹窗/底栏同级）。 */
+@Composable
+fun GlassHelpHost(backdrop: LayerBackdrop?) {
+    DisposableEffect(Unit) {
+        GlassHelp.hostAttached()
+        onDispose { GlassHelp.hostDetached() }
+    }
+    GlassHelpDialog(
+        msg = GlassHelp.current,
+        backdrop = backdrop,
+        onDismiss = { GlassHelp.dismiss() },
+    )
+}
+
+/**
+ * 标题旁 ? 图标（规范第 5 节）：次级色描边圆圈 + ?，
+ * 触控区 40dp、视觉圆 18dp。宿主在场时走 [GlassHelp]
+ * 宿主弹窗（真玻璃采内容层）；无宿主时本地浮出同形态
+ * 弹窗（采底色层/实色回退）。
+ */
+@Composable
+fun HelpIcon(title: String, body: String, modifier: Modifier = Modifier) {
+    var localShow by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                if (GlassHelp.hostPresent) {
+                    GlassHelp.show(title, body)
+                } else {
+                    localShow = true
+                }
+            }
+            .semantics {
+                role = Role.Button
+                onClick(label = "查看$title说明") { true }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .border(
+                    1.dp,
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "?",
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+    if (localShow) {
+        GlassHelpDialog(
+            msg = GlassHelp.Msg(title, body, 0),
+            backdrop = LocalPageBackdrop.current,
+            onDismiss = { localShow = false },
+        )
+    }
+}
+
+/**
  * 悬浮筛选胶囊行（v1.13.0 立于宿主、v1.14.0 抽共享件）：
  * 横向可滚的一排胶囊，[onSearch] 非空时行首多一枚搜索
  * 胶囊（系统/应用总览页用），其余胶囊是分组/页面锚点
@@ -1004,6 +1672,169 @@ fun FloatingFilterChips(
                 )
             }
         }
+    }
+}
+
+/**
+ * 长子页分组胶囊行（规范 §6.10，v1.15.0）：多分组长页的
+ * 底部悬浮锚点导航，点按滚到对应分组标题，选中态跟随
+ * 当前首个可见 item 所在的分组（滚到底选中最后一组）。
+ * [anchors] 是「标签 to LazyColumn item index」；调用方
+ * 负责让内容底部多留 48dp（胶囊高 36 + 间距 12），最后
+ * 一组能滚出胶囊行遮挡。位置：悬浮底栏形态下
+ * [bottomInset] 已含栏高 68 + 距底 16 + 呼吸 16 + 导航
+ * inset，胶囊下缘落在底栏上方 12dp（= bottomInset - 4，
+ * 再扣行内 6dp 阴影呼吸）；贴底栏形态 [bottomInset] 为
+ * 0，按导航 inset + NavigationBar 64 + 12 兜底。键盘
+ * 弹起、说明弹窗或通用对话框在场时隐藏（§6.10，不与
+ * 弹窗叠第三层玻璃）。采样采 [LocalPageBackdrop] 底色
+ * 层（子页在宿主内容录制子树内、采内容采样会自引用，
+ * 与通知中心页胶囊同口径）；玻璃关回退实色 + 描边。
+ * 滚动目标带负偏移，让分组标题停在顶栏模糊带下沿之
+ * 下而不是钻进带里；减弱动态时直达不动画。
+ */
+@Composable
+fun LazyCapsuleRow(
+    listState: LazyListState,
+    anchors: List<Pair<String, Int>>,
+    bottomInset: Dp,
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+) {
+    if (anchors.size < 2) return
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    val overlayVisible = visible && !imeVisible &&
+        GlassHelp.current == null && GlassDialogRegistry.current == null
+    val selectedLabel by remember(listState, anchors) {
+        derivedStateOf {
+            val first = listState.firstVisibleItemIndex
+            val total = listState.layoutInfo.totalItemsCount
+            if (total > 0 && !listState.canScrollForward && first > 0) {
+                anchors.last().first
+            } else {
+                anchors.lastOrNull { it.second <= first }?.first
+                    ?: anchors.first().first
+            }
+        }
+    }
+    val navBottom = WindowInsets.navigationBars
+        .asPaddingValues().calculateBottomPadding()
+    val chipRowBottom = if (bottomInset > 0.dp) {
+        bottomInset - 4.dp
+    } else {
+        navBottom + 76.dp
+    }
+    AnimatedVisibility(
+        visible = overlayVisible,
+        enter = if (GlassDegrade.reduceMotion) {
+            fadeIn()
+        } else {
+            fadeIn() + scaleIn(initialScale = 0.94f)
+        },
+        exit = if (GlassDegrade.reduceMotion) {
+            fadeOut()
+        } else {
+            fadeOut() + scaleOut(targetScale = 0.94f)
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = (chipRowBottom - 6.dp).coerceAtLeast(0.dp)),
+    ) {
+        FloatingFilterChips(
+            backdrop = LocalPageBackdrop.current,
+            labels = anchors.map { it.first },
+            selectedLabel = selectedLabel,
+            onSelect = { label ->
+                val target = anchors.firstOrNull { it.first == label }?.second
+                    ?: return@FloatingFilterChips
+                scope.launch {
+                    val offset = with(density) { -112.dp.roundToPx() }
+                    if (GlassDegrade.reduceMotion) {
+                        listState.scrollToItem(target, offset)
+                    } else {
+                        listState.animateScrollToItem(target, offset)
+                    }
+                }
+            },
+        )
+    }
+}
+
+/**
+ * 长子页分组胶囊行（Column + verticalScroll 版，规范
+ * §6.10，v1.15.0）：与 [LazyCapsuleRow] 同口径，锚点是
+ * 「标签 to 滚动内容坐标里的目标 y（px）」，由调用方按
+ * 分组标题位置实测回填；选中态跟随滚动位置（滚到底选
+ * 中最后一组），键盘/说明/对话框在场时隐藏，采样采
+ * [LocalPageBackdrop] 底色层。调用方负责内容底部多留
+ * 48dp 给胶囊行让位。
+ */
+@Composable
+fun ScrollCapsuleRow(
+    scrollState: ScrollState,
+    anchors: List<Pair<String, Int>>,
+    bottomInset: Dp,
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+) {
+    if (anchors.size < 2) return
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    val overlayVisible = visible && !imeVisible &&
+        GlassHelp.current == null && GlassDialogRegistry.current == null
+    val selectedLabel by remember(scrollState, anchors) {
+        derivedStateOf {
+            val scroll = scrollState.value
+            if (scrollState.maxValue in 1..(scroll + 8)) {
+                anchors.last().first
+            } else {
+                anchors.lastOrNull { it.second <= scroll + 8 }?.first
+                    ?: anchors.first().first
+            }
+        }
+    }
+    val navBottom = WindowInsets.navigationBars
+        .asPaddingValues().calculateBottomPadding()
+    val chipRowBottom = if (bottomInset > 0.dp) {
+        bottomInset - 4.dp
+    } else {
+        navBottom + 76.dp
+    }
+    AnimatedVisibility(
+        visible = overlayVisible,
+        enter = if (GlassDegrade.reduceMotion) {
+            fadeIn()
+        } else {
+            fadeIn() + scaleIn(initialScale = 0.94f)
+        },
+        exit = if (GlassDegrade.reduceMotion) {
+            fadeOut()
+        } else {
+            fadeOut() + scaleOut(targetScale = 0.94f)
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = (chipRowBottom - 6.dp).coerceAtLeast(0.dp)),
+    ) {
+        FloatingFilterChips(
+            backdrop = LocalPageBackdrop.current,
+            labels = anchors.map { it.first },
+            selectedLabel = selectedLabel,
+            onSelect = { label ->
+                val target = anchors.firstOrNull { it.first == label }?.second
+                    ?: return@FloatingFilterChips
+                scope.launch {
+                    if (GlassDegrade.reduceMotion) {
+                        scrollState.scrollTo(target)
+                    } else {
+                        scrollState.animateScrollTo(target)
+                    }
+                }
+            },
+        )
     }
 }
 

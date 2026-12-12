@@ -1,8 +1,13 @@
 package io.github.yuxiximyxx.honortoolbox.inlinefill
 
+import io.github.yuxiximyxx.honortoolbox.GlassToast
+
+import io.github.yuxiximyxx.honortoolbox.HelpRow
+
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -82,9 +87,9 @@ internal fun InlineFillScreen(
             @Suppress("UNUSED_EXPRESSION") tick
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    SuperSwitch(
+                    HelpSwitchRow(
                         title = "总开关",
-                        summary = "让密码管理器的建议直接进输入法候选栏（KeyFill · 作者 木瓜_；渲染层 WeTypeInline）",
+                        help = "让密码管理器的建议直接进输入法候选栏（KeyFill · 作者 木瓜_；渲染层 WeTypeInline）",
                         checked = InlineFillStore.enabled(context),
                         onCheckedChange = { value ->
                             InlineFillStore.setEnabled(context, value)
@@ -126,20 +131,21 @@ internal fun InlineFillScreen(
             item { SectionTitle("操作") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    SuperArrow(
+                    HelpRow(
                         title = "重启输入法",
-                        summary = "改动没有生效时点这里（root 强停已装的输入法）",
+                        help = "改动没有生效时点这里（root 强停已装的输入法）",
                         onClick = {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { restartImesViaRoot(context) }
-                                Toast.makeText(
-                                    context,
+                                GlassToast.show(
                                     if (ok) "已重启输入法" else "重启失败：root 不可用，请手动强停输入法",
-                                    Toast.LENGTH_SHORT,
-                                ).show()
+                                    fallback = context,
+                                )
                             }
                         },
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                 }
             }
         }

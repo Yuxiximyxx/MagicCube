@@ -1,5 +1,21 @@
 package io.github.yuxiximyxx.honortoolbox.betterheybox
 
+import androidx.compose.ui.Alignment
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+
+import androidx.compose.foundation.layout.fillMaxSize
+
+import androidx.compose.foundation.layout.Box
+
+import io.github.yuxiximyxx.honortoolbox.LazyCapsuleRow
+
+import io.github.yuxiximyxx.honortoolbox.HelpRow
+
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
+import io.github.yuxiximyxx.honortoolbox.GlassDialog
+
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
 import androidx.compose.foundation.clickable
@@ -19,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.better.heybox.App
 import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.LocalLpBottomInset
@@ -31,7 +46,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDialog
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -115,10 +129,30 @@ private fun BetterHeyboxScreen(
     var editReq by remember { mutableStateOf<EditReq?>(null) }
     var choiceReq by remember { mutableStateOf<ChoiceReq?>(null) }
 
-    CompositionLocalProvider(LocalLpBottomInset provides bottomInset) {
+    val listState = rememberLazyListState()
+    val capsuleAnchors = when (section) {
+        HeyboxSection.Ads -> listOf(
+            "广告过滤" to 1, "发帖过滤" to 3, "首页信息流" to 5,
+            "评论过滤" to 7, "分享净化" to 9,
+        )
+        HeyboxSection.Clean -> listOf(
+            "搜索页精简" to 0, "帖子详情精简" to 2, "游戏库精简" to 4,
+            "消息红点" to 6, "实验性功能" to 8,
+        )
+        HeyboxSection.Browse -> listOf(
+            "解除复制" to 0, "评论交互" to 2, "网页" to 4, "通用" to 6,
+        )
+        HeyboxSection.Media -> listOf(
+            "收藏管理" to 0, "视频下载" to 2, "截图功能" to 4,
+            "图片缓存" to 6, "每日任务" to 8, "我的任务" to 10,
+            "动态推送" to 12,
+        )
+    }
+    CompositionLocalProvider(LocalLpBottomInset provides bottomInset + 48.dp) {
         MiuixPage(
             title = title,
             onBack = onBack,
+            listState = listState,
             actions = {
                 RestartScopeAction(
                     hosts = listOf("com.max.xiaoheihe"),
@@ -135,6 +169,15 @@ private fun BetterHeyboxScreen(
                     req = choiceReq,
                     onDismiss = { choiceReq = null },
                 )
+                Box(Modifier.fillMaxSize()) {
+                    LazyCapsuleRow(
+                        listState = listState,
+                        anchors = capsuleAnchors,
+                        bottomInset = bottomInset,
+                        visible = editReq == null && choiceReq == null,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
             },
         ) {
             @Suppress("UNUSED_EXPRESSION") tick
@@ -557,15 +600,17 @@ private fun HeySwitch(
     bump: () -> Unit,
 ) {
     val context = LocalContext.current
-    SuperSwitch(
-        title = title,
-        summary = summary,
-        checked = HeyboxSettingsStore.bool(context, key),
-        onCheckedChange = { value ->
-            HeyboxSettingsStore.putBool(context, key, value)
-            bump()
-        },
-    )
+    val checked = HeyboxSettingsStore.bool(context, key)
+    val onChange: (Boolean) -> Unit = { value ->
+        HeyboxSettingsStore.putBool(context, key, value)
+        bump()
+    }
+    // 规范第 5 节：解释性长副标题收进标题旁 ?。
+    if (summary != null && summary.length > 18) {
+        HelpSwitchRow(title = title, help = summary, checked = checked, onCheckedChange = onChange)
+    } else {
+        SuperSwitch(title = title, summary = summary, checked = checked, onCheckedChange = onChange)
+    }
 }
 
 @Composable
@@ -580,11 +625,22 @@ private fun HeyText(
 ) {
     val context = LocalContext.current
     val value = HeyboxSettingsStore.string(context, key)
-    SuperArrow(
-        title = title,
-        summary = if (value.isBlank()) summary else value.replace('\n', ' '),
-        onClick = { openEdit(EditReq(key, title, hint, multiline)) },
-    )
+    if (value.isBlank() && summary.length > 18) {
+        // 空值时解释进 ?、副标题不占行；有值时副标题是状态值（下行）。
+        HelpRow(
+            title = title,
+            help = summary,
+            onClick = { openEdit(EditReq(key, title, hint, multiline)) },
+        ) {
+            Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        }
+    } else {
+        SuperArrow(
+            title = title,
+            summary = if (value.isBlank()) summary else value.replace('\n', ' '),
+            onClick = { openEdit(EditReq(key, title, hint, multiline)) },
+        )
+    }
 }
 
 @Composable
@@ -611,12 +667,10 @@ private fun HeyEditDialog(
     var text by remember(req) {
         mutableStateOf(req?.let { HeyboxSettingsStore.string(context, it.key) } ?: "")
     }
-    SuperDialog(
+    GlassDialog(
         show = req != null,
         title = req?.title ?: "",
-        onDismissRequest = onDismiss,
-        // 弹窗自身底部 margin 抬过悬浮底栏（只动弹窗、不动页面与沉浸）
-        outsideMargin = DpSize(12.dp, LocalLpBottomInset.current + 12.dp),
+        onDismiss = onDismiss,
     ) {
         if (req != null) {
             TextField(
@@ -649,12 +703,10 @@ private fun HeyChoiceDialog(
     req: ChoiceReq?,
     onDismiss: () -> Unit,
 ) {
-    SuperDialog(
+    GlassDialog(
         show = req != null,
         title = req?.title ?: "",
-        onDismissRequest = onDismiss,
-        // 弹窗自身底部 margin 抬过悬浮底栏（只动弹窗、不动页面与沉浸）
-        outsideMargin = DpSize(12.dp, LocalLpBottomInset.current + 12.dp),
+        onDismiss = onDismiss,
     ) {
         if (req != null) {
             Column(Modifier.fillMaxWidth()) {

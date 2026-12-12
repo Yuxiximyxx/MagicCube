@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.palmpurify
 
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,7 +43,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *
  * v1.11.21：按用途重排——「透明沉浸」单项拆出为独立子页
  * [PalmImmersiveScreen]（应用页「界面与沉浸」组入口），本页
- * 只剩净化类四组（开屏/首页/弹窗/其他）；键与落盘不动。
+ * 只剩净化类四组（开屏/首页/弹窗/跳转与日志）；键与落盘不动。
  */
 @Composable
 internal fun PalmPurifyScreen(
@@ -121,7 +123,7 @@ internal fun PalmPurifyScreen(
                     )
                 }
             }
-            item { SectionTitle("其他") }
+            item { SectionTitle("跳转与日志") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     PalmSwitch(
@@ -211,14 +213,15 @@ private fun PalmSwitch(
     enabled: Boolean = true,
     bump: () -> Unit,
 ) {
-    SuperSwitch(
-        title = title,
-        summary = summary,
-        checked = PalmPrefs.bool(key, default),
-        enabled = enabled,
-        onCheckedChange = { value ->
-            PalmPrefs.putBool(key, value)
-            bump()
-        },
-    )
+    val checked = PalmPrefs.bool(key, default)
+    val onChange: (Boolean) -> Unit = { value ->
+        PalmPrefs.putBool(key, value)
+        bump()
+    }
+    // 规范第 5 节：解释性长副标题收进标题旁 ?。
+    if (summary.length > 18) {
+        HelpSwitchRow(title = title, help = summary, checked = checked, onCheckedChange = onChange, enabled = enabled)
+    } else {
+        SuperSwitch(title = title, summary = summary, checked = checked, enabled = enabled, onCheckedChange = onChange)
+    }
 }

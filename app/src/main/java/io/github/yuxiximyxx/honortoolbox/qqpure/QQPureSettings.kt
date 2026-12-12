@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.qqpure
 
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
 import android.content.Context
@@ -212,14 +214,26 @@ private fun QQPureScreen(
 @Composable
 private fun PureSwitch(item: SwitchItem, bump: () -> Unit) {
     val context = LocalContext.current
-    SuperSwitch(
-        title = item.title,
-        summary = item.summary,
-        checked = QqConfig.readAll(context)[item.key]
-            ?: QqConfig.DEFAULTS[item.key] ?: false,
-        onCheckedChange = { value ->
-            QqConfig.write(context, item.key, value)
-            bump()
-        },
-    )
+    val checked = QqConfig.readAll(context)[item.key]
+        ?: QqConfig.DEFAULTS[item.key] ?: false
+    val onChange: (Boolean) -> Unit = { value ->
+        QqConfig.write(context, item.key, value)
+        bump()
+    }
+    // 规范第 5 节：解释性长副标题收进标题旁 ?，副标题只留状态值。
+    if (item.summary.length > 18) {
+        HelpSwitchRow(
+            title = item.title,
+            help = item.summary,
+            checked = checked,
+            onCheckedChange = onChange,
+        )
+    } else {
+        SuperSwitch(
+            title = item.title,
+            summary = item.summary,
+            checked = checked,
+            onCheckedChange = onChange,
+        )
+    }
 }

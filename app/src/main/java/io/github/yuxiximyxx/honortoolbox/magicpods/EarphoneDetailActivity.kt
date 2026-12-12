@@ -1,6 +1,10 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 package io.github.yuxiximyxx.honortoolbox.magicpods
 
+import io.github.yuxiximyxx.honortoolbox.GlassDialog
+
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
 import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
 
@@ -52,7 +56,6 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.extra.SuperArrow
 import top.yukonga.miuix.kmp.extra.SuperSwitch
-import top.yukonga.miuix.kmp.extra.WindowDialog
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -475,10 +478,10 @@ class EarphoneDetailActivity : ComponentActivity() {
         if (pick != null) {
             val onCall = pick[1] == 0x06
             val options = if (onCall) FUNCTIONS_ON_CALL else FUNCTIONS
-            WindowDialog(
+            GlassDialog(
                 show = true,
                 title = if (onCall) "通话中 · 设为功能" else "主按键 · 设为功能",
-                onDismissRequest = { showGestPick = null },
+                onDismiss = { showGestPick = null },
             ) {
                 Column {
                     for ((fn, name) in options) {
@@ -516,12 +519,17 @@ class EarphoneDetailActivity : ComponentActivity() {
 
         if (eqDeleteId >= 0) {
             val target = parseCustomEq(eqCustomRaw).firstOrNull { it.id == eqDeleteId }
-            WindowDialog(
+            GlassDialog(
                 show = true,
                 title = "删除预设",
-                summary = "删除「${target?.name ?: eqDeleteId}」？此操作不可恢复。",
-                onDismissRequest = { eqDeleteId = -1 },
+                onDismiss = { eqDeleteId = -1 },
             ) {
+                Text(
+                    text = "删除「${target?.name ?: eqDeleteId}」？此操作不可恢复。",
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = MiuixTheme.textStyles.body2,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -548,10 +556,10 @@ class EarphoneDetailActivity : ComponentActivity() {
         }
 
         if (renameFor != -1) {
-            WindowDialog(
+            GlassDialog(
                 show = true,
                 title = "预设名称",
-                onDismissRequest = { renameFor = -1 },
+                onDismiss = { renameFor = -1 },
             ) {
                 Column {
                     TextField(
@@ -595,10 +603,10 @@ class EarphoneDetailActivity : ComponentActivity() {
         }
 
         if (showVol) {
-            WindowDialog(
+            GlassDialog(
                 show = true,
                 title = "提示音音量",
-                onDismissRequest = { showVol = false },
+                onDismiss = { showVol = false },
             ) {
                 Column {
                     Text("$alertVol / 10", fontSize = 18.sp, color = P.textPrimary)
@@ -1422,13 +1430,24 @@ class EarphoneDetailActivity : ComponentActivity() {
         onClick: () -> Unit,
     ) {
         // MIUIX 开关行（整行点按与开关拨动都走同一个 onClick，行为与旧 SwitchRow 一致）
-        SuperSwitch(
-            title = title,
-            summary = subtitle.takeIf { it.isNotEmpty() },
-            checked = checked,
-            onCheckedChange = { onClick() },
-            enabled = enabled,
-        )
+        // 规范第 5 节：解释性长副标题收进标题旁 ?。
+        if (subtitle.length > 18) {
+            HelpSwitchRow(
+                title = title,
+                help = subtitle,
+                checked = checked,
+                onCheckedChange = { onClick() },
+                enabled = enabled,
+            )
+        } else {
+            SuperSwitch(
+                title = title,
+                summary = subtitle.takeIf { it.isNotEmpty() },
+                checked = checked,
+                onCheckedChange = { onClick() },
+                enabled = enabled,
+            )
+        }
     }
 
     @Composable

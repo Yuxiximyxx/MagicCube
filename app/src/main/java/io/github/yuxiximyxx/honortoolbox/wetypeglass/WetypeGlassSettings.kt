@@ -1,9 +1,26 @@
 package io.github.yuxiximyxx.honortoolbox.wetypeglass
 
+import androidx.compose.ui.Alignment
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+
+import androidx.compose.foundation.layout.fillMaxSize
+
+import androidx.compose.foundation.layout.Box
+
+import io.github.yuxiximyxx.honortoolbox.LazyCapsuleRow
+
+import io.github.yuxiximyxx.honortoolbox.GlassToast
+
+import io.github.yuxiximyxx.honortoolbox.HelpRow
+
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
+import io.github.yuxiximyxx.honortoolbox.GlassDialog
+
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
 import android.content.Context
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.superboyyy.mosinputglass.Config
@@ -44,7 +60,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDialog
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
@@ -105,10 +120,14 @@ internal fun WetypeGlassScreen(
     val hasDoubao = remember { WgSettingsStore.installed(context, Config.PKG_DOUBAO) }
     val hasSearch = remember { WgSettingsStore.installed(context, Config.SEARCH_PKG) }
 
-    CompositionLocalProvider(LocalLpBottomInset provides bottomInset) {
+    val listState = rememberLazyListState()
+    CompositionLocalProvider(
+        LocalLpBottomInset provides bottomInset + if (showAdvanced) 48.dp else 0.dp,
+    ) {
         MiuixPage(
             title = if (showAdvanced) "高级设置" else "输入法玻璃",
             onBack = if (showAdvanced) ({ showAdvanced = false }) else onBack,
+            listState = listState,
             actions = {
                 RestartScopeAction(
                     hosts = listOf("com.tencent.wetype", "com.bytedance.android.doubaoime"),
@@ -121,12 +140,10 @@ internal fun WetypeGlassScreen(
                     onDismiss = { colorReq = null },
                     onSaved = { colorReq = null; bump() },
                 )
-                SuperDialog(
+                GlassDialog(
                     show = resetAsk,
                     title = "恢复默认设置",
-                    onDismissRequest = { resetAsk = false },
-                    // 弹窗自身底部 margin 抬过悬浮底栏（只动弹窗、不动页面与沉浸）
-                    outsideMargin = DpSize(12.dp, LocalLpBottomInset.current + 12.dp),
+                    onDismiss = { resetAsk = false },
                 ) {
                     Text(
                         "恢复所有设置为默认值？",
@@ -147,12 +164,27 @@ internal fun WetypeGlassScreen(
                                 WgSettingsStore.applyPreset(context, null)
                                 resetAsk = false
                                 bump()
-                                Toast.makeText(context, "已恢复默认设置", Toast.LENGTH_SHORT).show()
+                                GlassToast.show("已恢复默认设置", fallback = context)
                             },
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                             modifier = Modifier.weight(1f),
                         )
                     }
+                }
+                Box(Modifier.fillMaxSize()) {
+                    LazyCapsuleRow(
+                        listState = listState,
+                        anchors = buildList {
+                            add("背景" to 1)
+                            add("按键" to 3)
+                            add("拼音行" to 5)
+                            add("玻璃质感" to 7)
+                            if (hasSearch) add("场景" to 9)
+                        },
+                        bottomInset = bottomInset,
+                        visible = showAdvanced && colorReq == null && !resetAsk,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
                 }
             },
         ) {
@@ -232,7 +264,7 @@ internal fun WetypeGlassScreen(
                                 onClick = {
                                     WgSettingsStore.applyPreset(context, preset)
                                     bump()
-                                    Toast.makeText(context, "已切换到「$displayName」", Toast.LENGTH_SHORT).show()
+                                    GlassToast.show("已切换到「$displayName」", fallback = context)
                                 },
                                 modifier = Modifier.weight(1f).height(48.dp),
                                 colors = if (isPresetActive(context, preset)) {
@@ -366,11 +398,13 @@ internal fun WetypeGlassScreen(
                 // 下方「恢复默认设置」卡，漏了这一对，两卡 0dp 贴合
                 // 同色相接、末行副标题看着像被压掉一半）
                 Card(Modifier.padding(horizontal = 12.dp).padding(top = 12.dp).fillMaxWidth()) {
-                    SuperArrow(
+                    HelpRow(
                         title = "高级设置",
-                        summary = "背景、按键、拼音行位置、玻璃质感与场景",
+                        help = "背景、按键、拼音行位置、玻璃质感与场景",
                         onClick = { showAdvanced = true },
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                 }
             }
 
@@ -423,16 +457,29 @@ private fun WgSwitch(
     offValue: String = "0",
 ) {
     val context = LocalContext.current
-    SuperSwitch(
-        title = title,
-        summary = summary,
-        checked = WgSettingsStore.get(context, key) == onValue,
-        onCheckedChange = { value ->
-            WgSettingsStore.put(context, key, if (value) onValue else offValue)
-            bump()
-        },
-        enabled = enabled,
-    )
+    val checked = WgSettingsStore.get(context, key) == onValue
+    val onChange: (Boolean) -> Unit = { value ->
+        WgSettingsStore.put(context, key, if (value) onValue else offValue)
+        bump()
+    }
+    // 规范第 5 节：解释性长副标题收进标题旁 ?。
+    if (summary != null && summary.length > 18) {
+        HelpSwitchRow(
+            title = title,
+            help = summary,
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled,
+        )
+    } else {
+        SuperSwitch(
+            title = title,
+            summary = summary,
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled,
+        )
+    }
 }
 
 /** 数值格式化：与原版存字符串的口径一致（整数不带小数点，其余最多两位小数去尾零）。 */
@@ -507,12 +554,10 @@ private fun WgColorDialog(
         mutableStateOf(req?.let { WgSettingsStore.get(context, it.key) } ?: "")
     }
     var error by remember(req) { mutableStateOf(false) }
-    SuperDialog(
+    GlassDialog(
         show = req != null,
         title = req?.title ?: "",
-        onDismissRequest = onDismiss,
-        // 弹窗自身底部 margin 抬过悬浮底栏（只动弹窗、不动页面与沉浸）
-        outsideMargin = DpSize(12.dp, LocalLpBottomInset.current + 12.dp),
+        onDismiss = onDismiss,
     ) {
         if (req != null) {
             TextField(

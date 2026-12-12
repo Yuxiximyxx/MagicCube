@@ -1,5 +1,23 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import androidx.compose.ui.Alignment
+
+import androidx.compose.runtime.CompositionLocalProvider
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+
+import androidx.compose.foundation.layout.fillMaxSize
+
+import androidx.compose.foundation.layout.Box
+
+import io.github.yuxiximyxx.honortoolbox.LazyCapsuleRow
+
+import io.github.yuxiximyxx.honortoolbox.GlassChoiceRow
+
+import io.github.yuxiximyxx.honortoolbox.HelpRow
+
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +36,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
 import top.yukonga.miuix.kmp.extra.SuperRadioButton
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -58,11 +75,13 @@ fun HonorSearchHomeScreen(
                     summary = if (s.externalBrowser) "网页结果在外部浏览器打开" else null,
                     onClick = { open("search_engine") },
                 )
-                SuperArrow(
+                HelpRow(
                     title = "应用别名",
-                    summary = "给应用起个别名，搜别名（拼音/首字母）也能搜到",
+                    help = "给应用起个别名，搜别名（拼音/首字母）也能搜到",
                     onClick = { open("search_alias") },
-                )
+                ) {
+                    Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
             }
         }
         item { Footnote("修改会自动保存并通知荣耀搜索；大部分设置需重新打开搜索后生效，若未生效请重启作用域。") }
@@ -83,13 +102,34 @@ private fun Footnote(text: String) {
 fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, onBack: () -> Unit) {
     val s = cfg.search
     var darkText by remember { mutableStateOf(s.darkWordText) }
-    MiuixPage(title = "净化", onBack = onBack, actions = { SearchRestartAction() }) {
+    val bottomInset = LocalLpBottomInset.current
+    val listState = rememberLazyListState()
+    CompositionLocalProvider(LocalLpBottomInset provides bottomInset + 48.dp) {
+    MiuixPage(
+        title = "净化",
+        onBack = onBack,
+        actions = { SearchRestartAction() },
+        listState = listState,
+        extras = {
+            Box(Modifier.fillMaxSize()) {
+                LazyCapsuleRow(
+                    listState = listState,
+                    anchors = listOf(
+                        "请求" to 0, "结果页隐藏" to 2,
+                        "首页隐藏" to 4, "搜索框" to 6,
+                    ),
+                    bottomInset = bottomInset,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+        },
+    ) {
         item { SectionTitle("请求") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                SuperSwitch(
+                HelpSwitchRow(
                     title = "请求时关闭广告与个性化推荐",
-                    summary = "告诉服务器不要返回广告、关闭个性化（同时关闭原生“广告卡片”）",
+                    help = "告诉服务器不要返回广告、关闭个性化（同时关闭原生“广告卡片”）",
                     checked = s.reqNoAd,
                     onCheckedChange = { v -> update { c -> c.withSearch { it.copy(reqNoAd = v) } } },
                 )
@@ -122,7 +162,7 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
         item { SectionTitle("搜索框") }
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                SuperDropdown(
+                GlassChoiceRow(
                     title = "暗词",
                     summary = "搜索框里滚动显示的推荐词",
                     items = listOf("默认", "隐藏", "固定文字"),
@@ -149,9 +189,9 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
                     checked = s.hideAi,
                     onCheckedChange = { v -> update { c -> c.withSearch { it.copy(hideAi = v) } } },
                 )
-                SuperSwitch(
+                HelpSwitchRow(
                     title = "跳过开屏",
-                    summary = "当前版本（10.0.37）没有开屏广告，无需处理",
+                    help = "当前版本（10.0.37）没有开屏广告，无需处理",
                     checked = false,
                     enabled = false,
                     onCheckedChange = {},
@@ -159,6 +199,7 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
             }
         }
         item { Footnote("重新打开荣耀搜索后生效；已显示的卡片在下次搜索时隐藏。") }
+    }
     }
 }
 
@@ -171,7 +212,7 @@ fun SearchScopeScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
         item {
             Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                 SearchKeys.SCOPES.forEach { (key, name) ->
-                    SuperDropdown(
+                    GlassChoiceRow(
                         title = name,
                         items = modes,
                         selectedIndex = s.scopeOf(key),

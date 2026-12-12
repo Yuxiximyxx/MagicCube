@@ -1,5 +1,7 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.GlassChoiceRow
+
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +28,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.extra.SuperDropdown
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -92,12 +93,12 @@ fun MappingScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, onBac
                 val sel = ids.indexOf(cfg.mapping[app.pkg] ?: -1).coerceAtLeast(0)
                 val cur = real[app.pkg]?.let { "当前：" + nameOf(it) } ?: "当前：未同步"
                 Card(Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth()) {
-                    SuperDropdown(
+                    GlassChoiceRow(
                         items = options,
                         selectedIndex = sel,
                         title = app.label,
                         summary = cur + if (app.pkg in cfg.mapping) " (已映射)" else "",
-                        startAction = { AppIcon(app.pkg, Modifier.padding(end = 12.dp)) },
+                        startContent = { AppIcon(app.pkg, Modifier.padding(end = 12.dp)) },
                         onSelectedIndexChange = { i ->
                             update { c ->
                                 val m = c.mapping.toMutableMap()

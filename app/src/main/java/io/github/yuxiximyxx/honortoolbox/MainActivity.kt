@@ -1,5 +1,9 @@
 package io.github.yuxiximyxx.honortoolbox
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+
+import io.github.yuxiximyxx.honortoolbox.HelpRow
+
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
@@ -37,6 +41,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -320,18 +325,13 @@ class MainActivity : ComponentActivity() {
         // 图标日夜切换控制器初始化（lazy 首次访问即完成原 onCreate 的状态推算）
         nightIconController
         setContent {
-            // 设置应用自身的三项通用偏好（软件主题/悬浮底栏/
-            // 玻璃质感）：状态在宿主持有，改动即落盘、即生效。
-            var themeMode by remember { mutableStateOf(AppSettings.themeMode(this@MainActivity)) }
+            // 设置应用自身的两项通用偏好（悬浮底栏/玻璃质感）：
+            // 状态在宿主持有，改动即落盘、即生效。深浅色一律
+            // 跟随系统（规范 §4.1，v1.15.0 删应用内主题选择）。
             var floatingBar by remember { mutableStateOf(AppSettings.floatingBar(this@MainActivity)) }
             var glassBar by remember { mutableStateOf(AppSettings.glassBar(this@MainActivity)) }
 
-            val systemDark = isSystemInDarkTheme()
-            val dark = when (themeMode) {
-                AppThemeMode.Light -> false
-                AppThemeMode.Dark -> true
-                AppThemeMode.System -> systemDark
-            }
+            val dark = isSystemInDarkTheme()
             val view = LocalView.current
             SideEffect {
                 runCatching {
@@ -346,10 +346,9 @@ class MainActivity : ComponentActivity() {
                     // 自定义色板），其 surface 经库源码核实为浅色
                     // #F7F7F7、深色纯黑，与主题 XML 的静态底色
                     // （values / values-night 的 windowBackground）
-                    // 同值；这里再按运行时 dark 设一遍，覆盖
-                    // 「软件内强制深浅与系统不一致」时 XML 底色
-                    // 对不上的情况，内容没画到的手势条区域不再
-                    // 露出异色窗口底。
+                    // 同值；这里再按运行时 dark 设一遍，系统
+                    // 深浅切换时窗口底色跟上，内容没画到的手
+                    // 势条区域不露出异色窗口底。
                     val surfaceArgb = (if (dark) Color.Black else Color(0xFFF7F7F7)).toArgb()
                     w.setBackgroundDrawable(ColorDrawable(surfaceArgb))
                 }
@@ -368,11 +367,6 @@ class MainActivity : ComponentActivity() {
                 ) {
                     ToolboxHost(
                         nightIconController = nightIconController,
-                        themeMode = themeMode,
-                        onThemeModeChange = {
-                            themeMode = it
-                            AppSettings.saveThemeMode(this@MainActivity, it)
-                        },
                         floatingBar = floatingBar,
                         onFloatingBarChange = {
                             floatingBar = it
@@ -426,8 +420,6 @@ private enum class ActivationUiState { Active, ActiveOld, Inactive }
 @Composable
 private fun ToolboxHost(
     nightIconController: NightIconController,
-    themeMode: AppThemeMode,
-    onThemeModeChange: (AppThemeMode) -> Unit,
     floatingBar: Boolean,
     onFloatingBarChange: (Boolean) -> Unit,
     glassBar: Boolean,
@@ -613,6 +605,11 @@ private fun ToolboxHost(
     // 留白只是滚动余量——保证最后一项能滚出栏的遮挡，
     // 不是实色底带。
     val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // 键盘弹起隐藏底部浮层（规范 §6.10）：底栏/胶囊行/回
+    // 顶钮一律隐藏，不随 IME inset 上移悬在屏幕中部。功能
+    // 搜索面板自带 imePadding，不受影响。
+    val imeDensity = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(imeDensity) > 0
     val bottomInset = if (floatingBar) {
         DOCK_HEIGHT + DOCK_BOTTOM_GAP + 16.dp + navBottomPadding
     } else {
@@ -789,8 +786,6 @@ private fun ToolboxHost(
                 )
             }
             ToolboxTab.Settings -> SettingsScreen(
-                themeMode = themeMode,
-                onThemeModeChange = onThemeModeChange,
                 floatingBar = floatingBar,
                 onFloatingBarChange = onFloatingBarChange,
                 glassBar = glassBar,
@@ -860,13 +855,15 @@ private fun ToolboxHost(
                     TabContent()
                 }
             }
-            FloatingGlassBar(
-                backdrop = contentBackdrop,
-                glass = glassBar,
-                tab = tab,
-                onSelect = { selectTab(it) },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            if (!imeVisible) {
+                FloatingGlassBar(
+                    backdrop = contentBackdrop,
+                    glass = glassBar,
+                    tab = tab,
+                    onSelect = { selectTab(it) },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     } else {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -884,7 +881,7 @@ private fun ToolboxHost(
                     TabContent()
                 }
             }
-            NavigationBar(mode = NavigationBarDisplayMode.IconAndText) {
+            if (!imeVisible) NavigationBar(mode = NavigationBarDisplayMode.IconAndText) {
                 NavigationBarItem(
                     selected = tab == ToolboxTab.Home,
                     onClick = { selectTab(ToolboxTab.Home) },
@@ -930,6 +927,12 @@ private fun ToolboxHost(
             softRebootFramework(context, scope)
         },
     )
+    // 问号说明弹窗宿主（规范第 5 节）：与确认弹窗同级、
+    // 同采样口径；弹窗在场时胶囊行/回顶钮隐藏（chipsVisible）。
+    GlassHelpHost(backdrop = if (glassBar) contentBackdrop else null)
+    // 通用玻璃对话框宿主（规范第 5 节）：子页弹窗注册到此
+    // 渲染，采 contentBackdrop 背后内容、不含底栏。
+    GlassDialogHost(backdrop = if (glassBar) contentBackdrop else null)
     // ── 宿主层浮层组（v1.13.0，规范 §6.1 第 6/8/10/12 项）──
     // 筛选胶囊行 + 回到顶部 + 功能搜索面板 + 玻璃 Toast：
     // 全部渲染在本 Box 内、内容采样子树之外，与悬浮底栏/
@@ -942,7 +945,9 @@ private fun ToolboxHost(
     val overlayBackdrop = if (glassBar) contentBackdrop else null
     val rootListTab = (tab == ToolboxTab.System && systemPage == SystemPage.Root) ||
         (tab == ToolboxTab.Apps && appsPage == AppsPage.Root)
-    val chipsVisible = rootListTab && !showSoftReboot && !showFeatureSearch
+    val chipsVisible = rootListTab && !showSoftReboot && !showFeatureSearch &&
+        !imeVisible && GlassHelp.current == null &&
+        GlassDialogRegistry.current == null
     // 胶囊行下缘距屏底：悬浮底栏形态 = 导航 inset + 距底
     // 16 + 栏高 68 + 间距 12；贴底栏形态 = 导航 inset +
     // NavigationBar 条目高 64 + 间距 12。
@@ -1036,7 +1041,8 @@ private fun ToolboxHost(
         GlassActionButton(
             backdrop = overlayBackdrop,
             onClick = { scrollListTo(0) },
-            modifier = Modifier.size(48.dp),
+            // 规范第 7 节原型表：回到顶部钮 44dp、图标 22dp。
+            modifier = Modifier.size(44.dp),
             borderColor = if (backToTopDark) {
                 Color.White.copy(alpha = 0.12f)
             } else {
@@ -1048,7 +1054,7 @@ private fun ToolboxHost(
                 contentDescription = "回到顶部",
                 tint = MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(22.dp)
                     // Back 是左向箭头，顺时针转 90° 即向上。
                     .graphicsLayer { rotationZ = 90f },
             )
@@ -2204,7 +2210,7 @@ private fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Card(
                         modifier = Modifier
@@ -2304,11 +2310,13 @@ private fun HomeScreen(
                         onClick = onForceStopServiceCenter,
                     )
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    SuperArrow(
+                    HelpRow(
                         title = "全部作用域",
-                        summary = "按功能分组勾选宿主、批量重启（v1.6.2）",
+                        help = "按功能分组勾选宿主、批量重启（v1.6.2）",
                         onClick = onOpenScopeRestart,
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                 }
 
                 Spacer(Modifier.height(20.dp))
@@ -2476,18 +2484,28 @@ private fun RestartRow(
     summary: String,
     onClick: () -> Unit,
 ) {
-    BasicComponent(
-        title = title,
-        summary = summary,
-        onClick = onClick,
-        endActions = {
+    if (summary.length > 18) {
+        HelpRow(title = title, help = summary, onClick = onClick) {
             Icon(
                 imageVector = MiuixIcons.Refresh,
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.primary,
             )
-        },
-    )
+        }
+    } else {
+        BasicComponent(
+            title = title,
+            summary = summary,
+            onClick = onClick,
+            endActions = {
+                Icon(
+                    imageVector = MiuixIcons.Refresh,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.primary,
+                )
+            },
+        )
+    }
 }
 
 // ── 重启作用域页（v1.6.2，小乐按药师·荣耀高级设置的同名页点名） ──
@@ -2658,12 +2676,18 @@ private fun ScopeRestartScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
         },
         initialTopBarHeight = statusBarTopInset() + 104.dp,
     ) { topPadding ->
+        val listState = rememberLazyListState()
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .overScrollVertical()
                 .scrollEndHaptic(),
-            contentPadding = PaddingValues(top = topPadding, bottom = 24.dp + bottomInset),
+            contentPadding = PaddingValues(
+                top = topPadding,
+                bottom = 24.dp + bottomInset + 48.dp,
+            ),
         ) {
             item {
                 Text(
@@ -2846,6 +2870,15 @@ private fun ScopeRestartScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                 }
             }
         }
+        LazyCapsuleRow(
+            listState = listState,
+            anchors = visibleGroups.mapIndexed { index, group ->
+                group.title to index + 1
+            },
+            bottomInset = bottomInset,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+        }
     }
 }
 
@@ -2921,11 +2954,13 @@ private fun SystemScreen(
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    HelpRow(
                         title = "锁屏快捷面板",
-                        summary = "锁屏底部快捷面板的呼出控制与 5 个快捷槽位自定义",
+                        help = "锁屏底部快捷面板的呼出控制与 5 个快捷槽位自定义",
                         onClick = onOpenLockPanel,
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                 }
 
                 SectionTitle(
@@ -3001,15 +3036,11 @@ private fun SystemScreen(
                     // 控制中心↔设备中心往返，场景归本组；代码里
                     // 仍受通知中心主题总开关（FeatureGate）门控，
                     // 落盘仍走 stamp 第 13 行，摘要在此注明门控。
-                    BasicComponent(
+                    HelpSwitchRow(
                         title = "设备中心退出返回控制中心",
-                        summary = "退出设备中心直接回控制中心（随通知中心主题总开关一同生效）",
-                        endActions = {
-                            Switch(
-                                checked = state.deviceCenterBackEnabled,
-                                onCheckedChange = onToggleDeviceCenterBack,
-                            )
-                        },
+                        help = "退出设备中心直接回控制中心（随通知中心主题总开关一同生效）",
+                        checked = state.deviceCenterBackEnabled,
+                        onCheckedChange = onToggleDeviceCenterBack,
                     )
                     SuperArrow(
                         title = "OPPO Enco Free4",
@@ -3091,11 +3122,13 @@ private fun AppsScreen(
                     insideMargin = PaddingValues(start = 4.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    HelpRow(
                         title = "掌盟净化",
-                        summary = "掌上英雄联盟 · 开屏/弹窗/首页精简",
+                        help = "掌上英雄联盟 · 开屏/弹窗/首页精简",
                         onClick = onOpenPalmPurify,
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                     SuperArrow(
                         title = "小黑盒去广告与过滤",
                         summary = "广告过滤、发帖/评论过滤、信息流",
@@ -3106,11 +3139,13 @@ private fun AppsScreen(
                         summary = "开屏、阅读插页/横幅、书架横幅",
                         onClick = onOpenShuqiAds,
                     )
-                    SuperArrow(
+                    HelpRow(
                         title = "QQ阅读夜间解锁",
-                        summary = "夜间换预置主题/自定义背景/装扮主题不退出夜间",
+                        help = "夜间换预置主题/自定义背景/装扮主题不退出夜间",
                         onClick = onOpenQqNight,
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                 }
 
                 SectionTitle(
@@ -3181,11 +3216,13 @@ private fun AppsScreen(
                         summary = "截图、视频下载、每日任务、动态推送",
                         onClick = onOpenHeyboxMedia,
                     )
-                    SuperArrow(
+                    HelpRow(
                         title = "小星自动记账",
-                        summary = "微信 / 支付宝：付款通知与账单页识别，经小星官方 Scheme 入账",
+                        help = "微信 / 支付宝：付款通知与账单页识别，经小星官方 Scheme 入账",
                         onClick = onOpenXiaoxing,
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                 }
                 Card(
                     modifier = Modifier
@@ -3205,13 +3242,12 @@ private fun AppsScreen(
 }
 
 /**
- * 设置页：全应用通用设置 + 关于。三项偏好只影响设置应用
- * 自身呈现（落盘见 [AppSettings]），选中/拨动即时生效。
+ * 设置页：全应用通用设置 + 关于（规范 §4.1 骨架：底栏组
+ * → 关于收尾，深浅跟随系统不设外观卡）。两项偏好只影响
+ * 设置应用自身呈现（落盘见 [AppSettings]），拨动即时生效。
  */
 @Composable
 private fun SettingsScreen(
-    themeMode: AppThemeMode,
-    onThemeModeChange: (AppThemeMode) -> Unit,
     floatingBar: Boolean,
     onFloatingBarChange: (Boolean) -> Unit,
     glassBar: Boolean,
@@ -3240,31 +3276,8 @@ private fun SettingsScreen(
                     .padding(bottom = 24.dp + bottomInset),
             ) {
                 SectionTitle(
-                    text = "外观",
-                    insideMargin = PaddingValues(start = 4.dp),
-                )
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    // 外观卡只留主题三选项行，不放标题行（规范 §4.1）。
-                    ThemeModeRow(
-                        title = "跟随系统",
-                        selected = themeMode == AppThemeMode.System,
-                        onClick = { onThemeModeChange(AppThemeMode.System) },
-                    )
-                    ThemeModeRow(
-                        title = "浅色",
-                        selected = themeMode == AppThemeMode.Light,
-                        onClick = { onThemeModeChange(AppThemeMode.Light) },
-                    )
-                    ThemeModeRow(
-                        title = "深色",
-                        selected = themeMode == AppThemeMode.Dark,
-                        onClick = { onThemeModeChange(AppThemeMode.Dark) },
-                    )
-                }
-
-                SectionTitle(
                     text = "底栏",
-                    insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
+                    insideMargin = PaddingValues(start = 4.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
                     BasicComponent(
@@ -3277,20 +3290,13 @@ private fun SettingsScreen(
                             )
                         },
                     )
-                    BasicComponent(
+                    HelpSwitchRow(
                         title = "玻璃质感",
-                        summary = if (floatingBar) {
-                            "悬浮底栏透出毛玻璃；关掉后是实色不透明"
-                        } else {
-                            "悬浮底栏关着时不生效"
-                        },
+                        help = "悬浮底栏透出毛玻璃；关掉后是实色不透明",
+                        summary = if (floatingBar) null else "悬浮底栏关着时不生效",
+                        checked = glassBar,
+                        onCheckedChange = { if (floatingBar) onGlassBarChange(it) },
                         enabled = floatingBar,
-                        endActions = {
-                            Switch(
-                                checked = glassBar,
-                                onCheckedChange = { if (floatingBar) onGlassBarChange(it) },
-                            )
-                        },
                     )
                 }
 
@@ -3308,28 +3314,6 @@ private fun SettingsScreen(
             }
         }
     }
-}
-
-/** 软件主题的一个选项行：选中时行尾打勾。 */
-@Composable
-private fun ThemeModeRow(
-    title: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    BasicComponent(
-        title = title,
-        onClick = onClick,
-        endActions = {
-            if (selected) {
-                Icon(
-                    imageVector = MiuixIcons.Ok,
-                    contentDescription = "当前选择",
-                    tint = MiuixTheme.colorScheme.primary,
-                )
-            }
-        },
-    )
 }
 
 /**
@@ -3407,7 +3391,11 @@ private fun forceStopServiceCenter(context: Context, scope: CoroutineScope) {
     }
 }
 
-/** 功能行：点行进该功能的设置子页，行尾开关是总开关。 */
+/**
+ * 功能行：点行进该功能的设置子页，行尾开关是总开关。
+ * 解释性长副标题收进标题旁 ?（规范第 5 节），短副标题
+ * 原样保留；? 点按只开说明、不进子页也不拨开关。
+ */
 @Composable
 private fun FeatureRow(
     title: String,
@@ -3416,17 +3404,48 @@ private fun FeatureRow(
     onCheckedChange: (Boolean) -> Unit,
     onClick: () -> Unit,
 ) {
-    BasicComponent(
-        title = title,
-        summary = summary,
-        onClick = onClick,
-        endActions = {
+    if (summary.length > 18) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClick,
+                )
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 16.sp,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                HelpIcon(title = title, body = summary)
+            }
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
             )
-        },
-    )
+        }
+    } else {
+        BasicComponent(
+            title = title,
+            summary = summary,
+            onClick = onClick,
+            endActions = {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                )
+            },
+        )
+    }
 }
 
 /** 第二阶段占位行：无开关、不可点。 */

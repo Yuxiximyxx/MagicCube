@@ -1,8 +1,13 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.GlassToast
+
+import io.github.yuxiximyxx.honortoolbox.HelpRow
+
+import io.github.yuxiximyxx.honortoolbox.GlassDialog
+
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.yuxiximyxx.honortoolbox.libraryplus.Const
 import io.github.yuxiximyxx.honortoolbox.libraryplus.LpConfig
@@ -38,7 +42,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 校验分类名；返回错误提示，null 表示可用 */
@@ -65,14 +68,17 @@ private fun FolderNameDialog(
 ) {
     var text by remember(show, initial) { mutableStateOf(initial) }
     var error by remember(show) { mutableStateOf<String?>(null) }
-    SuperDialog(
+    GlassDialog(
         show = show,
         title = title,
-        summary = error ?: "名称最多 ${Const.FOLDER_NAME_MAX} 个字，不能与已有分类重名",
-        onDismissRequest = onDismiss,
-        // 弹窗自身底部 margin 抬过悬浮底栏（只动弹窗、不动页面与沉浸）
-        outsideMargin = DpSize(12.dp, LocalLpBottomInset.current + 12.dp),
+        onDismiss = onDismiss,
     ) {
+        Text(
+            text = error ?: "名称最多 ${Const.FOLDER_NAME_MAX} 个字，不能与已有分类重名",
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = MiuixTheme.textStyles.body2,
+            modifier = Modifier.padding(bottom = 16.dp),
+        )
         TextField(
             value = text,
             onValueChange = { v -> text = v.replace("\n", "").take(Const.FOLDER_NAME_MAX); error = null },
@@ -145,7 +151,7 @@ fun CustomFoldersScreen(
                 onConfirm = { name ->
                     creating = false
                     if (cfg.customFolders.size >= Const.CUSTOM_FOLDER_LIMIT) {
-                        Toast.makeText(ctx, "最多 ${Const.CUSTOM_FOLDER_LIMIT} 个分类", Toast.LENGTH_SHORT).show()
+                        GlassToast.show("最多 ${Const.CUSTOM_FOLDER_LIMIT} 个分类", fallback = ctx)
                     } else {
                         var newId = -1
                         update { c -> c.withNewFolder(name).also { newId = it.second }.first }
@@ -157,11 +163,13 @@ fun CustomFoldersScreen(
     ) {
         item {
             Card(Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp).fillMaxWidth()) {
-                SuperArrow(
+                HelpRow(
                     title = "文件夹排序",
-                    summary = "调整文件夹顺序与每个文件夹内应用的顺序",
+                    help = "调整文件夹顺序与每个文件夹内应用的顺序",
                     onClick = { open("sort") },
-                )
+                ) {
+                    Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
             }
         }
         item { SectionTitle("我的分类 · 在资源库中长按文件夹可拖动排序") }
@@ -257,14 +265,17 @@ fun FolderDetailScreen(
                 },
             )
 
-            SuperDialog(
+            GlassDialog(
                 show = deleting,
                 title = "删除「${folder.name}」",
-                summary = if (count > 0) "其中的 $count 个应用会回到原来的系统分类。" else "该分类中没有应用。",
-                onDismissRequest = { deleting = false },
-                // 弹窗自身底部 margin 抬过悬浮底栏（只动弹窗、不动页面与沉浸）
-                outsideMargin = DpSize(12.dp, LocalLpBottomInset.current + 12.dp),
+                onDismiss = { deleting = false },
             ) {
+                Text(
+                    text = if (count > 0) "其中的 $count 个应用会回到原来的系统分类。" else "该分类中没有应用。",
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = MiuixTheme.textStyles.body2,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
                 Row(Modifier.fillMaxWidth()) {
                     TextButton(text = "取消", onClick = { deleting = false }, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(12.dp))

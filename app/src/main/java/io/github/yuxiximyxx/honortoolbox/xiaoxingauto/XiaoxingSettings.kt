@@ -1,5 +1,17 @@
 package io.github.yuxiximyxx.honortoolbox.xiaoxingauto
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+
+import androidx.compose.foundation.layout.fillMaxSize
+
+import androidx.compose.foundation.layout.Box
+
+import io.github.yuxiximyxx.honortoolbox.LazyCapsuleRow
+
+import io.github.yuxiximyxx.honortoolbox.GlassToast
+
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
 import android.Manifest
@@ -13,7 +25,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -101,10 +112,26 @@ internal fun XiaoxingScreen(
         }
     }
 
-    CompositionLocalProvider(LocalLpBottomInset provides bottomInset) {
+    val listState = rememberLazyListState()
+    CompositionLocalProvider(LocalLpBottomInset provides bottomInset + 48.dp) {
         MiuixPage(
             title = "小星自动记账",
             onBack = onBack,
+            listState = listState,
+            extras = {
+                Box(Modifier.fillMaxSize()) {
+                    LazyCapsuleRow(
+                        listState = listState,
+                        anchors = listOf(
+                            "识别开关" to 1, "账户" to 3, "分类" to 5,
+                            "商户记忆" to 6, "Scheme" to 7, "通知" to 9,
+                            "诊断" to 11, "使用说明" to 13,
+                        ),
+                        bottomInset = bottomInset,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+            },
             actions = {
                 RestartScopeAction(
                     hosts = listOf(
@@ -133,9 +160,9 @@ internal fun XiaoxingScreen(
             item {
                 Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
                     Column {
-                        SuperSwitch(
+                        HelpSwitchRow(
                             title = "自动记账总开关",
-                            summary = "关掉后各来源的支付通知与账单页都不再识别（首页模块计数看它）",
+                            help = "关掉后各来源的支付通知与账单页都不再识别（首页模块计数看它）",
                             checked = config.enabled,
                             onCheckedChange = { persist(config.copy(enabled = it)) },
                         )
@@ -151,16 +178,16 @@ internal fun XiaoxingScreen(
                             checked = config.alipayEnabled,
                             onCheckedChange = { persist(config.copy(alipayEnabled = it)) },
                         )
-                        SuperSwitch(
+                        HelpSwitchRow(
                             title = "建设银行",
-                            summary = "经系统「通知读取」识别建行 App 的动账通知（魔方不进建行进程、无需给建行勾作用域），按卡尾号预选账户；需先在下面一行把通知读取权限开好",
+                            help = "经系统「通知读取」识别建行 App 的动账通知（魔方不进建行进程、无需给建行勾作用域），按卡尾号预选账户；需先在下面一行把通知读取权限开好",
                             checked = config.ccbEnabled,
                             onCheckedChange = { persist(config.copy(ccbEnabled = it)) },
                         )
                         CcbListenerPermissionContent()
-                        SuperSwitch(
+                        HelpSwitchRow(
                             title = "账单页识别",
-                            summary = "打开微信/支付宝的账单详情页会自动弹出记账窗（补记旧账单用这个）；与上面的通知识别共用各来源分开关（建行无账单页识别，只走通知）",
+                            help = "打开微信/支付宝的账单详情页会自动弹出记账窗（补记旧账单用这个）；与上面的通知识别共用各来源分开关（建行无账单页识别，只走通知）",
                             checked = config.billPageEnabled,
                             onCheckedChange = { persist(config.copy(billPageEnabled = it)) },
                         )
@@ -399,7 +426,7 @@ private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
                 },
                 onRemoveGroup = {
                     if (config.accounts.size - group.accounts.size < 1) {
-                        Toast.makeText(context, "至少保留一个账户", Toast.LENGTH_SHORT).show()
+                        GlassToast.show("至少保留一个账户", fallback = context)
                     } else {
                         replaceGroups(
                             config.accountGroups.toMutableList().also { it.removeAt(gi) },
@@ -671,7 +698,7 @@ private fun AccountGroupEditor(
             if (!group.synced) {
                 EditTextButton(text = "删除") {
                     if (config.accounts.size <= 1) {
-                        Toast.makeText(context, "至少保留一个账户", Toast.LENGTH_SHORT).show()
+                        GlassToast.show("至少保留一个账户", fallback = context)
                     } else {
                         onReplaceGroup(
                             group.copy(accounts = group.accounts - acc),
@@ -790,9 +817,7 @@ private fun CategorySectionContent(config: Config, persist: (Config) -> Unit) {
                         ),
                     )
                     restoreArmed = false
-                    Toast.makeText(
-                        context, "已恢复小星默认分类（商户记忆未动）", Toast.LENGTH_SHORT,
-                    ).show()
+                    GlassToast.show("已恢复小星默认分类（商户记忆未动）", fallback = context)
                 } else {
                     restoreArmed = true
                 }
@@ -1209,12 +1234,12 @@ private fun DiagLogContent() {
                     val full = LogStore.readAll(context)
                     lineCount = LogStore.readRecent(context).first
                     if (full.isBlank()) {
-                        Toast.makeText(context, "还没有日志：先去微信/支付宝里付一笔、或打开一张建行交易详情页", Toast.LENGTH_LONG).show()
+                        GlassToast.show("还没有日志：先去微信/支付宝里付一笔、或打开一张建行交易详情页", long = true, fallback = context)
                     } else {
                         val name = LogExport.newFileName()
                         val shareFile = LogExport.writeShareCopy(context, name, full)
                         if (shareFile == null) {
-                            Toast.makeText(context, "导出失败：日志文件写不出来", Toast.LENGTH_SHORT).show()
+                            GlassToast.show("导出失败：日志文件写不出来", fallback = context)
                         } else {
                             val alsoInDownloads = LogExport.saveToDownloads(context, name, full)
                             val uri = FileProvider.getUriForFile(
@@ -1230,7 +1255,7 @@ private fun DiagLogContent() {
                             }
                             context.startActivity(Intent.createChooser(send, "导出诊断日志"))
                             if (alsoInDownloads) {
-                                Toast.makeText(context, "已另存一份到「下载」目录", Toast.LENGTH_SHORT).show()
+                                GlassToast.show("已另存一份到「下载」目录", fallback = context)
                             }
                         }
                     }
@@ -1243,7 +1268,7 @@ private fun DiagLogContent() {
                 onClick = {
                     LogStore.clear(context)
                     lineCount = 0
-                    Toast.makeText(context, "日志已清空", Toast.LENGTH_SHORT).show()
+                    GlassToast.show("日志已清空", fallback = context)
                 },
             )
         }
@@ -1254,13 +1279,13 @@ private fun DiagLogContent() {
                 val (count, text) = LogStore.readLastLines(context, 50)
                 lineCount = count
                 if (text.isBlank()) {
-                    Toast.makeText(context, "还没有日志：先去微信/支付宝里付一笔、或打开一张建行交易详情页", Toast.LENGTH_LONG).show()
+                    GlassToast.show("还没有日志：先去微信/支付宝里付一笔、或打开一张建行交易详情页", long = true, fallback = context)
                 } else {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE)
                         as? ClipboardManager
                     cm?.setPrimaryClip(ClipData.newPlainText("小星自动记账 日志", text))
                     val copied = text.split('\n').size
-                    Toast.makeText(context, "已复制最后 $copied 行（共 $count 行）", Toast.LENGTH_SHORT).show()
+                    GlassToast.show("已复制最后 $copied 行（共 $count 行）", fallback = context)
                 }
             },
         )

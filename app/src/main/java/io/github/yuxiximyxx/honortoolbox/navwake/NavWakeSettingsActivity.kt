@@ -1,5 +1,19 @@
 package io.github.yuxiximyxx.honortoolbox.navwake
 
+import androidx.compose.ui.Alignment
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+
+import androidx.compose.foundation.layout.Box
+
+import io.github.yuxiximyxx.honortoolbox.LazyCapsuleRow
+
+import io.github.yuxiximyxx.honortoolbox.GlassToast
+
+import io.github.yuxiximyxx.honortoolbox.HelpRow
+
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
 import io.github.yuxiximyxx.honortoolbox.BlurTopBarScaffold
 import io.github.yuxiximyxx.honortoolbox.TopBarActions
 import io.github.yuxiximyxx.honortoolbox.TopBarBackButton
@@ -10,7 +24,6 @@ import io.github.yuxiximyxx.honortoolbox.SectionTitle
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -104,34 +117,32 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
             val configured = AppTargets.all(context)
             val installed = AppTargets.installed(context)
             val currentDefault = NavConfig.defaultTarget()
+            val listState = rememberLazyListState()
+            val shift = if (NavWakeStore.lastSyncOk == false) 1 else 0
+            Box(Modifier.fillMaxSize()) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .overScrollVertical()
                     .scrollEndHaptic(),
-                contentPadding = PaddingValues(top = topPadding, bottom = 24.dp + bottomInset)
+                contentPadding = PaddingValues(
+                    top = topPadding,
+                    bottom = 24.dp + bottomInset + 48.dp,
+                ),
             ) {
                 item {
                     SectionTitle(text = "长按重定向")
                     Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                         Column {
-                            BasicComponent(
+                            HelpSwitchRow(
                                 title = "启用重定向",
-                                summary = "长按导航条改为唤起自选应用",
-                                endActions = {
-                                    Switch(
-                                        checked = NavConfig.enabled(),
-                                        onCheckedChange = { v ->
-                                            NavConfig.setEnabled(v); rev++
-                                        }
-                                    )
-                                }
-                            )
-                            BasicComponent(
-                                summary = "关闭后完全恢复原 YOYO 行为，可随时打开"
-                            )
-                            BasicComponent(
-                                summary = "改完这个开关，要回魔方首页，在「重启作用域」里点「重启系统界面」才会生效"
+                                help = "长按导航条改为唤起自选应用。关闭后完全恢复原 YOYO 行为，可随时打开。" +
+                                    "改完这个开关，要回魔方首页，在「重启作用域」里点「重启系统界面」才会生效。",
+                                checked = NavConfig.enabled(),
+                                onCheckedChange = { v ->
+                                    NavConfig.setEnabled(v); rev++
+                                },
                             )
                         }
                     }
@@ -151,20 +162,14 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                     SectionTitle(text = "单击返回")
                     Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                         Column {
-                            BasicComponent(
+                            HelpSwitchRow(
                                 title = "单击导航条返回",
-                                summary = "点一下底部导航条小白条 = 返回一次",
-                                endActions = {
-                                    Switch(
-                                        checked = NavConfig.tapBackEnabled(),
-                                        onCheckedChange = { v ->
-                                            NavConfig.setTapBackEnabled(v); rev++
-                                        }
-                                    )
-                                }
-                            )
-                            BasicComponent(
-                                summary = "和长按唤醒、上滑回桌面/多任务互不影响；改完立即生效，默认关"
+                                help = "点一下底部导航条小白条 = 返回一次。" +
+                                    "和长按唤醒、上滑回桌面/多任务互不影响；改完立即生效，默认关。",
+                                checked = NavConfig.tapBackEnabled(),
+                                onCheckedChange = { v ->
+                                    NavConfig.setTapBackEnabled(v); rev++
+                                },
                             )
                         }
                     }
@@ -265,14 +270,26 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                                     clipboard.setPrimaryClip(
                                         ClipData.newPlainText("log path", "/data/adb/lspd/log/")
                                     )
-                                    Toast.makeText(
-                                        context, "已复制", Toast.LENGTH_SHORT
-                                    ).show()
+                                    GlassToast.show("已复制", fallback = context)
                                 }
                             )
                         }
                     }
                 }
+            }
+            LazyCapsuleRow(
+                listState = listState,
+                anchors = listOf(
+                    "长按重定向" to 0,
+                    "单击返回" to 1 + shift,
+                    "可唤起的应用" to 2 + shift,
+                    "默认目标" to 3 + shift,
+                    "拦截说明" to 4 + shift,
+                    "诊断" to 5 + shift,
+                ),
+                bottomInset = bottomInset,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
             }
         }
     }

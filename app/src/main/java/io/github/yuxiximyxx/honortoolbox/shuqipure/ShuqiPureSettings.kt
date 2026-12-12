@@ -1,5 +1,15 @@
 package io.github.yuxiximyxx.honortoolbox.shuqipure
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+
+import androidx.compose.foundation.layout.fillMaxSize
+
+import androidx.compose.foundation.layout.Box
+
+import io.github.yuxiximyxx.honortoolbox.LazyCapsuleRow
+
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
 import android.content.Context
@@ -190,10 +200,29 @@ private fun ShuqiPureScreen(
     val bump: () -> Unit = { tick++ }
     val shuqiVersion = remember { installedVersion(context, SHUQI_PACKAGE) }
 
-    CompositionLocalProvider(LocalLpBottomInset provides bottomInset) {
+    val listState = rememberLazyListState()
+    val clean = section == ShuqiSection.Clean
+    CompositionLocalProvider(
+        LocalLpBottomInset provides bottomInset + if (clean) 48.dp else 0.dp,
+    ) {
         MiuixPage(
             title = title,
             onBack = onBack,
+            listState = listState,
+            extras = {
+                Box(Modifier.fillMaxSize()) {
+                    LazyCapsuleRow(
+                        listState = listState,
+                        anchors = listOf(
+                            "跟随系统" to 0, "界面精简" to 2,
+                            "启动" to 4, "底栏页签" to 6,
+                        ),
+                        bottomInset = bottomInset,
+                        visible = clean,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+            },
             actions = {
                 RestartScopeAction(
                     hosts = listOf(SHUQI_PACKAGE),
@@ -357,14 +386,26 @@ private fun StartupTabRows(bump: () -> Unit) {
 @Composable
 private fun PureSwitch(item: SwitchItem, bump: () -> Unit) {
     val context = LocalContext.current
-    SuperSwitch(
-        title = item.title,
-        summary = item.summary,
-        checked = ShuqiConfig.readAll(context)[item.key]
-            ?: ShuqiConfig.DEFAULTS[item.key] ?: false,
-        onCheckedChange = { value ->
-            ShuqiConfig.write(context, item.key, value)
-            bump()
-        },
-    )
+    val checked = ShuqiConfig.readAll(context)[item.key]
+        ?: ShuqiConfig.DEFAULTS[item.key] ?: false
+    val onChange: (Boolean) -> Unit = { value ->
+        ShuqiConfig.write(context, item.key, value)
+        bump()
+    }
+    // 规范第 5 节：解释性长副标题收进标题旁 ?，副标题只留状态值。
+    if (item.summary.length > 18) {
+        HelpSwitchRow(
+            title = item.title,
+            help = item.summary,
+            checked = checked,
+            onCheckedChange = onChange,
+        )
+    } else {
+        SuperSwitch(
+            title = item.title,
+            summary = item.summary,
+            checked = checked,
+            onCheckedChange = onChange,
+        )
+    }
 }

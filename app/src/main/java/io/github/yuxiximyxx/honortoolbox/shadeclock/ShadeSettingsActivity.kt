@@ -1,5 +1,17 @@
 package io.github.yuxiximyxx.honortoolbox.shadeclock
 
+import androidx.compose.ui.platform.LocalDensity
+
+import androidx.compose.foundation.layout.ime
+
+import io.github.yuxiximyxx.honortoolbox.GlassHelp
+
+import io.github.yuxiximyxx.honortoolbox.GlassDialogRegistry
+
+import io.github.yuxiximyxx.honortoolbox.HelpRow
+
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
 import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
 
@@ -713,9 +725,9 @@ internal fun ShadeSettingsScreen(
                                     onValueChange = { saveOffsetXDp(it) },
                                     modifier = Modifier.padding(top = 12.dp),
                                 )
-                                SuperSwitch(
+                                HelpSwitchRow(
                                     title = "星期编号按周一起算",
-                                    summary = "关（默认）：星期图按周日=1 编号（AAA 这类）；开：按周一=1 编号（云镜这类）。主题文件不声明编号口径、星期差一天时切它；同样按主题各记各的。",
+                                    help = "关（默认）：星期图按周日=1 编号（AAA 这类）；开：按周一=1 编号（云镜这类）。主题文件不声明编号口径、星期差一天时切它；同样按主题各记各的。",
                                     checked = weekdayMondayStart,
                                     onCheckedChange = { saveWeekdayMondayStart(it) },
                                 )
@@ -739,27 +751,27 @@ internal fun ShadeSettingsScreen(
                             cornerRadius = 20.dp,
                             insideMargin = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         ) {
-                            SuperSwitch(
+                            HelpSwitchRow(
                                 title = "锁屏主题样式",
-                                summary = "开：用导入的锁屏主题渲染顶部；关：系统原头部",
+                                help = "开：用导入的锁屏主题渲染顶部；关：系统原头部",
                                 checked = topStyleTheme,
                                 onCheckedChange = { saveTopStyle(it) },
                             )
-                            SuperSwitch(
+                            HelpSwitchRow(
                                 title = "主题背景图",
-                                summary = "开：连主题的整幅背景图一起画；关：只画时钟等元素，透出通知栏原背景",
+                                help = "开：连主题的整幅背景图一起画；关：只画时钟等元素，透出通知栏原背景",
                                 checked = showBackground,
                                 onCheckedChange = { saveShowBackground(it) },
                             )
-                            SuperSwitch(
+                            HelpSwitchRow(
                                 title = "小模块（温度/风向/电量）",
-                                summary = "开：连温度、风向、电量小模块一起画；关：只显示时间样式（默认关）",
+                                help = "开：连温度、风向、电量小模块一起画；关：只显示时间样式（默认关）",
                                 checked = showWidgets,
                                 onCheckedChange = { saveShowWidgets(it) },
                             )
-                            SuperSwitch(
+                            HelpSwitchRow(
                                 title = "隐藏运营商文字",
-                                summary = "开：锁屏、控制中心、通知中心左上角的运营商文字（中国联通等）不显示（默认开）",
+                                help = "开：锁屏、控制中心、通知中心左上角的运营商文字（中国联通等）不显示（默认开）",
                                 checked = hideCarrier,
                                 onCheckedChange = { saveHideCarrier(it) },
                             )
@@ -796,9 +808,9 @@ internal fun ShadeSettingsScreen(
                             insideMargin = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         ) {
                             Column {
-                                SuperSwitch(
+                                HelpSwitchRow(
                                     title = "头部使用卡片",
-                                    summary = "开：通知中心头部显示下面选中的应用卡片；关：显示锁屏主题时钟（默认开）",
+                                    help = "开：通知中心头部显示下面选中的应用卡片；关：显示锁屏主题时钟（默认开）",
                                     checked = cardMode,
                                     onCheckedChange = { saveCardMode(it) },
                                 )
@@ -1096,11 +1108,13 @@ internal fun ShadeSettingsScreen(
                                     summary = "垂直/左右偏移、星期编号（按主题记）",
                                     onClick = { page = PAGE_POSITION },
                                 )
-                                SuperArrow(
+                                HelpRow(
                                     title = "显示与开关",
-                                    summary = "顶部样式、背景图、小模块、运营商、区域高度",
+                                    help = "顶部样式、背景图、小模块、运营商、区域高度",
                                     onClick = { page = PAGE_DISPLAY },
-                                )
+                                ) {
+                                    Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                }
                                 SuperArrow(
                                     title = "头部卡片",
                                     summary = if (cardMode) {
@@ -1152,6 +1166,10 @@ internal fun ShadeSettingsScreen(
         PAGE_FONTSIZE to "原系统头部",
         PAGE_ABOUT to "说明",
     )
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    if (!imeVisible && GlassHelp.current == null &&
+        GlassDialogRegistry.current == null
+    ) {
     FloatingFilterChips(
         backdrop = LocalPageBackdrop.current,
         labels = chipPages.map { it.second },
@@ -1168,6 +1186,7 @@ internal fun ShadeSettingsScreen(
             .align(Alignment.BottomCenter)
             .padding(bottom = chipRowBottom - 6.dp),
     )
+    }
     }
 }
 

@@ -1,5 +1,13 @@
 package io.github.yuxiximyxx.honortoolbox.lockpanel
 
+import io.github.yuxiximyxx.honortoolbox.GlassToast
+
+import io.github.yuxiximyxx.honortoolbox.HelpIcon
+
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
+import io.github.yuxiximyxx.honortoolbox.GlassDialog
+
 import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
 
@@ -9,7 +17,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -47,7 +54,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
@@ -62,7 +68,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDialog
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
@@ -222,12 +227,10 @@ internal fun LockPanelScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                     onSaved = { page = LpPage.Slot(p.index); bump() },
                 )
             }
-            SuperDialog(
+            GlassDialog(
                 show = resetAsk,
                 title = "恢复默认",
-                onDismissRequest = { resetAsk = false },
-                // 弹窗自身底部 margin 抬过悬浮底栏（只动弹窗、不动页面与沉浸）
-                outsideMargin = DpSize(12.dp, LocalLpBottomInset.current + 12.dp),
+                onDismiss = { resetAsk = false },
             ) {
                 Text(
                     "全部恢复默认并关闭总开关？面板可用性回到跟随系统，5 个槽位的动作与图标都恢复原厂。",
@@ -248,11 +251,7 @@ internal fun LockPanelScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                             Cfg.resetAll(context)
                             resetAsk = false
                             bump()
-                            Toast.makeText(
-                                context,
-                                "已恢复默认（关闭总开关、面板可用性跟随系统），立即回到原厂行为",
-                                Toast.LENGTH_LONG,
-                            ).show()
+                            GlassToast.show("已恢复默认（关闭总开关、面板可用性跟随系统），立即回到原厂行为", long = true, fallback = context)
                         },
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                         modifier = Modifier.weight(1f),
@@ -281,9 +280,9 @@ private fun LpHomePage(
         ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             Card(modifier = Modifier.fillMaxWidth()) {
-                SuperSwitch(
+                HelpSwitchRow(
                     title = "总开关",
-                    summary = "开启后快捷面板由魔方接管，关掉即完全交还给系统",
+                    help = "开启后快捷面板由魔方接管，关掉即完全交还给系统",
                     checked = master,
                     onCheckedChange = { Cfg.write(context, Cfg.K_MASTER, it); bump() },
                 )
@@ -868,14 +867,20 @@ private fun LpOptionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title,
-                fontSize = 15.sp,
-                color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    fontSize = 15.sp,
+                    color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                )
+                // 规范第 5 节：长说明收进 ?，副标题只留状态半句。
+                if (!summary.isNullOrEmpty() && summary.length > 18) {
+                    HelpIcon(title = title, body = summary)
+                }
+            }
             if (!summary.isNullOrEmpty()) {
                 Text(
-                    summary,
+                    if (summary.length > 18) summary.substringBefore("，") else summary,
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )

@@ -1,5 +1,23 @@
 package io.github.yuxiximyxx.honortoolbox.quickgesture
 
+import kotlin.math.roundToInt
+
+import androidx.compose.ui.platform.LocalDensity
+
+import androidx.compose.ui.layout.positionInParent
+
+import androidx.compose.ui.layout.onGloballyPositioned
+
+import androidx.compose.runtime.mutableStateMapOf
+
+import androidx.compose.foundation.layout.Box
+
+import io.github.yuxiximyxx.honortoolbox.ScrollCapsuleRow
+
+import io.github.yuxiximyxx.honortoolbox.HelpRow
+
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+
 import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
 
@@ -330,10 +348,8 @@ internal fun QuickGestureScreen(onExit: () -> Unit, bottomInset: Dp = 0.dp) {
                 },
             )
             else -> HomePage(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = topPadding),
+                modifier = Modifier.fillMaxSize(),
+                topPadding = topPadding,
                 bottomInset = bottomInset,
                 config = config,
                 syncError = syncError,
@@ -362,6 +378,7 @@ internal fun QuickGestureScreen(onExit: () -> Unit, bottomInset: Dp = 0.dp) {
 @Composable
 private fun HomePage(
     modifier: Modifier,
+    topPadding: Dp,
     bottomInset: Dp = 0.dp,
     config: GestureConfig,
     syncError: String?,
@@ -371,19 +388,36 @@ private fun HomePage(
     onPickSidebar: (side: String) -> Unit,
     onClearTarget: (side: String) -> Unit,
 ) {
-    Column(modifier = modifier) {
+    val scrollState = rememberScrollState()
+    val anchorY = remember { mutableStateMapOf<String, Int>() }
+    val density = LocalDensity.current
+    fun anchorModifier(label: String) = Modifier.onGloballyPositioned { coords ->
+        anchorY[label] = coords.positionInParent().y.roundToInt()
+    }
+    Box(modifier = modifier) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(top = topPadding),
+    ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            SectionTitle(text = "改向")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                SuperSwitch(
-                    title = "手势改向",
-                    summary = "开：从屏幕底角斜上滑将打开下面选好的目标；关：照常打开荣耀快服务",
-                    checked = config.enabled,
-                    onCheckedChange = onEnabledChange,
-                )
+            Box(anchorModifier("改向")) {
+                Column {
+                    SectionTitle(text = "改向")
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        HelpSwitchRow(
+                            title = "手势改向",
+                            help = "开：从屏幕底角斜上滑将打开下面选好的目标；关：照常打开荣耀快服务",
+                            checked = config.enabled,
+                            onCheckedChange = onEnabledChange,
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(16.dp))
+            Box(anchorModifier("左侧目标")) {
             TargetSection(
                 title = "左侧目标",
                 sideName = "左",
@@ -392,8 +426,10 @@ private fun HomePage(
                 onPickSidebar = { onPickSidebar(GestureConfig.SIDE_LEFT) },
                 onClearTarget = { onClearTarget(GestureConfig.SIDE_LEFT) },
             )
+            }
 
             Spacer(Modifier.height(16.dp))
+            Box(anchorModifier("右侧目标")) {
             TargetSection(
                 title = "右侧目标",
                 sideName = "右",
@@ -402,6 +438,7 @@ private fun HomePage(
                 onPickSidebar = { onPickSidebar(GestureConfig.SIDE_RIGHT) },
                 onClearTarget = { onClearTarget(GestureConfig.SIDE_RIGHT) },
             )
+            }
 
             if (syncError != null) {
                 Spacer(Modifier.height(12.dp))
@@ -422,6 +459,8 @@ private fun HomePage(
             }
 
             Spacer(Modifier.height(16.dp))
+            Box(anchorModifier("使用前")) {
+            Column {
             SectionTitle(text = "使用前")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -432,6 +471,8 @@ private fun HomePage(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
+            }
+            }
 
             Spacer(Modifier.height(16.dp))
             Text(
@@ -439,8 +480,21 @@ private fun HomePage(
                 fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
-            Spacer(Modifier.height(24.dp + bottomInset))
+            Spacer(Modifier.height(24.dp + bottomInset + 48.dp))
         }
+    }
+    ScrollCapsuleRow(
+        scrollState = scrollState,
+        anchors = listOf("改向", "左侧目标", "右侧目标", "使用前").map { label ->
+            val y = anchorY[label] ?: 0
+            val target = with(density) {
+                topPadding.roundToPx() + y - 112.dp.roundToPx()
+            }.coerceAtLeast(0)
+            label to target
+        },
+        bottomInset = bottomInset,
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
     }
 }
 
@@ -523,11 +577,13 @@ private fun TargetSection(
             onClick = onPickSidebar,
         )
         if (target.isConfigured) {
-            SuperArrow(
+            HelpRow(
                 title = "清除目标",
-                summary = "清除后这一侧即使开着改向，也照常打开快服务",
+                help = "清除后这一侧即使开着改向，也照常打开快服务",
                 onClick = onClearTarget,
-            )
+            ) {
+                Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            }
         }
     }
 }

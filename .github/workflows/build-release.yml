@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.14.0-release.apk
+          cp "$SRC" dist/MagicCube-1.15.0-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.14.0-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.15.0-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,25 +66,25 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.14.0
-          name: 魔方 MagicCube 1.14.0
+          tag_name: v1.15.0
+          name: 魔方 MagicCube 1.15.0
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.14.0
+            ## 魔方 MagicCube 1.15.0
 
             ### 本版变化
 
-            **悬浮胶囊再进一截：自动横滚 + 通知中心页胶囊 + 搜索常用置顶（并含 v1.13.1 黑盘修复）**
+            **问号说明 + 弹窗真液态玻璃 + 长子页悬浮胶囊**
 
-            - **胶囊行自动横滚**：系统/应用页滚动时，选中分组胶囊自动横滚进完整可见（靠边留 16dp 边距），不用再手动横滑找选中态；手指正在横滑胶囊行时不抢滚动，减弱动态时直达。
-            - **通知中心主题页加悬浮胶囊**：底部一排玻璃胶囊（概览/主题管理/位置/显示与开关/头部卡片/原系统头部/说明），点按直达对应页并滚回顶部，选中态跟随；与总览页同款自动横滚，玻璃关时回退实色。
-            - **功能搜索常用置顶**：搜索面板空查询时按最近打开排序（只记经搜索面板打开的），常用功能在最前；有查询时匹配项同样常用在前。
-            - **回到顶部钮黑盘修复**（原 v1.13.1 内容并入本版）：图标改随主题前景色、钮体加细描边，未选中胶囊同款描边，深色纯黑底上轮廓可辨。
+            - **问号说明全应用接入**：设置项的解释性长副标题收进标题旁 ? 图标，副标题只留状态值；点 ? 浮出玻璃说明弹窗（四周悬浮、左对齐、无「知道了」按钮、点外/返回关闭）。
+            - **弹窗材质统一**：全部对话框改真液态玻璃（以软重启弹窗为基准，采样背后内容、不含底栏玻璃层，带 1dp 细描边）；原实色下拉列表改玻璃单选弹窗；设置页残留系统黑框 Toast 改玻璃 Toast。
+            - **长子页悬浮胶囊**：小黑盒四页、小星自动记账、长按导航条唤醒、全部作用域、输入法玻璃高级设置、书旗界面精简、快服务手势改向、荣耀搜索净化页底部加分组胶囊，点按直达分组、选中态跟随滚动；键盘弹起、弹窗在场时自动隐藏。
+            - **外观跟随系统**：删设置页应用内主题选择，深浅一律跟随系统（旧落盘值忽略）；设置页骨架、键盘弹起隐藏底栏/胶囊/回顶钮、首页数字卡等高与间隙、回顶钮尺寸按规范对齐。
 
             ### 装后须知
 
             - 覆盖安装即可；作用域无变化，不用新勾。
-            - 待真机验：胶囊自动横滚跟随与不抢手、通知中心页胶囊切页、搜索常用置顶排序、深色下回到顶部钮与胶囊轮廓。
+            - 待真机验：各页 ? 说明弹窗、弹窗玻璃材质与采样、长子页胶囊跳转与选中跟随、键盘弹起浮层隐藏、深浅跟随系统切换。
             - 独立版 XiaoxingAuto 请保持停用（防双重注入），小星功能以魔方内置版为准。
 
           files: dist/*.apk
