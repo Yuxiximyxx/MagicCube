@@ -1518,7 +1518,7 @@ fun HelpIcon(title: String, body: String, modifier: Modifier = Modifier) {
             }
             .semantics {
                 role = Role.Button
-                onClick(label = "查看$title说明") { true }
+                onClick(label = "查看${title}说明") { true }
             },
         contentAlignment = Alignment.Center,
     ) {
