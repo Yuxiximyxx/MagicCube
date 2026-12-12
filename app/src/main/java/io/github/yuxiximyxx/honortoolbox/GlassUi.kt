@@ -19,6 +19,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -46,7 +47,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -60,6 +63,10 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -88,6 +95,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.roundToInt
 import kotlin.math.tanh
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -99,6 +107,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -869,4 +878,191 @@ fun GlassToastHost(
             )
         }
     }
+}
+
+/**
+ * 悬浮筛选胶囊行（v1.13.0 立于宿主、v1.14.0 抽共享件）：
+ * 横向可滚的一排胶囊，[onSearch] 非空时行首多一枚搜索
+ * 胶囊（系统/应用总览页用），其余胶囊是分组/页面锚点
+ * （点按跳转、选中态跟随）。玻璃采样由调用方供给
+ * [backdrop]：宿主层浮层采 contentBackdrop，子页内浮层
+ * 采 [LocalPageBackdrop] 底色层（与顶栏钮同口径，源里
+ * 只有不透明底色、不含玻璃层，采样红线照旧）；为 null
+ * （玻璃关）回退实色 surfaceContainer + 1dp 描边（规范
+ * §6.9）。选中态主色填充白字，未选中玻璃/实色 +
+ * onSurface 字 + 细描边（v1.13.1 黑盘修复同款）。
+ *
+ * 自动横滚（v1.14.0）：选中项变化时把选中胶囊滚进完整
+ * 可见（靠边留 16dp 边距）；用户手指正在横滑本行、或
+ * 刚松手 800ms 内不抢滚动（本次跳过，下次选中变化再
+ * 滚）；减弱动态时直达不动画。行 scrollState 按
+ * [labels] 记——切 tab 标签集变化即重置，不带旧偏移。
+ */
+@Composable
+fun FloatingFilterChips(
+    backdrop: LayerBackdrop?,
+    labels: List<String>,
+    selectedLabel: String,
+    onSelect: (String) -> Unit,
+    onSearch: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val scrollState = remember(labels) { androidx.compose.foundation.ScrollState(0) }
+    // 每枚胶囊在行内容坐标里的起止 x（onGloballyPositioned
+    // 的 positionInParent，含行首 16dp 内边距），自动横滚
+    // 的目标计算用。
+    val chipBounds = remember(labels) { mutableStateMapOf<String, IntRange>() }
+    var viewportWidth by remember(labels) { mutableStateOf(0) }
+    val density = LocalDensity.current
+    // 用户横滑守卫：isScrollInProgress 且非程序滚动时记下
+    // 最后交互时刻，自动横滚避开这段时间。
+    var programmaticScroll by remember(labels) { mutableStateOf(false) }
+    var lastUserScrollAt by remember(labels) { mutableStateOf(0L) }
+    LaunchedEffect(scrollState) {
+        snapshotFlow { scrollState.isScrollInProgress }.collect { scrolling ->
+            if (scrolling && !programmaticScroll) {
+                lastUserScrollAt = System.currentTimeMillis()
+            }
+        }
+    }
+    val selectedBounds = chipBounds[selectedLabel]
+    LaunchedEffect(selectedLabel, selectedBounds, viewportWidth) {
+        val bounds = selectedBounds ?: return@LaunchedEffect
+        if (viewportWidth <= 0) return@LaunchedEffect
+        if (System.currentTimeMillis() - lastUserScrollAt < 800L) {
+            return@LaunchedEffect
+        }
+        val margin = with(density) { 16.dp.roundToPx() }
+        val scroll = scrollState.value
+        val target = when {
+            bounds.first - margin < scroll -> bounds.first - margin
+            bounds.last + margin > scroll + viewportWidth ->
+                bounds.last + margin - viewportWidth
+            else -> return@LaunchedEffect
+        }.coerceIn(0, scrollState.maxValue)
+        if (target == scroll) return@LaunchedEffect
+        programmaticScroll = true
+        try {
+            if (GlassDegrade.reduceMotion) {
+                scrollState.scrollTo(target)
+            } else {
+                scrollState.animateScrollTo(target)
+            }
+        } finally {
+            programmaticScroll = false
+        }
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .onSizeChanged { viewportWidth = it.width }
+            .horizontalScroll(scrollState)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onSearch != null) {
+            FilterChip(
+                backdrop = backdrop,
+                selected = false,
+                onClick = onSearch,
+            ) {
+                Icon(
+                    imageVector = MiuixIcons.Search,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "搜索",
+                    fontSize = 14.sp,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        labels.forEach { label ->
+            val selected = label == selectedLabel
+            FilterChip(
+                backdrop = backdrop,
+                selected = selected,
+                onClick = { onSelect(label) },
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    val start = coords.positionInParent().x.roundToInt()
+                    chipBounds[label] = start..(start + coords.size.width)
+                },
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 14.sp,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    color = if (selected) {
+                        Color.White
+                    } else {
+                        MiuixTheme.colorScheme.onSurface
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** 单枚筛选胶囊：高 36dp、全圆角、内边距 14dp（规范 §6.1 第 6 项几何）。 */
+@Composable
+fun FilterChip(
+    backdrop: LayerBackdrop?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
+    val borderColor = if (dark) {
+        Color.White.copy(alpha = 0.12f)
+    } else {
+        Color.Black.copy(alpha = 0.08f)
+    }
+    Row(
+        modifier = modifier
+            .height(36.dp)
+            .shadow(
+                elevation = 6.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = shadowColor,
+                spotColor = shadowColor,
+            )
+            .then(
+                when {
+                    selected -> Modifier.background(
+                        MiuixTheme.colorScheme.primary,
+                        shape,
+                    )
+                    // 未选中玻璃胶囊在纯黑底上轮廓弱，加与
+                    // 回到顶部钮同款细描边（v1.13.1）；选中
+                    // 态主色填充不加，实色回退同款描边。
+                    backdrop != null -> Modifier
+                        .liquidGlass(
+                            backdrop,
+                            shape,
+                            liquidGlassTint(),
+                        )
+                        .border(1.dp, borderColor, shape)
+                    else -> Modifier
+                        .background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                        .border(1.dp, borderColor, shape)
+                },
+            )
+            .clip(shape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = LocalIndication.current,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }

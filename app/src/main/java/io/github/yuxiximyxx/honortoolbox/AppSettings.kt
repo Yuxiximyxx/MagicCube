@@ -18,6 +18,8 @@ internal object AppSettings {
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_FLOATING_BAR = "floating_bar"
     private const val KEY_GLASS_BAR = "glass_bar"
+    private const val KEY_RECENT_FEATURES = "recent_features"
+    private const val RECENT_FEATURES_MAX = 10
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -52,5 +54,35 @@ internal object AppSettings {
 
     fun saveGlassBar(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_GLASS_BAR, enabled).apply()
+    }
+
+    /**
+     * 功能搜索最近打开（v1.14.0）：只记经搜索面板打开的
+     * 功能（总览页点行不记，口径简单一致），名称为键、
+     * 带时间戳，只留最近 [RECENT_FEATURES_MAX] 条。存
+     * 储格式一行一条「名称\t时间戳」，按时间倒序。
+     */
+    fun recentFeatures(context: Context): List<String> =
+        prefs(context).getString(KEY_RECENT_FEATURES, null)
+            ?.lineSequence()
+            ?.mapNotNull { line ->
+                val parts = line.split('\t')
+                if (parts.size == 2) parts[0] to (parts[1].toLongOrNull() ?: 0L) else null
+            }
+            ?.sortedByDescending { it.second }
+            ?.map { it.first }
+            ?.toList()
+            .orEmpty()
+
+    fun recordFeatureOpened(context: Context, name: String) {
+        val now = System.currentTimeMillis()
+        // 新打开的排最前，其余保持原相对序（时间戳递减
+        // 1ms 保序），截断到上限。
+        val ordered = listOf(name) +
+            recentFeatures(context).filter { it != name }
+        val value = ordered.take(RECENT_FEATURES_MAX)
+            .mapIndexed { index, feature -> "$feature\t${now - index}" }
+            .joinToString("\n")
+        prefs(context).edit().putString(KEY_RECENT_FEATURES, value).apply()
     }
 }

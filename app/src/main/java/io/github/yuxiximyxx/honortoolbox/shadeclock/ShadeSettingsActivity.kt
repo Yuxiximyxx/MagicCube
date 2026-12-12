@@ -4,6 +4,8 @@ import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
+import io.github.yuxiximyxx.honortoolbox.FloatingFilterChips
+import io.github.yuxiximyxx.honortoolbox.LocalPageBackdrop
 
 import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
 import android.appwidget.AppWidgetManager
@@ -21,6 +23,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -146,6 +149,9 @@ internal fun makePrefsReadable(context: Context) {
 internal fun ShadeSettingsScreen(
     onExit: (() -> Unit)? = null,
     bottomInset: Dp = 0.dp,
+    // 悬浮胶囊行下缘距屏底（宿主按底栏形态算好传入，
+    // 与总览页胶囊行同口径：底栏上方 12dp）。
+    chipRowBottom: Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -156,6 +162,9 @@ internal fun ShadeSettingsScreen(
     // 当前页（v2.0.25 二级页面）：主页是入口列，子页承载各组
     // 设置；状态只在本次打开内保留，不落盘。
     var page by remember { mutableStateOf(PAGE_HOME) }
+    // 页面滚动状态提升到本函数持有（v1.14.0）：底部悬浮
+    // 胶囊切页时滚回顶部要用。
+    val scrollState = rememberScrollState()
     BackHandler(enabled = page != PAGE_HOME) { page = PAGE_HOME }
 
     // v2.0.24 折叠分组的展开状态键 ui_section_* 自 v2.0.25
@@ -521,6 +530,7 @@ internal fun ShadeSettingsScreen(
         else -> "通知中心"
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     SubpageScaffold(
         title = pageTitle,
         // 子页返回主页；主页在宿主里是「系统」页的子页，
@@ -545,13 +555,13 @@ internal fun ShadeSettingsScreen(
                 // 下被渐进模糊（这正是 9.8 要的形态，与
                 // v2.0.33 当年防的重叠的区别是如今顶栏下垫
                 // 了模糊带、标题与按钮在带上层）。
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(top = topPadding),
         ) {
             Column(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = 24.dp + bottomInset),
+                    .padding(bottom = 24.dp + bottomInset + 48.dp),
             ) {
                 when (page) {
                     PAGE_THEMES -> {
@@ -1122,6 +1132,42 @@ internal fun ShadeSettingsScreen(
                 }
             }
         }
+    }
+    // 底部悬浮胶囊行（v1.14.0）：本页内部是二级页结构
+    // （主页入口列 + 主题/位置/显示/卡片/原头部/说明），
+    // 单页分组最多两组、真正长的是头部卡片列表，故胶囊
+    // 按内部页导航：点按切页并滚回顶部，选中态跟随当前
+    // 页，自动横滚与总览页同款（共享 FloatingFilterChips）。
+    // 采样口径：本页在宿主内容录制子树内，采 contentBackdrop
+    // 会自引用，改采 LocalPageBackdrop 底色层（与顶栏钮
+    // 同口径，源里只有不透明底色）；玻璃关时为 null、胶囊
+    // 回退实色。位置在悬浮底栏上方 12dp（chipRowBottom
+    // 宿主传入），内容底部已 +48dp 让位。
+    val chipPages = listOf(
+        PAGE_HOME to "概览",
+        PAGE_THEMES to "主题管理",
+        PAGE_POSITION to "位置",
+        PAGE_DISPLAY to "显示与开关",
+        PAGE_CARD to "头部卡片",
+        PAGE_FONTSIZE to "原系统头部",
+        PAGE_ABOUT to "说明",
+    )
+    FloatingFilterChips(
+        backdrop = LocalPageBackdrop.current,
+        labels = chipPages.map { it.second },
+        selectedLabel = chipPages.firstOrNull { it.first == page }?.second
+            ?: chipPages.first().second,
+        onSelect = { label ->
+            val target = chipPages.firstOrNull { it.second == label }?.first
+            if (target != null && target != page) {
+                page = target
+                scope.launch { scrollState.scrollTo(0) }
+            }
+        },
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = chipRowBottom - 6.dp),
+    )
     }
 }
 

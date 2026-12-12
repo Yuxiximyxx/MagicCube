@@ -35,7 +35,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -215,7 +214,6 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.GridView
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -688,6 +686,13 @@ private fun ToolboxHost(
                 SystemPage.Shade -> ShadeSettingsScreen(
                     onExit = { systemPage = SystemPage.Root },
                     bottomInset = bottomInset,
+                    // 胶囊行位置与总览页同口径（底栏上方
+                    // 12dp），宿主按底栏形态算好传入。
+                    chipRowBottom = if (floatingBar) {
+                        navBottomPadding + DOCK_BOTTOM_GAP + DOCK_HEIGHT + 12.dp
+                    } else {
+                        navBottomPadding + 64.dp + 12.dp
+                    },
                 )
                 SystemPage.LockPanel -> LockPanelScreen(
                     onBack = { systemPage = SystemPage.Root },
@@ -1085,6 +1090,10 @@ private fun ToolboxHost(
                 bottom = chipRowBottom + when {
                     chipsVisible && showBackToTop -> 36.dp + 12.dp + 60.dp
                     chipsVisible -> 36.dp + 12.dp
+                    // 通知中心页自带胶囊行（v1.14.0），Toast
+                    // 同样抬到其上方避让。
+                    tab == ToolboxTab.System &&
+                        systemPage == SystemPage.Shade -> 36.dp + 12.dp
                     else -> 0.dp
                 },
             ),
@@ -1101,141 +1110,6 @@ private val SYSTEM_GROUP_LABELS = listOf(
 private val APPS_GROUP_LABELS = listOf(
     "去广告与净化", "界面与沉浸", "输入增强", "工具",
 )
-
-/**
- * 悬浮筛选胶囊行（v1.13.0，规范 §6.1 第 6/12 项）：宿主层
- * 浮层，横向可滚；行首搜索胶囊点开功能搜索，其余胶囊是
- * 当前页的分组锚点（点按滚到该组、滚动时选中态跟随）。
- * 玻璃采样宿主 contentBackdrop（与底栏平级共享同一份内
- * 容采样，禁止采底栏）；[backdrop] 为 null（玻璃关）回
- * 退实色 surfaceContainer + 1dp 描边（规范 §6.9）。选中
- * 态主色填充白字，未选中玻璃/实色 + onSurface 字。
- */
-@Composable
-private fun FloatingFilterChips(
-    backdrop: LayerBackdrop?,
-    labels: List<String>,
-    selectedLabel: String,
-    onSelect: (String) -> Unit,
-    onSearch: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FilterChip(
-            backdrop = backdrop,
-            selected = false,
-            onClick = onSearch,
-        ) {
-            Icon(
-                imageVector = MiuixIcons.Search,
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.onSurface,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = "搜索",
-                fontSize = 14.sp,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-        }
-        labels.forEach { label ->
-            val selected = label == selectedLabel
-            FilterChip(
-                backdrop = backdrop,
-                selected = selected,
-                onClick = { onSelect(label) },
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 14.sp,
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                    color = if (selected) {
-                        Color.White
-                    } else {
-                        MiuixTheme.colorScheme.onSurface
-                    },
-                )
-            }
-        }
-    }
-}
-
-/** 单枚筛选胶囊：高 36dp、全圆角、内边距 14dp（规范 §6.1 第 6 项几何）。 */
-@Composable
-private fun FilterChip(
-    backdrop: LayerBackdrop?,
-    selected: Boolean,
-    onClick: () -> Unit,
-    content: @Composable RowScope.() -> Unit,
-) {
-    val shape = RoundedCornerShape(18.dp)
-    val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
-    val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
-    Row(
-        modifier = Modifier
-            .height(36.dp)
-            .shadow(
-                elevation = 6.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = shadowColor,
-                spotColor = shadowColor,
-            )
-            .then(
-                when {
-                    selected -> Modifier.background(
-                        MiuixTheme.colorScheme.primary,
-                        shape,
-                    )
-                    // v1.13.1：未选中玻璃胶囊在纯黑底上轮廓
-                    // 弱，加与回到顶部钮同款细描边；选中态
-                    // 主色填充不加。
-                    backdrop != null -> Modifier
-                        .liquidGlass(
-                            backdrop,
-                            shape,
-                            liquidGlassTint(),
-                        )
-                        .border(
-                            1.dp,
-                            if (dark) {
-                                Color.White.copy(alpha = 0.12f)
-                            } else {
-                                Color.Black.copy(alpha = 0.08f)
-                            },
-                            shape,
-                        )
-                    else -> Modifier
-                        .background(MiuixTheme.colorScheme.surfaceContainer, shape)
-                        .border(
-                            1.dp,
-                            if (dark) {
-                                Color.White.copy(alpha = 0.12f)
-                            } else {
-                                Color.Black.copy(alpha = 0.08f)
-                            },
-                            shape,
-                        )
-                },
-            )
-            .clip(shape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = LocalIndication.current,
-                onClick = onClick,
-            )
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
 
 /** 功能搜索索引一条：功能名 + 所属分组/页签 + 跳转动作。 */
 private data class FeatureEntry(
@@ -1297,10 +1171,19 @@ private fun FeatureSearchPanel(
     onDismiss: () -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
-    val results = remember(query, entries) {
+    // 常用置顶（v1.14.0）：空查询按最近打开（经本面板
+    // 打开的，见 AppSettings.recentFeatures）倒序在前、
+    // 其余按原索引序；有查询时匹配项同样最近打开的排前。
+    val recentRank = remember {
+        AppSettings.recentFeatures(context)
+            .withIndex()
+            .associate { it.value to it.index }
+    }
+    val results = remember(query, entries, recentRank) {
         val q = query.trim()
-        if (q.isEmpty()) {
+        val matched = if (q.isEmpty()) {
             entries
         } else {
             entries.filter {
@@ -1309,6 +1192,9 @@ private fun FeatureSearchPanel(
                     it.tabLabel.contains(q, ignoreCase = true)
             }
         }
+        // sortedBy 稳定排序：最近打开的按名次在前，未记
+        // 录的保持原索引相对序。
+        matched.sortedBy { recentRank[it.name] ?: Int.MAX_VALUE }
     }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -1402,6 +1288,10 @@ private fun FeatureSearchPanel(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
+                                        AppSettings.recordFeatureOpened(
+                                            context,
+                                            entry.name,
+                                        )
                                         onDismiss()
                                         entry.open()
                                     }

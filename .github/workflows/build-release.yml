@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.13.1-release.apk
+          cp "$SRC" dist/MagicCube-1.14.0-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.13.1-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.14.0-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,23 +66,25 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.13.1
-          name: 魔方 MagicCube 1.13.1
+          tag_name: v1.14.0
+          name: 魔方 MagicCube 1.14.0
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.13.1
+            ## 魔方 MagicCube 1.14.0
 
             ### 本版变化
 
-            **修 v1.13.0 真机反馈：回到顶部钮黑盘 + 未选中胶囊轮廓弱**
+            **悬浮胶囊再进一截：自动横滚 + 通知中心页胶囊 + 搜索常用置顶（并含 v1.13.1 黑盘修复）**
 
-            - **回到顶部钮**：图标此前未指定颜色（默认黑），深色下玻璃采样纯黑底叠成黑圆盘、箭头几乎看不见；本版图标改随主题前景色，钮体加一圈细描边，轮廓在纯黑/纯白底上可辨。描边只加在这一处，顶栏玻璃钮外观不变。
-            - **筛选胶囊**：未选中态玻璃胶囊加同款细描边（深色白、浅色黑），选中态主色填充不变；玻璃关时的实色回退描边同步对齐。
+            - **胶囊行自动横滚**：系统/应用页滚动时，选中分组胶囊自动横滚进完整可见（靠边留 16dp 边距），不用再手动横滑找选中态；手指正在横滑胶囊行时不抢滚动，减弱动态时直达。
+            - **通知中心主题页加悬浮胶囊**：底部一排玻璃胶囊（概览/主题管理/位置/显示与开关/头部卡片/原系统头部/说明），点按直达对应页并滚回顶部，选中态跟随；与总览页同款自动横滚，玻璃关时回退实色。
+            - **功能搜索常用置顶**：搜索面板空查询时按最近打开排序（只记经搜索面板打开的），常用功能在最前；有查询时匹配项同样常用在前。
+            - **回到顶部钮黑盘修复**（原 v1.13.1 内容并入本版）：图标改随主题前景色、钮体加细描边，未选中胶囊同款描边，深色纯黑底上轮廓可辨。
 
             ### 装后须知
 
             - 覆盖安装即可；作用域无变化，不用新勾。
-            - 待真机验：深色下回到顶部钮箭头与轮廓、未选中胶囊轮廓。
+            - 待真机验：胶囊自动横滚跟随与不抢手、通知中心页胶囊切页、搜索常用置顶排序、深色下回到顶部钮与胶囊轮廓。
             - 独立版 XiaoxingAuto 请保持停用（防双重注入），小星功能以魔方内置版为准。
 
           files: dist/*.apk

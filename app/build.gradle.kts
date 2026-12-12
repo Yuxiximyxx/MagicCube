@@ -28,7 +28,7 @@ android {
         minSdk = 34   // Android 14 (MagicOS 8 起，与 MagicPods 一致)
         targetSdk = 35
         versionCode = 91
-        versionName = "1.13.1"
+        versionName = "1.14.0"
         // 资源库增强（LibraryPlus 合入）带 DexKit 原生库，只留 arm64
         ndk { abiFilters += listOf("arm64-v8a") }
     }
