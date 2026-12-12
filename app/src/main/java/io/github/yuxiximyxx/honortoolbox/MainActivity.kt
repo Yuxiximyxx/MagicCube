@@ -2776,10 +2776,7 @@ private fun SettingsScreen(
                     insideMargin = PaddingValues(start = 4.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    BasicComponent(
-                        title = "软件主题",
-                        summary = "只影响魔方自己的界面",
-                    )
+                    // 外观卡只留主题三选项行，不放标题行（规范 §4.1）。
                     ThemeModeRow(
                         title = "跟随系统",
                         selected = themeMode == AppThemeMode.System,

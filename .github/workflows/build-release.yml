@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.12.3-release.apk
+          cp "$SRC" dist/MagicCube-1.12.4-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.12.3-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.12.4-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,28 +66,28 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.12.3
-          name: 魔方 MagicCube 1.12.3
+          tag_name: v1.12.4
+          name: 魔方 MagicCube 1.12.4
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.12.3
+            ## 魔方 MagicCube 1.12.4
 
             ### 本版变化
 
-            **主题同步失败按日志定案修复（仅 shadeclock 同步链，魔方其他模块零改动）**
+            **小星自动记账：微信扫码付款账单识别补齐（独立版 v1.0.17+v1.0.18 真机验通后合入）**
 
-            v1.12.2 的 sync.log 把真因送回来了：MediaStore 索引里留着 stamp.txt 路径的孤儿行——系统界面侧用裸文件 IO 删/建戳记文件，媒体库索引没跟上，行还在、文件没了；设置侧每次 insert 该路径都撞 _data 唯一约束（SQLiteConstraintException: UNIQUE constraint failed: files._data），三轮重试是恒定失败、不是竞态。本版在写入步加恢复分支：
+            扫码付给商户后记不了账的根因：成功状态落在通用 fragment 宿主 UIPageFragmentActivity，交易详情页是商户小程序、跑在 appbrand 子进程，两处都够不着旧识别管线。本版两条路并行：
 
-            - insert 撞孤儿行时，先按路径查现有行、经其 Uri 更新内容并回读比对；
-            - 查不到或更新被拒，转裸文件 IO 直写同一路径（系统界面侧本来就裸 IO 读戳，产物等价），回读走裸 IO；
-            - 恢复后对该路径调一次媒体扫描对账，清/刷新孤儿行，下次回归正常 MediaStore 写入路径。
-            - 恢复走哪条、成败如何照旧双写日志（ShadeClockSync + sync.log），失败详情仍在报错文案下方上屏；戳记格式、目录、正常写入路径与三轮重试/收敛判据均未动。
+            - 支付流程页监视扩到 remittance 链与 UIPageFragmentActivity，付款成功那一刻在主进程内识别；
+            - 模块放行进微信 appbrand 子进程（只装账单页识别，不装通知 hook），商户小程序交易详情页可直接识别，控制中心「账单识别」磁贴在小程序页也能触发；无关小程序页的未命中不落诊断日志。
+            - 解析门控、去重、通知通道不变；建行进程仍零 hook。
+
+            **设置页外观卡删「软件主题」标题行**，只留跟随系统/浅色/深色三选项（规范 §4.1）。
 
             ### 装后须知
 
-            - 覆盖安装即可；作用域无变化，不用新勾任何应用。
-            - 独立版 HonorShadeClock 仍请保持停用（防双重注入）；主题数据仍在魔方目录内，本版不涉及迁移。
-            - 验证点：主题管理里点选切换主题、再切回，并连点上一套/下一套，应不再出现「设置同步到系统界面失败」；若仍失败，把报错下方详情截图 + Download/HonorToolbox/shadeclock/sync.log 发回。
-            - 未真机验证，效果以真机为准。
+            - 覆盖安装即可；作用域无变化（appbrand 是微信子进程，不用新勾）。
+            - 独立版 XiaoxingAuto 请停用（防双重注入），小星功能以魔方内置版为准。
+            - 强停一次微信后，打开商户小程序交易详情页应能识别记账。
 
           files: dist/*.apk
