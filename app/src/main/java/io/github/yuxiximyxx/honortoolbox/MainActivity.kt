@@ -3261,9 +3261,12 @@ private fun AppsScreen(
 }
 
 /**
- * 设置页：全应用通用设置 + 关于（规范 §4.1 骨架：底栏组
- * → 关于收尾，深浅跟随系统不设外观卡）。两项偏好只影响
- * 设置应用自身呈现（落盘见 [AppSettings]），拨动即时生效。
+ * 设置页：全应用通用设置 + 关于（规范 §4.1 骨架：界面组
+ * → 底栏组 → 关于收尾，深浅跟随系统不设外观卡）。玻璃质
+ * 感是全局设置（底栏、弹窗、说明面板等全部玻璃层共用一
+ * 个开关），归「界面」组、不归底栏组；「底栏」组只留悬
+ * 浮底栏。两项偏好只影响设置应用自身呈现（落盘见
+ * [AppSettings]），拨动即时生效。
  */
 @Composable
 private fun SettingsScreen(
@@ -3295,8 +3298,22 @@ private fun SettingsScreen(
                     .padding(bottom = 24.dp + bottomInset),
             ) {
                 SectionTitle(
-                    text = "底栏",
+                    text = "界面",
                     insideMargin = PaddingValues(start = 4.dp),
+                )
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    HelpSwitchRow(
+                        title = "玻璃质感",
+                        help = "全应用玻璃层（底栏、弹窗、说明面板等）透出毛玻璃；" +
+                            "关掉后全部变实色不透明、无模糊",
+                        checked = glassBar,
+                        onCheckedChange = onGlassBarChange,
+                    )
+                }
+
+                SectionTitle(
+                    text = "底栏",
+                    insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
                     HelpSwitchRow(
@@ -3304,14 +3321,6 @@ private fun SettingsScreen(
                         help = "关掉后底栏贴在屏幕底部、不再悬浮",
                         checked = floatingBar,
                         onCheckedChange = onFloatingBarChange,
-                    )
-                    HelpSwitchRow(
-                        title = "玻璃质感",
-                        help = "悬浮底栏透出毛玻璃；关掉后是实色不透明",
-                        summary = if (floatingBar) null else "悬浮底栏关着时不生效",
-                        checked = glassBar,
-                        onCheckedChange = { if (floatingBar) onGlassBarChange(it) },
-                        enabled = floatingBar,
                     )
                 }
 

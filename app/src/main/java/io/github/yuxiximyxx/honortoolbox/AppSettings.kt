@@ -29,7 +29,7 @@ internal object AppSettings {
         prefs(context).edit().putBoolean(KEY_FLOATING_BAR, enabled).apply()
     }
 
-    /** 玻璃质感：默认开；关掉后悬浮底栏变实色不透明、无模糊。 */
+    /** 玻璃质感（全局）：默认开；关掉后全部玻璃层（底栏、弹窗、说明面板等）变实色不透明、无模糊。 */
     fun glassBar(context: Context): Boolean =
         prefs(context).getBoolean(KEY_GLASS_BAR, true)
 
