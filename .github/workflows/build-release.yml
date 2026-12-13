@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.15.2-release.apk
+          cp "$SRC" dist/MagicCube-1.15.3-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.15.2-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.15.3-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,24 +66,22 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.15.2
-          name: 魔方 MagicCube 1.15.2
+          tag_name: v1.15.3
+          name: 魔方 MagicCube 1.15.3
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.15.2
+            ## 魔方 MagicCube 1.15.3
 
             ### 本版变化
 
-            **弹窗压暗幕去动画 + 去重复问号 + 弹窗最大高度**
+            **小星转账收款记账修复**
 
-            - **压暗幕无动画**：弹窗出现时暗色背景直接出现/消失，与星际穿越口径统一；面板本体保留淡入 + 微缩放。功能搜索面板同改。
-            - **去重复问号**：掌盟沉浸 / QQ阅读沉浸首卡说明与开关 ? 重复同一段，删首卡、只留开关处；全应用复查无其它重复说明。
-            - **弹窗最大高度**：全部对话框/说明弹窗封顶屏高约 75%，标题与底部按钮固定、正文内滚动，长说明（如小星操作步骤）不再撑满全屏顶状态栏。
+            - 年月排除正则把「+1000.00」误杀成年月，转账收款账单详情页识别不到金额、手动磁贴同样失败（2026-12-13 真机日志定案）。点分年月只认真年月（19/20 开头、月份 01-12）且前面无 +/-/¥。
+            - 语义词表加「已收款/存入零钱/转账时间/收款时间/转账单号」，商户合理性排除「你已收款」类状态文案。
 
             ### 装后须知
 
-            - 覆盖安装即可；作用域无变化，不用新勾。
-            - 待真机验：弹窗压暗幕直出、长说明弹窗封顶内滚、掌盟/QQ 沉浸页无重复 ?。
-            - 独立版 XiaoxingAuto 请保持停用（防双重注入），小星功能以魔方内置版为准。
+            - 覆盖安装即可；作用域无变化。独立版 XiaoxingAuto 请保持停用。
+            - 待真机验：打开那笔转账账单详情页或点「账单识别」磁贴，看是否弹收入确认窗。
 
           files: dist/*.apk
