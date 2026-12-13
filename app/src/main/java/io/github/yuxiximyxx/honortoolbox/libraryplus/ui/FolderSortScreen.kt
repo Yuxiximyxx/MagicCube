@@ -1,7 +1,9 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.HelpRow
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -78,13 +80,27 @@ fun FolderSortScreen(
         },
         listState = listState,
     ) {
-        item { SectionTitle("文件夹顺序 · 长按拖动排序，点文件夹排夹内应用") }
+        item {
+            Column {
+                SectionTitle("文件夹顺序")
+                Card(
+                    Modifier.padding(horizontal = 16.dp)
+                        .padding(bottom = 9.dp)
+                        .fillMaxWidth(),
+                ) {
+                    HelpRow(
+                        title = "排序说明",
+                        help = "长按拖动排序，点文件夹排夹内应用",
+                    )
+                }
+            }
+        }
         items(localOrder, key = { it }) { id ->
             val dragging = reorderState.isDragging(id)
             val count = memberCount(id)
             Card(
                 Modifier
-                    .padding(horizontal = 12.dp, vertical = 3.dp)
+                    .padding(horizontal = 16.dp, vertical = 3.dp)
                     .fillMaxWidth()
                     .zIndex(if (dragging) 1f else 0f)
                     .graphicsLayer { translationY = reorderState.offsetFor(id) }
@@ -97,7 +113,7 @@ fun FolderSortScreen(
                         id == Const.SUGGEST_FOLDER_ID -> "系统建议文件夹" + if (count > 0) " · $count 个应用" else ""
                         Const.isCustomFolderId(id) -> "新建分类 · $count 个应用"
                         count > 0 -> "$count 个应用"
-                        else -> "点开排夹内应用"
+                        else -> "0 个应用"
                     },
                     endActions = { DragHandle() },
                     onClick = { open("sortapp:$id") },
@@ -110,17 +126,22 @@ fun FolderSortScreen(
                     text = "恢复默认顺序",
                     onClick = { update { it.copy(folderOrder = emptyList()) } },
                     colors = ButtonDefaults.textButtonColors(),
-                    modifier = Modifier.padding(horizontal = 12.dp).padding(top = 16.dp).fillMaxWidth(),
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp).fillMaxWidth(),
                 )
             }
         }
         item {
-            Text(
-                "排在前面的文件夹在资源库中先显示。\n「建议」文件夹若在你的资源库版本中没有独立成夹，这一项不会生效。\n应用数量来自资源库同步与自定义分类记录，未打开过资源库时可能不完整。\n修改后若资源库未刷新，请重启作用域。",
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                style = MiuixTheme.textStyles.footnote1,
-            )
+            Card(
+                Modifier.padding(horizontal = 16.dp).padding(top = 12.dp).fillMaxWidth(),
+            ) {
+                HelpRow(
+                    title = "说明",
+                    help = "排在前面的文件夹在资源库中先显示。\n" +
+                        "「建议」文件夹若在你的资源库版本中没有独立成夹，这一项不会生效。\n" +
+                        "应用数量来自资源库同步与自定义分类记录，未打开过资源库时可能不完整。\n" +
+                        "修改后若资源库未刷新，请重启作用域。",
+                )
+            }
         }
     }
 }
@@ -179,10 +200,24 @@ fun FolderAppSortScreen(
         },
         listState = listState,
     ) {
-        item { SectionTitle("夹内应用顺序 · 共 ${localOrder.size} 个，长按拖动排序") }
+        item {
+            Column {
+                SectionTitle("夹内应用顺序 · 共 ${localOrder.size} 个")
+                Card(
+                    Modifier.padding(horizontal = 16.dp)
+                        .padding(bottom = 9.dp)
+                        .fillMaxWidth(),
+                ) {
+                    HelpRow(
+                        title = "排序说明",
+                        help = "长按拖动排序",
+                    )
+                }
+            }
+        }
         if (localOrder.isEmpty()) {
             item {
-                Card(Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp, vertical = 3.dp).fillMaxWidth()) {
                     Text(
                         "暂无可排序的应用。先打开一次资源库完成同步，或在「自定义分类」中把应用加入本文件夹。",
                         modifier = Modifier.padding(16.dp),
@@ -196,7 +231,7 @@ fun FolderAppSortScreen(
                 val dragging = reorderState.isDragging(pkg)
                 Card(
                     Modifier
-                        .padding(horizontal = 12.dp, vertical = 3.dp)
+                        .padding(horizontal = 16.dp, vertical = 3.dp)
                         .fillMaxWidth()
                         .zIndex(if (dragging) 1f else 0f)
                         .graphicsLayer { translationY = reorderState.offsetFor(pkg) }
@@ -219,17 +254,21 @@ fun FolderAppSortScreen(
                     text = "清除本夹排序",
                     onClick = { update { it.withAppOrder(folderId, emptyList()) } },
                     colors = ButtonDefaults.textButtonColors(),
-                    modifier = Modifier.padding(horizontal = 12.dp).padding(top = 16.dp).fillMaxWidth(),
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp).fillMaxWidth(),
                 )
             }
         }
         item {
-            Text(
-                "已排过的应用按上面的顺序显示；未排过的保持资源库原有顺序，跟在后面。\n列表只包含资源库已同步或已在「自定义分类」中调整过的应用。\n修改后若资源库未刷新，请重启作用域。",
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                style = MiuixTheme.textStyles.footnote1,
-            )
+            Card(
+                Modifier.padding(horizontal = 16.dp).padding(top = 12.dp).fillMaxWidth(),
+            ) {
+                HelpRow(
+                    title = "说明",
+                    help = "已排过的应用按上面的顺序显示；未排过的保持资源库原有顺序，跟在后面。\n" +
+                        "列表只包含资源库已同步或已在「自定义分类」中调整过的应用。\n" +
+                        "修改后若资源库未刷新，请重启作用域。",
+                )
+            }
         }
     }
 }

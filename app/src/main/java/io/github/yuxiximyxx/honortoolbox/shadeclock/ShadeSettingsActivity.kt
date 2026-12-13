@@ -8,6 +8,7 @@ import io.github.yuxiximyxx.honortoolbox.GlassHelp
 
 import io.github.yuxiximyxx.honortoolbox.GlassDialogRegistry
 
+import io.github.yuxiximyxx.honortoolbox.HelpIcon
 import io.github.yuxiximyxx.honortoolbox.HelpRow
 
 import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
@@ -80,8 +81,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -139,7 +138,6 @@ private const val PAGE_POSITION = "position"
 private const val PAGE_DISPLAY = "display"
 private const val PAGE_CARD = "card"
 private const val PAGE_FONTSIZE = "fontsize"
-private const val PAGE_ABOUT = "about"
 
 /**
  * 让 SystemUI 进程能读到本应用的 settings.xml：XSharedPreferences 是
@@ -538,7 +536,6 @@ internal fun ShadeSettingsScreen(
         PAGE_DISPLAY -> "显示与开关"
         PAGE_CARD -> "头部卡片"
         PAGE_FONTSIZE -> "原系统头部"
-        PAGE_ABOUT -> "说明"
         else -> "通知中心"
     }
 
@@ -583,14 +580,18 @@ internal fun ShadeSettingsScreen(
                             insideMargin = PaddingValues(vertical = 4.dp),
                         ) {
                             Column {
-                                SuperArrow(
+                                HelpRow(
                                     title = "导入主题文件",
-                                    summary = if (importing) "正在导入…" else "选择 .hnt / .hwt 主题包",
+                                    help = "选择 .hnt / .hwt 主题包",
+                                    summary = if (importing) "正在导入…" else null,
                                     onClick = {
-                                        importLauncher.launch(arrayOf("*/*"))
+                                        if (!importing) {
+                                            importLauncher.launch(arrayOf("*/*"))
+                                        }
                                     },
-                                    enabled = !importing,
-                                )
+                                ) {
+                                    Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                }
                                 if (importStatus.isNotEmpty()) {
                                     Text(
                                         importStatus,
@@ -673,8 +674,12 @@ internal fun ShadeSettingsScreen(
                                             "当前第 ${styleIndex + 1} 套 / 共 $styleCount 套",
                                             fontSize = 15.sp,
                                             color = MiuixTheme.colorScheme.onSurface,
-                                            modifier = Modifier.weight(1f),
                                         )
+                                        HelpIcon(
+                                            title = "时钟样式",
+                                            body = "这类主题自带多套时钟样式：在通知中心直接点时钟也能循环切换，切换结果按主题各记各的、不会丢。",
+                                        )
+                                        Spacer(modifier = Modifier.weight(1f))
                                         Text(
                                             "上一套",
                                             fontSize = 14.sp,
@@ -692,12 +697,6 @@ internal fun ShadeSettingsScreen(
                                                 .padding(horizontal = 8.dp, vertical = 8.dp),
                                         )
                                     }
-                                    Text(
-                                        "这类主题自带多套时钟样式：在通知中心直接点时钟也能循环切换，切换结果按主题各记各的、不会丢。",
-                                        fontSize = 13.sp,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        modifier = Modifier.padding(top = 8.dp),
-                                    )
                                 }
                             }
                         }
@@ -716,6 +715,7 @@ internal fun ShadeSettingsScreen(
                                     min = StampStore.OFFSET_DP_MIN,
                                     max = StampStore.OFFSET_DP_MAX,
                                     onValueChange = { saveOffsetDp(it) },
+                                    help = "负数上移、正数下移。每个主题单独记自己的偏移：滑杆调的是当前选中的主题，切到别的主题显示的是那个主题的值。主题顶部的留白是给锁屏天空的，在通知中心里显空时往上调；偏移最多把时钟簇推到贴边，不会移出画面。",
                                 )
                                 SizeSliderRow(
                                     title = "左右偏移",
@@ -724,18 +724,13 @@ internal fun ShadeSettingsScreen(
                                     max = StampStore.OFFSET_X_DP_MAX,
                                     onValueChange = { saveOffsetXDp(it) },
                                     modifier = Modifier.padding(top = 12.dp),
+                                    help = "负数左移、正数右移。每个主题单独记自己的偏移：滑杆调的是当前选中的主题，切到别的主题显示的是那个主题的值；偏移最多把时钟簇推到贴边，不会移出画面。",
                                 )
                                 HelpSwitchRow(
                                     title = "星期编号按周一起算",
                                     help = "关（默认）：星期图按周日=1 编号（AAA 这类）；开：按周一=1 编号（云镜这类）。主题文件不声明编号口径、星期差一天时切它；同样按主题各记各的。",
                                     checked = weekdayMondayStart,
                                     onCheckedChange = { saveWeekdayMondayStart(it) },
-                                )
-                                Text(
-                                    "垂直：负数上移、正数下移；左右：负数左移、正数右移。每个主题单独记自己的偏移：滑杆调的是当前选中的主题，切到别的主题显示的是那个主题的值。主题顶部的留白是给锁屏天空的，在通知中心里显空时往上调；偏移最多把时钟簇推到贴边，不会移出画面。",
-                                    fontSize = 13.sp,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier.padding(top = 8.dp),
                                 )
                             }
                         }
@@ -810,15 +805,9 @@ internal fun ShadeSettingsScreen(
                             Column {
                                 HelpSwitchRow(
                                     title = "头部使用卡片",
-                                    help = "开：通知中心头部显示下面选中的应用卡片；关：显示锁屏主题时钟（默认开）",
+                                    help = "开：通知中心头部显示下面选中的应用卡片；关：显示锁屏主题时钟（默认开）。放进通知中心的是新建的卡片实例、不是桌面那张的克隆：天气、日历这类绑上就出内容；文字、联系人这类带配置的卡本版只绑不配、显示默认内容。改完开关或选完卡，下拉一次通知中心即生效（不行就回魔方首页、用右上角重启菜单里的「重启系统界面」）。高度特别大的卡会把通知挤下去很多，选卡时留意尺寸。",
                                     checked = cardMode,
                                     onCheckedChange = { saveCardMode(it) },
-                                )
-                                Text(
-                                    "放进通知中心的是新建的卡片实例、不是桌面那张的克隆：天气、日历这类绑上就出内容；文字、联系人这类带配置的卡本版只绑不配、显示默认内容。改完开关或选完卡，下拉一次通知中心即生效（不行就回魔方首页、用右上角重启菜单里的「重启系统界面」）。高度特别大的卡会把通知挤下去很多，选卡时留意尺寸。",
-                                    fontSize = 13.sp,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier.padding(vertical = 8.dp),
                                 )
                             }
                         }
@@ -1002,6 +991,7 @@ internal fun ShadeSettingsScreen(
                             Column {
                                 SizeSliderRow(
                                     title = "时钟字号",
+                                    help = "字号只对原系统头部模式有效，改完回魔方首页、点右上角重启菜单里的「重启系统界面」即可生效。",
                                     value = clockSize,
                                     min = CLOCK_DP_MIN,
                                     max = CLOCK_DP_MAX,
@@ -1015,54 +1005,15 @@ internal fun ShadeSettingsScreen(
                                     onValueChange = { saveDateSize(it) },
                                     modifier = Modifier.padding(top = 12.dp),
                                 )
-                                Text(
-                                    "字号只对原系统头部模式有效，改完回魔方首页、点右上角重启菜单里的「重启系统界面」即可生效。",
-                                    fontSize = 13.sp,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier.padding(top = 8.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    PAGE_ABOUT -> {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = 20.dp,
-                            insideMargin = PaddingValues(16.dp),
-                        ) {
-                            Column {
-                                Text(
-                                    "切换主题、改区域高度、调垂直/左右偏移、开关锁屏主题样式、主题背景图与隐藏运营商文字：下次下拉通知栏即生效（约 1 秒内自动刷新），不用强停系统界面。",
-                                    fontSize = 14.sp,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    "字号滑杆只对原系统头部模式有效，改完回魔方首页、点右上角重启菜单里的「重启系统界面」即可生效（等同强停，不用重启手机）。",
-                                    fontSize = 14.sp,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(top = 8.dp),
-                                )
-                                Text(
-                                    "温度/风向小模块读系统天气服务，与锁屏同源（「小模块」开关默认关，打开后才画）；主题里的入场动画只按终态静态呈现，秒数逐秒切换。",
-                                    fontSize = 14.sp,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(top = 8.dp),
-                                )
-                                Text(
-                                    "关掉魔方首页的「通知中心主题」开关，或在 LSPosed 里停用魔方，再强停一次系统界面，通知中心即恢复原样。诊断日志在 /sdcard/Download/shadeclock_probe.log，主题资产在 /sdcard/Download/HonorToolbox/shadeclock/themes/。",
-                                    fontSize = 14.sp,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier.padding(top = 8.dp),
-                                )
                             }
                         }
                     }
 
                     else -> {
-                        // 主页：版本说明卡 + SuperArrow 入口列 +
-                        // 一行重启提示（按钮已集中到魔方首页
-                        // 右上角，v1.0.1）。
+                        // 主页：功能说明卡 + HelpRow 入口列 +
+                        // 重启说明行（按钮已集中到魔方首页
+                        // 右上角，v1.0.1）；原「说明」子页四段
+                        // 已收进主页「使用说明与注意事项」?。
                         SectionTitle(
                             text = "主题时钟",
                             insideMargin = PaddingValues(start = 4.dp),
@@ -1070,21 +1021,13 @@ internal fun ShadeSettingsScreen(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             cornerRadius = 20.dp,
-                            insideMargin = PaddingValues(16.dp),
+                            insideMargin = PaddingValues(vertical = 4.dp),
                         ) {
-                            Column {
-                                Text(
-                                    "在通知栏顶部盖一层自绘覆盖层，按荣耀锁屏主题的样式渲染（数字图集时钟、日期、电量、天气小模块等），主题可导入、可切换。",
-                                    fontSize = 14.sp,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                )
-                                Text(
+                            HelpRow(
+                                title = "功能说明",
+                                help = "在通知栏顶部盖一层自绘覆盖层，按荣耀锁屏主题的样式渲染（数字图集时钟、日期、电量、天气小模块等），主题可导入、可切换。\n\n" +
                                     "覆盖层构建或渲染出任何问题都会自动卸下、恢复系统原头部，不会让系统界面崩溃。",
-                                    fontSize = 14.sp,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier.padding(top = 8.dp),
-                                )
-                            }
+                            )
                         }
                         SectionTitle(
                             text = "设置",
@@ -1096,18 +1039,22 @@ internal fun ShadeSettingsScreen(
                             insideMargin = PaddingValues(vertical = 4.dp),
                         ) {
                             Column {
-                                SuperArrow(
+                                HelpRow(
                                     title = "主题管理",
+                                    help = "导入并选择锁屏主题",
                                     summary = themes.firstOrNull { it.id == selectedThemeId }
-                                        ?.let { "当前使用：${it.name}" }
-                                        ?: "导入并选择锁屏主题",
+                                        ?.let { "当前使用：${it.name}" },
                                     onClick = { page = PAGE_THEMES },
-                                )
-                                SuperArrow(
+                                ) {
+                                    Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                }
+                                HelpRow(
                                     title = "位置",
-                                    summary = "垂直/左右偏移、星期编号（按主题记）",
+                                    help = "垂直/左右偏移、星期编号（按主题记）",
                                     onClick = { page = PAGE_POSITION },
-                                )
+                                ) {
+                                    Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                }
                                 HelpRow(
                                     title = "显示与开关",
                                     help = "顶部样式、背景图、小模块、运营商、区域高度",
@@ -1115,40 +1062,47 @@ internal fun ShadeSettingsScreen(
                                 ) {
                                     Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                                 }
-                                SuperArrow(
+                                HelpRow(
                                     title = "头部卡片",
-                                    summary = if (cardMode) {
-                                        "已开启：头部显示应用卡片（点此选卡）"
-                                    } else {
-                                        "已关闭：头部显示主题时钟（点此开启/选卡）"
-                                    },
+                                    help = "开启时头部显示应用卡片，点此选卡；关闭时头部显示主题时钟，点此开启/选卡",
+                                    summary = if (cardMode) "已开启" else "已关闭",
                                     onClick = { page = PAGE_CARD },
-                                )
-                                SuperArrow(
+                                ) {
+                                    Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                }
+                                HelpRow(
                                     title = "原系统头部",
-                                    summary = "原头部模式的时钟/日期字号",
+                                    help = "原头部模式的时钟/日期字号",
                                     onClick = { page = PAGE_FONTSIZE },
-                                )
-                                SuperArrow(
-                                    title = "说明",
-                                    summary = "使用说明与注意事项",
-                                    onClick = { page = PAGE_ABOUT },
+                                ) {
+                                    Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                }
+                                HelpRow(
+                                    title = "使用说明与注意事项",
+                                    help = "切换主题、改区域高度、调垂直/左右偏移、开关锁屏主题样式、主题背景图与隐藏运营商文字：下次下拉通知栏即生效（约 1 秒内自动刷新），不用强停系统界面。\n\n" +
+                                        "字号滑杆只对原系统头部模式有效，改完回魔方首页、点右上角重启菜单里的「重启系统界面」即可生效（等同强停，不用重启手机）。\n\n" +
+                                        "温度/风向小模块读系统天气服务，与锁屏同源（「小模块」开关默认关，打开后才画）；主题里的入场动画只按终态静态呈现，秒数逐秒切换。\n\n" +
+                                        "关掉魔方首页的「通知中心主题」开关，或在 LSPosed 里停用魔方，再强停一次系统界面，通知中心即恢复原样。诊断日志在 /sdcard/Download/shadeclock_probe.log，主题资产在 /sdcard/Download/HonorToolbox/shadeclock/themes/。",
                                 )
                             }
                         }
-                        Text(
-                            "需要重启系统界面时（比如改了原头部字号），回魔方首页，在「重启作用域」里点「重启系统界面」。",
-                            fontSize = 13.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(start = 4.dp, top = 16.dp, end = 4.dp),
-                        )
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                            cornerRadius = 20.dp,
+                            insideMargin = PaddingValues(vertical = 4.dp),
+                        ) {
+                            HelpRow(
+                                title = "重启系统界面",
+                                help = "需要重启系统界面时（比如改了原头部字号），回魔方首页，在「重启作用域」里点「重启系统界面」。",
+                            )
+                        }
                     }
                 }
             }
         }
     }
     // 底部悬浮胶囊行（v1.14.0）：本页内部是二级页结构
-    // （主页入口列 + 主题/位置/显示/卡片/原头部/说明），
+    // （主页入口列 + 主题/位置/显示/卡片/原头部），
     // 单页分组最多两组、真正长的是头部卡片列表，故胶囊
     // 按内部页导航：点按切页并滚回顶部，选中态跟随当前
     // 页，自动横滚与总览页同款（共享 FloatingFilterChips）。
@@ -1164,7 +1118,6 @@ internal fun ShadeSettingsScreen(
         PAGE_DISPLAY to "显示与开关",
         PAGE_CARD to "头部卡片",
         PAGE_FONTSIZE to "原系统头部",
-        PAGE_ABOUT to "说明",
     )
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     if (!imeVisible && GlassHelp.current == null &&
@@ -1190,7 +1143,7 @@ internal fun ShadeSettingsScreen(
     }
 }
 
-/** 区域高度三档的选择行。 */
+/** 区域高度三档的选择行（解释进标题旁 ?，规范第 5 节）。 */
 @Composable
 private fun HeightModeRow(
     title: String,
@@ -1205,17 +1158,16 @@ private fun HeightModeRow(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 title,
                 fontSize = 15.sp,
                 color = MiuixTheme.colorScheme.onSurface,
             )
-            Text(
-                summary,
-                fontSize = 13.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
+            HelpIcon(title = title, body = summary)
         }
         if (selected) {
             Text(
@@ -1236,6 +1188,7 @@ private fun SizeSliderRow(
     max: Int,
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    help: String? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -1247,6 +1200,9 @@ private fun SizeSliderRow(
                 fontSize = 15.sp,
                 color = MiuixTheme.colorScheme.onSurface,
             )
+            if (!help.isNullOrEmpty()) {
+                HelpIcon(title = title, body = help)
+            }
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 "${value}dp",

@@ -1,5 +1,6 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.HelpRow
 import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
@@ -16,7 +17,6 @@ import io.github.yuxiximyxx.honortoolbox.libraryplus.ScopeControl
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -44,7 +44,7 @@ fun HomeScreen(
     ) {
         if (!moduleActive) {
             item {
-                Card(Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp).fillMaxWidth()) {
                     Text(
                         "模块似乎未在 LSPosed 中激活（作用域：系统桌面、资源库、荣耀搜索）。激活后请重启作用域。",
                         modifier = Modifier.padding(16.dp),
@@ -56,7 +56,7 @@ fun HomeScreen(
         }
         item { SectionTitle("资源库") }
         item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+            Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 SuperArrow(
                     title = "隐藏应用",
                     summary = if (cfg.hidden.isEmpty()) "未隐藏任何应用" else "已隐藏 ${cfg.hidden.size} 个应用",
@@ -67,28 +67,34 @@ fun HomeScreen(
                     summary = if (cfg.folderNames.isEmpty()) "使用默认名称" else "已自定义 ${cfg.folderNames.count { it.value.isNotBlank() }} 个文件夹",
                     onClick = { open("rename") },
                 )
-                SuperArrow(
+                HelpRow(
                     title = "新建分类",
-                    summary = if (cfg.customFolders.isEmpty()) "在系统分类之外新建自己的分类"
+                    help = "在系统分类之外新建自己的分类",
+                    summary = if (cfg.customFolders.isEmpty()) null
                     else "已创建 ${cfg.customFolders.size} 个：" + cfg.customFolders.joinToString("、") { it.name },
                     onClick = { open("folders") },
-                )
+                ) {
+                    Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
                 SuperArrow(
                     title = "自定义分类",
                     summary = if (cfg.mapping.isEmpty()) "全部按系统分类" else "已调整 ${cfg.mapping.size} 个应用",
                     onClick = { open("mapping") },
                 )
-                SuperArrow(
+                HelpRow(
                     title = "文件夹排序",
-                    summary = if (cfg.folderOrder.isEmpty() && cfg.folderAppOrder.isEmpty()) "调整文件夹与夹内应用的顺序"
+                    help = "调整文件夹与夹内应用的顺序",
+                    summary = if (cfg.folderOrder.isEmpty() && cfg.folderAppOrder.isEmpty()) null
                     else "已自定义顺序 · ${cfg.folderAppOrder.size} 个文件夹排了夹内应用",
                     onClick = { open("sort") },
-                )
+                ) {
+                    Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
             }
         }
         item { SectionTitle("资源库手势") }
         item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+            Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 HelpSwitchRow(
                     title = "顶部下滑打开面板",
                     help = "内容在最上面时下滑：左半打开通知中心、右半打开控制中心，不再回桌面",
@@ -99,10 +105,10 @@ fun HomeScreen(
         }
         item { SectionTitle("桌面手势") }
         item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                SuperSwitch(
+            Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                HelpSwitchRow(
                     title = "最后一页左滑打开资源库",
-                    summary = "资源库像一个新页面放在桌面最右边",
+                    help = "资源库像一个新页面放在桌面最右边",
                     checked = cfg.rightEntry,
                     onCheckedChange = { v -> update { it.copy(rightEntry = v) } },
                 )
@@ -114,9 +120,9 @@ fun HomeScreen(
                     enabled = cfg.rightEntry,
                     onCheckedChange = { v -> update { it.copy(swipeUpSearch = v) } },
                 )
-                SuperSwitch(
+                HelpSwitchRow(
                     title = "从右侧滑入动画",
-                    summary = "资源库从右边滑入，而不是从底部升起",
+                    help = "资源库从右边滑入，而不是从底部升起",
                     checked = cfg.slideFromRight,
                     onCheckedChange = { v -> update { it.copy(slideFromRight = v) } },
                 )
@@ -125,18 +131,20 @@ fun HomeScreen(
         item {
             Text(
                 if (summary.total == 0) "已生效 0/0 · ${summary.detail}" else "已生效 ${summary.ok}/${summary.total} · ${summary.detail}",
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp).padding(top = 18.dp),
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp).padding(top = 18.dp),
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 style = MiuixTheme.textStyles.footnote1,
             )
         }
         item {
-            Text(
-                "修改会自动保存并通知桌面和资源库；手势在下一次滑动时生效。",
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                style = MiuixTheme.textStyles.footnote1,
-            )
+            Card(
+                Modifier.padding(horizontal = 16.dp).padding(top = 12.dp).fillMaxWidth(),
+            ) {
+                HelpRow(
+                    title = "说明",
+                    help = "修改会自动保存并通知桌面和资源库；手势在下一次滑动时生效。",
+                )
+            }
         }
     }
 }

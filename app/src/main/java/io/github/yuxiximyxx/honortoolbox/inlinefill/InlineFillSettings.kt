@@ -86,28 +86,23 @@ internal fun InlineFillScreen(
         ) {
             @Suppress("UNUSED_EXPRESSION") tick
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HelpSwitchRow(
                         title = "总开关",
-                        help = "让密码管理器的建议直接进输入法候选栏（KeyFill · 作者 木瓜_；渲染层 WeTypeInline）",
+                        help = "让密码管理器的建议直接进输入法候选栏（KeyFill · 作者 木瓜_；渲染层 WeTypeInline）。" +
+                        "需要在 LSPosed 里给魔方勾上「系统框架」和对应输入法的作用域；开关切换后重启输入法进程生效，首次启用需软重启一次让系统框架侧就位。装好本版后请停用独立版 KeyFill 与 WeTypeInline，避免双重 hook。系统侧闸门常开无害；关闭总开关后重启输入法即停止出建议。",
                         checked = InlineFillStore.enabled(context),
                         onCheckedChange = { value ->
                             InlineFillStore.setEnabled(context, value)
                             bump()
                         },
                     )
-                    Text(
-                        "需要在 LSPosed 里给魔方勾上「系统框架」和对应输入法的作用域；开关切换后重启输入法进程生效，首次启用需软重启一次让系统框架侧就位。装好本版后请停用独立版 KeyFill 与 WeTypeInline，避免双重 hook。系统侧闸门常开无害；关闭总开关后重启输入法即停止出建议。",
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
-                    )
                 }
             }
 
             item { SectionTitle("已适配输入法") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Column {
                         for ((name, pkg) in INLINE_FILL_IMES) {
                             val has = remember(pkg) { InlineFillStore.installed(context, pkg) }
@@ -130,7 +125,7 @@ internal fun InlineFillScreen(
 
             item { SectionTitle("操作") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HelpRow(
                         title = "重启输入法",
                         help = "改动没有生效时点这里（root 强停已装的输入法）",

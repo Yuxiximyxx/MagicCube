@@ -1,5 +1,6 @@
 package io.github.yuxiximyxx.honortoolbox.qqpure
 
+import io.github.yuxiximyxx.honortoolbox.HelpRow
 import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
@@ -24,7 +25,6 @@ import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.LocalLpBottomInset
 import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.MiuixPage
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -67,7 +67,8 @@ private val IMMERSIVE_ITEMS = listOf(
     SwitchItem(
         QqConfig.KEY_NAV_IMMERSIVE, "全局导航条沉浸",
         "QQ阅读所有界面（含阅读页）的系统导航条保持显示、透明沉浸，内容延伸到" +
-            "导航条之下，条带底色跟随当前皮肤；关闭后新打开的页面恢复 QQ阅读 原样",
+            "导航条之下，条带底色跟随当前皮肤；关闭后新打开的页面恢复 QQ阅读 原样。" +
+            "让 QQ阅读全部界面的导航条透明沉浸，夜间解锁在「QQ阅读夜间解锁」子页。改开关经直供通道同步给 QQ阅读进程，最迟 3 秒生效；关闭后已经开着的页面要重进一次才恢复原样。",
     ),
 )
 
@@ -121,20 +122,18 @@ private fun QQPureScreen(
             @Suppress("UNUSED_EXPRESSION") tick
             if (section == QqSection.Night) {
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    Text(
-                        "给 QQ阅读解锁夜间模式：夜间换阅读主题/背景不再被逼回日间，外加全局导航条沉浸（在「QQ阅读沉浸」子页）。改开关经直供通道同步给 QQ阅读进程，最迟 3 秒生效、不用强停 QQ阅读。" +
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    HelpRow(
+                        title = "QQ阅读夜间解锁",
+                        help = "给 QQ阅读解锁夜间模式：夜间换阅读主题/背景不再被逼回日间，外加全局导航条沉浸（在「QQ阅读沉浸」子页）。改开关经直供通道同步给 QQ阅读进程，最迟 3 秒生效、不用强停 QQ阅读。" +
                             "装好本版后请停用独立版 QQPure，避免双重 hook；独立版的开关设置不会迁移过来，需要在本页重设。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
                     )
                 }
             }
 
             item { SectionTitle("夜间模式") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Column {
                         for (item in NIGHT_ITEMS) PureSwitch(item, bump)
                     }
@@ -143,30 +142,31 @@ private fun QQPureScreen(
 
             item { SectionTitle("状态") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Text(
                         "QQ阅读：" + (qqVersion?.let {
                             "$it（适配 $ADAPTED_VERSION）"
-                        } ?: "未安装") +
-                            "\n已知边界：阅读页评论浮层的配色是 QQ阅读内部写死的日间色，模块侧无抓手，本功能不覆盖；与 QQReaderHook（去广告）功能不重叠，可同时启用。",
+                        } ?: "未安装"),
                         modifier = Modifier.padding(16.dp),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         style = MiuixTheme.textStyles.body2,
+                    )
+                    HelpRow(
+                        title = "已知边界",
+                        help = "阅读页评论浮层的配色是 QQ阅读内部写死的日间色，模块侧无抓手，本功能不覆盖；与 QQReaderHook（去广告）功能不重叠，可同时启用。",
                     )
                 }
             }
 
             item { SectionTitle("使用说明") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    Text(
-                        "1. 在 LSPosed 里给魔方勾选作用域「QQ阅读」（本版新增）；\n" +
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    HelpRow(
+                        title = "使用说明",
+                        help = "1. 在 LSPosed 里给魔方勾选作用域「QQ阅读」（本版新增）；\n" +
                             "2. 强停一次 QQ阅读，让 hook 进进程（或用本页右上角按钮重启 QQ阅读）；\n" +
                             "3. 之后改开关不用再强停，最迟 3 秒在下个决策点生效。\n" +
                             "QQ阅读升级新版后个别 hook 可能漂移失效，看 LSPosed 日志里 [QQPure] 哪条 FAILED 即知，不影响其他功能。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
                     )
                 }
             }
@@ -174,19 +174,17 @@ private fun QQPureScreen(
 
             if (section == QqSection.Immersive) {
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    Text(
-                        "让 QQ阅读全部界面的导航条透明沉浸，夜间解锁在「QQ阅读夜间解锁」子页。改开关经直供通道同步给 QQ阅读进程，最迟 3 秒生效；关闭后已经开着的页面要重进一次才恢复原样。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    HelpRow(
+                        title = "QQ阅读沉浸",
+                        help = "让 QQ阅读全部界面的导航条透明沉浸，夜间解锁在「QQ阅读夜间解锁」子页。改开关经直供通道同步给 QQ阅读进程，最迟 3 秒生效；关闭后已经开着的页面要重进一次才恢复原样。",
                     )
                 }
             }
 
             item { SectionTitle("界面") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Column {
                         for (item in IMMERSIVE_ITEMS) PureSwitch(item, bump)
                     }
@@ -195,7 +193,7 @@ private fun QQPureScreen(
 
             item { SectionTitle("状态") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Text(
                         "QQ阅读：" + (qqVersion?.let {
                             "$it（适配 $ADAPTED_VERSION）"
@@ -220,20 +218,11 @@ private fun PureSwitch(item: SwitchItem, bump: () -> Unit) {
         QqConfig.write(context, item.key, value)
         bump()
     }
-    // 规范第 5 节：解释性长副标题收进标题旁 ?，副标题只留状态值。
-    if (item.summary.length > 18) {
-        HelpSwitchRow(
-            title = item.title,
-            help = item.summary,
-            checked = checked,
-            onCheckedChange = onChange,
-        )
-    } else {
-        SuperSwitch(
-            title = item.title,
-            summary = item.summary,
-            checked = checked,
-            onCheckedChange = onChange,
-        )
-    }
+    // 规范第 5 节：解释说明一律收进标题旁 ?，不设长度阈值。
+    HelpSwitchRow(
+        title = item.title,
+        help = item.summary,
+        checked = checked,
+        onCheckedChange = onChange,
+    )
 }

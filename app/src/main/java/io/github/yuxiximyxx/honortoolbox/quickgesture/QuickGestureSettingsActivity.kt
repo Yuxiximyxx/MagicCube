@@ -79,8 +79,6 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -463,12 +461,11 @@ private fun HomePage(
             Column {
             SectionTitle(text = "使用前")
             Card(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    "1. 在荣耀快服务里打开「荣耀快服务快捷手势」（快服务的设置 → 手势设置）。\n" +
+                HelpRow(
+                    title = "使用前",
+                    help = "1. 在荣耀快服务里打开「荣耀快服务快捷手势」（快服务的设置 → 手势设置）。\n" +
                         "2. 在 LSPosed 里给魔方勾选「荣耀快服务」「智慧多窗」作用域；然后回魔方首页，在「重启作用域」里点「强停快服务」让它生效（侧别与侧边栏的 hook 分别在桌面与智慧多窗里，改完设置后也要重启对应作用域）。\n" +
                         "3. 在这里打开改向开关、给左右两边各选好目标。改目标即时生效，不用重启。",
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
             }
@@ -562,20 +559,25 @@ private fun TargetSection(
                 }
             }
         }
-        SuperArrow(
+        HelpRow(
             title = "选择应用",
-            summary = if (target.isConfigured && !isSidebar) {
+            help = if (target.isConfigured && !isSidebar) {
                 "换一个应用或 activity"
             } else {
                 "从已安装应用里选"
             },
             onClick = onPickAppTarget,
-        )
-        SuperArrow(
+        ) {
+            Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        }
+        HelpRow(
             title = "AI 侧边栏",
-            summary = if (isSidebar) "当前选择" else "从${sideName}侧呼出智慧多窗侧边栏",
+            help = "从${sideName}侧呼出智慧多窗侧边栏",
+            summary = if (isSidebar) "当前选择" else null,
             onClick = onPickSidebar,
-        )
+        ) {
+            Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        }
         if (target.isConfigured) {
             HelpRow(
                 title = "清除目标",
@@ -857,13 +859,11 @@ private fun ActivityListPage(
                                     fontSize = 15.sp,
                                 )
                             }
-                            Text(
-                                "列表里找不到的活动可直接填全名保存；校验不通过只提示、不拦保存。",
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
                         }
+                        HelpRow(
+                            title = "手动输入",
+                            help = "列表里找不到的活动可直接填全名保存；校验不通过只提示、不拦保存。",
+                        )
                     }
                 }
             }

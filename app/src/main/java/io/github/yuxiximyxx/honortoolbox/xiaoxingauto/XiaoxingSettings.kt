@@ -10,6 +10,7 @@ import io.github.yuxiximyxx.honortoolbox.LazyCapsuleRow
 
 import io.github.yuxiximyxx.honortoolbox.GlassToast
 
+import io.github.yuxiximyxx.honortoolbox.HelpRow
 import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
@@ -65,7 +66,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -144,21 +144,19 @@ internal fun XiaoxingScreen(
             },
         ) {
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    Text(
-                        "识别微信/支付宝的付款通知与账单详情页、建设银行的动账通知（经系统「通知读取」在魔方进程内读，魔方不进建行进程——v1.11.48 起的口径，建行加固会顶掉进程内 hook），弹确认窗选好分类账户后，经小星记账官方 URL Scheme 入账（不往小星里写任何数据）。" +
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    HelpRow(
+                        title = "功能说明",
+                        help = "识别微信/支付宝的付款通知与账单详情页、建设银行的动账通知（经系统「通知读取」在魔方进程内读，魔方不进建行进程——v1.11.48 起的口径，建行加固会顶掉进程内 hook），弹确认窗选好分类账户后，经小星记账官方 URL Scheme 入账（不往小星里写任何数据）。" +
                             "v1.11.39 起会只读同步小星记账的账户清单到本页（打开小星一次即同步，读不到就用手动清单）。" +
                             "装好本版后请停用独立版 XiaoxingAuto，避免双重 hook；独立版的账户、分类与商户记忆会在首次打开本页时尝试自动导入一次（独立版还装着才读得到）。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
                     )
                 }
             }
 
             item { SectionTitle("识别开关") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Column {
                         HelpSwitchRow(
                             title = "自动记账总开关",
@@ -166,15 +164,15 @@ internal fun XiaoxingScreen(
                             checked = config.enabled,
                             onCheckedChange = { persist(config.copy(enabled = it)) },
                         )
-                        SuperSwitch(
+                        HelpSwitchRow(
                             title = "微信支付",
-                            summary = "识别微信里的付款/收款成功通知",
+                            help = "识别微信里的付款/收款成功通知",
                             checked = config.wechatEnabled,
                             onCheckedChange = { persist(config.copy(wechatEnabled = it)) },
                         )
-                        SuperSwitch(
+                        HelpSwitchRow(
                             title = "支付宝",
-                            summary = "识别支付宝里的付款/收款成功通知",
+                            help = "识别支付宝里的付款/收款成功通知",
                             checked = config.alipayEnabled,
                             onCheckedChange = { persist(config.copy(alipayEnabled = it)) },
                         )
@@ -187,16 +185,9 @@ internal fun XiaoxingScreen(
                         CcbListenerPermissionContent()
                         HelpSwitchRow(
                             title = "账单页识别",
-                            help = "打开微信/支付宝的账单详情页会自动弹出记账窗（补记旧账单用这个）；与上面的通知识别共用各来源分开关（建行无账单页识别，只走通知）",
+                            help = "打开微信/支付宝的账单详情页会自动弹出记账窗（补记旧账单用这个）；与上面的通知识别共用各来源分开关（建行无账单页识别，只走通知）。主动触发：在微信/支付宝账单页下拉控制中心，点「账单识别」磁贴可立即识别当前页；磁贴要先在控制中心编辑界面里把「账单识别」加进去才看得见。",
                             checked = config.billPageEnabled,
                             onCheckedChange = { persist(config.copy(billPageEnabled = it)) },
-                        )
-                        Text(
-                            text = "主动触发：在微信/支付宝账单页下拉控制中心，点「账单识别」磁贴可立即识别当前页；" +
-                                "磁贴要先在控制中心编辑界面里把「账单识别」加进去才看得见。",
-                            fontSize = 13.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         )
                     }
                 }
@@ -204,7 +195,7 @@ internal fun XiaoxingScreen(
 
             item { SectionTitle("账户清单") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     AccountSectionContent(config) { persist(it) }
                 }
             }
@@ -233,30 +224,31 @@ internal fun XiaoxingScreen(
 
             item { SectionTitle("Scheme 自检") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     SelfCheckContent(config)
                 }
             }
 
             item { SectionTitle("通知权限") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     NotificationPermissionContent()
                 }
             }
 
             item { SectionTitle("诊断日志") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     DiagLogContent()
                 }
             }
 
             item { SectionTitle("使用说明") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    Text(
-                        text = "1. 在 LSPosed 里给魔方勾选作用域「微信」「支付宝」和「小星记账」（小星记账是 v1.11.39 新增，只为只读同步它的账户清单），然后强停一次这三个应用（或用本页右上角按钮重启作用域）；建设银行不要勾作用域（v1.11.48 起撤下：建行加固检测到进程内 hook 会启动自毁闪退），它走下面第 5 条的通知读取；\n" +
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    HelpRow(
+                        title = "操作步骤与注意事项",
+                        help = "1. 在 LSPosed 里给魔方勾选作用域「微信」「支付宝」和「小星记账」（小星记账是 v1.11.39 新增，只为只读同步它的账户清单），然后强停一次这三个应用（或用本页右上角按钮重启作用域）；建设银行不要勾作用域（v1.11.48 起撤下：建行加固检测到进程内 hook 会启动自毁闪退），它走下面第 5 条的通知读取；\n" +
                             "2. 在小星记账「设置 → 扩展功能」里开启 URL Scheme（入账走小星官方接口，不开记不进去）；\n" +
                             "3. 分类已按小星默认分类预置；账户优先用打开小星后自动同步回来的清单，同步不到时靠本页手动清单对齐。账户名和分类名要与小星里一模一样——小类和账户名必须在小星里已存在，对不上小星会拒绝入账，不符的在本页改；\n" +
                             "4. 付款后会弹确认窗（直接浮在宿主页面上，宿主在后台时才跳模块页面），选好分类账户点「记账」才入账，不会自动静默记；记完会有一条「已记账」通知（开了实况通知时按实况形式发出，短时展示后收进通知栏；没看到通知就看本页「通知权限」一栏的状态）；\n" +
@@ -264,9 +256,6 @@ internal fun XiaoxingScreen(
                             "6. 防重复：通知里同一笔 2 分钟内只弹一次；同一笔账单记过后 24 小时内不再弹，弹窗取消后 1 小时内不再弹；退款和红包不自动记；\n" +
                             "7. 主动识别：账单页停留太久或自动识别没赶上时，下拉控制中心点「账单识别」磁贴可立即对当前页识别一次（磁贴需先在控制中心编辑界面里添加；与自动识别共用防重复，同一笔不会弹两次）。\n" +
                             "注：入账只走小星官方 xxjz://api/create 接口、不往小星里写任何东西；对小星的 hook 只有只读账户同步一件事，读不到就静默回退手动清单。小星没有回执，「已记账」通知表示入账请求已发出，最终以小星里的账目为准。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
                     )
                 }
             }
@@ -291,7 +280,7 @@ private fun CollapsibleCard(
     content: @Composable () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Card(Modifier.padding(horizontal = 12.dp).padding(top = 12.dp).fillMaxWidth()) {
+    Card(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp).fillMaxWidth()) {
         Column {
             Row(
                 modifier = Modifier
@@ -408,11 +397,9 @@ private fun AccountSectionContent(config: Config, persist: (Config) -> Unit) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
             )
         }
-        Text(
-            text = "说明：账户名必须与小星里一模一样，分组名（如「储蓄卡」）不是账户、要选组里的具体卡；对不上小星落不了账。",
-            fontSize = 12.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+        HelpRow(
+            title = "账户名说明",
+            help = "账户名必须与小星里一模一样，分组名（如「储蓄卡」）不是账户、要选组里的具体卡；对不上小星落不了账。",
         )
 
         config.accountGroups.forEachIndexed { gi, group ->
@@ -824,13 +811,11 @@ private fun CategorySectionContent(config: Config, persist: (Config) -> Unit) {
             },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
-        Text(
-            text = "默认已按小星记账的默认分类树预置。分类名（尤其小类）必须与小星里一模一样、" +
+        HelpRow(
+            title = "分类说明",
+            help = "默认已按小星记账的默认分类树预置。分类名（尤其小类）必须与小星里一模一样、" +
                 "小类必须在小星里已存在，对不上小星会拒绝入账；与你的小星不符的在这里增删改。" +
                 "「恢复小星默认分类」只重置这两份清单，商户记忆不动。",
-            fontSize = 12.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
     }
 }
@@ -974,58 +959,63 @@ private fun SelfCheckContent(config: Config) {
         .filter { it.synced }
         .flatMap { it.accounts.asSequence() }
         .firstOrNull()
-    Column(modifier = Modifier.padding(16.dp)) {
-        Text(
-            text = if (syncedAccount != null) {
+    Column {
+        HelpRow(
+            title = "自检说明",
+            help = if (syncedAccount != null) {
                 "用同步回来的真实账户「$syncedAccount」拉起一笔 0.01 元的测试账。先确认已在小星「设置 → 扩展功能」开启 URL Scheme；自检后去小星里找到这笔备注为【自检】的账（小星是预填页，要点保存才落账），确认无误后删掉它。"
             } else {
                 "自检要用小星同步回来的真实账户发一笔 0.01 元测试账——账户还没同步成功，自检发不了（拿种子名发过去，小星只会弹「请选择账户」）。先打开小星一次让同步跑通，回来看账户区出现小星的分组后再自检。"
             },
-            fontSize = 14.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Button(
-            onClick = {
-                if (syncedAccount == null) {
-                    resultMsg = "账户未同步，自检无法进行——先让同步跑通。"
-                    return@Button
-                }
-                val pair = config.categories.firstOrNull()
-                if (pair == null) {
-                    resultMsg = "先添加至少一个分类再自检。"
-                    return@Button
-                }
-                val account = syncedAccount
-                val timeText = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-                val uri = Uri.Builder()
-                    .scheme("xxjz")
-                    .authority("api")
-                    .appendPath("create")
-                    .appendQueryParameter("type", "支出")
-                    .appendQueryParameter("parent", pair.parent)
-                    .appendQueryParameter("child", pair.child)
-                    .appendQueryParameter("amount", "0.01")
-                    .appendQueryParameter("account", account)
-                    .appendQueryParameter("time", timeText)
-                    .appendQueryParameter("remark", "【自检】小星自动记账测试账，确认后请删除")
-                    .build()
-                resultMsg = try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                    "已用同步账户「$account」发出自检请求，去小星里确认这笔 0.01 元账是否存在（预填页应已预选上这个账户）。"
-                } catch (t: Throwable) {
-                    "拉起失败：未装小星记账，或小星的 URL Scheme 开关没开。"
-                }
+            summary = if (syncedAccount != null) {
+                "同步账户：$syncedAccount"
+            } else {
+                "账户未同步，自检暂时发不了"
             },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(text = "发起 0.01 元自检") }
-        resultMsg?.let { msg ->
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = msg,
-                fontSize = 13.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
+        )
+        Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            Button(
+                onClick = {
+                    if (syncedAccount == null) {
+                        resultMsg = "账户未同步，自检无法进行——先让同步跑通。"
+                        return@Button
+                    }
+                    val pair = config.categories.firstOrNull()
+                    if (pair == null) {
+                        resultMsg = "先添加至少一个分类再自检。"
+                        return@Button
+                    }
+                    val account = syncedAccount
+                    val timeText = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+                    val uri = Uri.Builder()
+                        .scheme("xxjz")
+                        .authority("api")
+                        .appendPath("create")
+                        .appendQueryParameter("type", "支出")
+                        .appendQueryParameter("parent", pair.parent)
+                        .appendQueryParameter("child", pair.child)
+                        .appendQueryParameter("amount", "0.01")
+                        .appendQueryParameter("account", account)
+                        .appendQueryParameter("time", timeText)
+                        .appendQueryParameter("remark", "【自检】小星自动记账测试账，确认后请删除")
+                        .build()
+                    resultMsg = try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        "已用同步账户「$account」发出自检请求，去小星里确认这笔 0.01 元账是否存在（预填页应已预选上这个账户）。"
+                    } catch (t: Throwable) {
+                        "拉起失败：未装小星记账，或小星的 URL Scheme 开关没开。"
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(text = "发起 0.01 元自检") }
+            resultMsg?.let { msg ->
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = msg,
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
         }
     }
 }
@@ -1219,75 +1209,76 @@ private fun DiagLogContent() {
     val context = LocalContext.current
     var lineCount by remember { mutableStateOf(LogStore.readRecent(context).first) }
 
-    Column(modifier = Modifier.padding(16.dp)) {
-        Text(
-            text = "记录识别命中/未命中的页面类名与原文摘录（共 $lineCount 行）。" +
+    Column {
+        HelpRow(
+            title = "日志说明",
+            help = "记录识别命中/未命中的页面类名与原文摘录。" +
                 "哪个页面没弹、或金额商户抠错了，导出日志文件发给开发者对着修规则；" +
                 "日志太长剪贴板装不下，优先用导出文件，别用复制。",
-            fontSize = 14.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            summary = "共 $lineCount 行",
         )
-        Spacer(modifier = Modifier.height(10.dp))
-        Row {
-            Button(
-                onClick = {
-                    val full = LogStore.readAll(context)
-                    lineCount = LogStore.readRecent(context).first
-                    if (full.isBlank()) {
-                        GlassToast.show("还没有日志：先去微信/支付宝里付一笔、或打开一张建行交易详情页", long = true, fallback = context)
-                    } else {
-                        val name = LogExport.newFileName()
-                        val shareFile = LogExport.writeShareCopy(context, name, full)
-                        if (shareFile == null) {
-                            GlassToast.show("导出失败：日志文件写不出来", fallback = context)
+        Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            Row {
+                Button(
+                    onClick = {
+                        val full = LogStore.readAll(context)
+                        lineCount = LogStore.readRecent(context).first
+                        if (full.isBlank()) {
+                            GlassToast.show("还没有日志：先去微信/支付宝里付一笔、或打开一张建行交易详情页", long = true, fallback = context)
                         } else {
-                            val alsoInDownloads = LogExport.saveToDownloads(context, name, full)
-                            val uri = FileProvider.getUriForFile(
-                                context,
-                                "${context.packageName}.fileprovider",
-                                shareFile,
-                            )
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_STREAM, uri)
-                                putExtra(Intent.EXTRA_SUBJECT, name)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            context.startActivity(Intent.createChooser(send, "导出诊断日志"))
-                            if (alsoInDownloads) {
-                                GlassToast.show("已另存一份到「下载」目录", fallback = context)
+                            val name = LogExport.newFileName()
+                            val shareFile = LogExport.writeShareCopy(context, name, full)
+                            if (shareFile == null) {
+                                GlassToast.show("导出失败：日志文件写不出来", fallback = context)
+                            } else {
+                                val alsoInDownloads = LogExport.saveToDownloads(context, name, full)
+                                val uri = FileProvider.getUriForFile(
+                                    context,
+                                    "${context.packageName}.fileprovider",
+                                    shareFile,
+                                )
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    putExtra(Intent.EXTRA_SUBJECT, name)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(send, "导出诊断日志"))
+                                if (alsoInDownloads) {
+                                    GlassToast.show("已另存一份到「下载」目录", fallback = context)
+                                }
                             }
                         }
-                    }
-                },
-                modifier = Modifier.weight(1f),
-            ) { Text(text = "导出日志文件") }
-            Spacer(modifier = Modifier.width(10.dp))
+                    },
+                    modifier = Modifier.weight(1f),
+                ) { Text(text = "导出日志文件") }
+                Spacer(modifier = Modifier.width(10.dp))
+                TextButton(
+                    text = "清空",
+                    onClick = {
+                        LogStore.clear(context)
+                        lineCount = 0
+                        GlassToast.show("日志已清空", fallback = context)
+                    },
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
             TextButton(
-                text = "清空",
+                text = "复制最后 50 行",
                 onClick = {
-                    LogStore.clear(context)
-                    lineCount = 0
-                    GlassToast.show("日志已清空", fallback = context)
+                    val (count, text) = LogStore.readLastLines(context, 50)
+                    lineCount = count
+                    if (text.isBlank()) {
+                        GlassToast.show("还没有日志：先去微信/支付宝里付一笔、或打开一张建行交易详情页", long = true, fallback = context)
+                    } else {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                            as? ClipboardManager
+                        cm?.setPrimaryClip(ClipData.newPlainText("小星自动记账 日志", text))
+                        val copied = text.split('\n').size
+                        GlassToast.show("已复制最后 $copied 行（共 $count 行）", fallback = context)
+                    }
                 },
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
-        TextButton(
-            text = "复制最后 50 行",
-            onClick = {
-                val (count, text) = LogStore.readLastLines(context, 50)
-                lineCount = count
-                if (text.isBlank()) {
-                    GlassToast.show("还没有日志：先去微信/支付宝里付一笔、或打开一张建行交易详情页", long = true, fallback = context)
-                } else {
-                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE)
-                        as? ClipboardManager
-                    cm?.setPrimaryClip(ClipData.newPlainText("小星自动记账 日志", text))
-                    val copied = text.split('\n').size
-                    GlassToast.show("已复制最后 $copied 行（共 $count 行）", fallback = context)
-                }
-            },
-        )
     }
 }

@@ -196,9 +196,10 @@ internal fun WetypeGlassScreen(
             if (!showAdvanced) {
             // ---- 主卡片：总开关 + 试用输入框 ----
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     WgSwitch(
-                        "总开关", "给微信/豆包输入法的键盘换上系统玻璃（MOS液态输入 · 作者 酷安@熠寻）",
+                        "总开关", "给微信/豆包输入法的键盘换上系统玻璃（MOS液态输入 · 作者 酷安@熠寻）。" +
+                        "设置经直供通道同步给输入法进程，下次呼出键盘时生效；装好本版后请停用旧的独立版 MOS液态输入，避免双重 hook。",
                         Config.ENABLE, bump,
                     )
                     // 原页内「重启输入法」行已删（v1.11.37 功能
@@ -213,26 +214,22 @@ internal fun WetypeGlassScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     )
-                    Text(
-                        "设置经直供通道同步给输入法进程，下次呼出键盘时生效；装好本版后请停用旧的独立版 MOS液态输入，避免双重 hook。",
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
-                    )
                 }
             }
 
             // ---- 输入法 ----
             wgGroup("输入法")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     WgSwitch(
-                        "微信输入法", if (hasWechat) null else "未安装",
+                        "微信输入法", null,
                         Config.IME_WECHAT, bump, enabled = hasWechat,
+                        status = if (hasWechat) null else "未安装",
                     )
                     WgSwitch(
-                        "豆包输入法", if (hasDoubao) null else "未安装",
+                        "豆包输入法", null,
                         Config.IME_DOUBAO, bump, enabled = hasDoubao,
+                        status = if (hasDoubao) null else "未安装",
                     )
                 }
             }
@@ -240,7 +237,7 @@ internal fun WetypeGlassScreen(
             // ---- 风格（预设） ----
             wgGroup("风格")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     // 独立按钮排（布局规范 §11.3，v1.11.33）：钮间
                     // 10dp 间距、左右与卡内文字同 16dp 边距对齐；
                     // 选中态纯派生（见 isPresetActive），选中钮走
@@ -289,7 +286,7 @@ internal fun WetypeGlassScreen(
             // ---- 常用 ----
             wgGroup("常用")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     if (tintOn) {
                         WgSlider("背景不透明度", Config.BG_ALPHA, 0f, 1f, 0.01f, "%", tick)
                     }
@@ -322,7 +319,7 @@ internal fun WetypeGlassScreen(
             // ---- 高级 · 背景 ----
             wgGroup("高级 · 背景")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     if (tintOn) {
                         WgSlider("模糊强度", Config.BLUR, 0f, 120f, 1f, "", tick)
                     }
@@ -340,7 +337,7 @@ internal fun WetypeGlassScreen(
             // ---- 高级 · 按键 ----
             wgGroup("高级 · 按键")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     WgSlider("按键不透明度", Config.KEY_ALPHA, 0.3f, 1f, 0.01f, "%", tick)
                     WgSlider("浅色按键亮度", Config.KEY_LIGHT, 0.2f, 1f, 0.01f, "%", tick)
                     WgSlider("深色按键亮度", Config.KEY_DARK, 0.05f, 0.4f, 0.01f, "%", tick)
@@ -354,7 +351,7 @@ internal fun WetypeGlassScreen(
             // ---- 高级 · 拼音行位置 ----
             wgGroup("高级 · 拼音行位置")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     WgSlider("微信下移", Config.COMPOSE_DY, 0f, 12f, 0.5f, "dp", tick)
                     WgSlider("豆包下移", Config.COMPOSE_DY_DOUBAO, -4f, 12f, 0.5f, "dp", tick)
                     WgSlider("候选栏水平偏移", Config.CAND_X, -20f, 40f, 1f, "dp", tick)
@@ -364,7 +361,7 @@ internal fun WetypeGlassScreen(
             // ---- 高级 · 玻璃质感 ----
             wgGroup("高级 · 玻璃质感")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     if (honorGlass) {
                         WgSlider("折射", Config.REFRACTION, 0f, 1f, 0.01f, "", tick)
                         WgSlider("厚度", Config.THICKNESS, 0f, 1f, 0.01f, "", tick)
@@ -379,7 +376,7 @@ internal fun WetypeGlassScreen(
             if (hasSearch) {
                 wgGroup("高级 · 场景")
                 item {
-                    Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                    Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                         WgSwitch(
                             "桌面搜索里铺满", "和搜索框外圈同色、不加圆角",
                             Config.SEARCH_FILL, bump,
@@ -397,7 +394,7 @@ internal fun WetypeGlassScreen(
                 // 间隙防贴脸（v1.11.33，布局规范 §3；v1.11.29 只补了
                 // 下方「恢复默认设置」卡，漏了这一对，两卡 0dp 贴合
                 // 同色相接、末行副标题看着像被压掉一半）
-                Card(Modifier.padding(horizontal = 12.dp).padding(top = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp).fillMaxWidth()) {
                     HelpRow(
                         title = "高级设置",
                         help = "背景、按键、拼音行位置、玻璃质感与场景",
@@ -411,7 +408,7 @@ internal fun WetypeGlassScreen(
             // ---- 恢复默认 ----
             item {
                 // 与上方「高级设置」卡同为无 SmallTitle 相邻卡，补 top=12 间隙防贴脸（v1.11.29，布局规范 §3）
-                Card(Modifier.padding(horizontal = 12.dp).padding(top = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp).fillMaxWidth()) {
                     SuperArrow(
                         title = "恢复默认设置",
                         onClick = { resetAsk = true },
@@ -455,6 +452,8 @@ private fun WgSwitch(
     enabled: Boolean = true,
     onValue: String = "1",
     offValue: String = "0",
+    // 状态值副标题（如「未安装」），与解释说明分开、保持直显。
+    status: String? = null,
 ) {
     val context = LocalContext.current
     val checked = WgSettingsStore.get(context, key) == onValue
@@ -462,19 +461,21 @@ private fun WgSwitch(
         WgSettingsStore.put(context, key, if (value) onValue else offValue)
         bump()
     }
-    // 规范第 5 节：解释性长副标题收进标题旁 ?。
-    if (summary != null && summary.length > 18) {
+    // 规范第 5 节：解释说明一律收进标题旁 ?，不设长度阈值；
+    // summary 为空（无解释）时走普通行，状态值仍直显。
+    if (summary != null) {
         HelpSwitchRow(
             title = title,
             help = summary,
             checked = checked,
             onCheckedChange = onChange,
+            summary = status,
             enabled = enabled,
         )
     } else {
         SuperSwitch(
             title = title,
-            summary = summary,
+            summary = status,
             checked = checked,
             onCheckedChange = onChange,
             enabled = enabled,

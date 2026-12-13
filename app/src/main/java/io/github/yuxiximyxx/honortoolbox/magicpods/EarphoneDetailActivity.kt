@@ -3,6 +3,7 @@ package io.github.yuxiximyxx.honortoolbox.magicpods
 
 import io.github.yuxiximyxx.honortoolbox.GlassDialog
 
+import io.github.yuxiximyxx.honortoolbox.HelpRow
 import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
 
 import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
@@ -708,9 +709,10 @@ class EarphoneDetailActivity : ComponentActivity() {
                             val value = features[id]
                             SwitchRow(
                                 name,
-                                if (value == null) "$desc（固件未回报）" else desc,
+                                desc + "\n开关状态以耳机回报为准；灰色表示当前固件未报该项能力。",
                                 checked = value == 1,
                                 enabled = connected,
+                                status = if (value == null) "固件未回报" else null,
                             ) { onFeature(id, value ?: 0) }
                             if (idx != FEATURES.lastIndex) Line()
                         }
@@ -724,22 +726,17 @@ class EarphoneDetailActivity : ComponentActivity() {
                     Column {
                         NavRow("均衡器", eqName(eq, profile.eqPresets)) { onNavigate(1) }
                         Line()
-                        NavRow("设备双连", "开关与已连接设备") { onNavigate(4) }
+                        NavRow("设备双连", "", help = "开关与已连接设备") { onNavigate(4) }
                         Line()
-                        NavRow("电量历史", if (battHistory.isBlank()) "暂无记录" else "最近 ${battHistory.split(';').size} 条") { onNavigate(7) }
+                        NavRow("电量历史", if (battHistory.isBlank()) "暂无记录" else "最近 ${battHistory.split(';').size} 条", help = "最多保留 40 条，同一分钟内相同电量不重复记录。") { onNavigate(7) }
                         Line()
-                        NavRow("关于耳机", "型号、固件、协议") { onNavigate(6) }
+                        NavRow("关于耳机", "", help = "型号、固件、协议") { onNavigate(6) }
                         Line()
-                        NavRow("耳机设置", "手势、佩戴检测、提示音、固件") { onNavigate(2) }
+                        NavRow("耳机设置", "", help = "手势、佩戴检测、提示音、固件") { onNavigate(2) }
                     }
                 }
             }
 
-            Text(
-                "开关状态以耳机回报为准；灰色表示当前固件未报该项能力。",
-                fontSize = 12.sp,
-                color = P.textTertiary,
-            )
         }
     }
 
@@ -814,15 +811,10 @@ class EarphoneDetailActivity : ComponentActivity() {
                                 if (i != customs.lastIndex) Line()
                             }
                             if (customs.isNotEmpty()) Line()
-                            NavRow("新建自定义预设", "在耳机内创建一个平坦曲线") { onCreateCustom() }
+                            NavRow("新建自定义预设", "", help = "在耳机内创建一个平坦曲线。自定义预设上限由耳机固件决定（当前机型 3 个）；点预设可编辑增益或删除，保存走 0x0418。") { onCreateCustom() }
                         }
                     }
                 }
-                Text(
-                    "自定义预设上限由耳机固件决定（当前机型 3 个）；点预设可编辑增益或删除，保存走 0x0418。",
-                    fontSize = 12.sp,
-                    color = P.textTertiary,
-                )
             }
         }
     }
@@ -887,12 +879,13 @@ class EarphoneDetailActivity : ComponentActivity() {
                         }
                     }
                 }
-                Text(
-                    "主按键=听歌时的点按；通话中=打电话时的按键。写入按「耳别+按键组+动作」精确定位，" +
-                        "整表回写后读回校验。功能 25 未在公开协议中定义，故不提供修改。",
-                    fontSize = 12.sp,
-                    color = P.textTertiary,
-                )
+                Card20(padding = 0.dp) {
+                    HelpRow(
+                        title = "耳机手势",
+                        help = "主按键=听歌时的点按；通话中=打电话时的按键。写入按「耳别+按键组+动作」精确定位，" +
+                            "整表回写后读回校验。功能 25 未在公开协议中定义，故不提供修改。",
+                    )
+                }
             }
         }
     }
@@ -1030,8 +1023,6 @@ class EarphoneDetailActivity : ComponentActivity() {
                         }
                     }
                 }
-                Text("最多保留 40 条，同一分钟内相同电量不重复记录。",
-                    fontSize = 12.sp, color = P.textTertiary)
             }
         }
     }
@@ -1101,7 +1092,7 @@ class EarphoneDetailActivity : ComponentActivity() {
                 NavRow("保存", "") { onSave() }
                 if (!isNew) {
                     Line()
-                    NavRow("删除这个预设", "删除后不可恢复") { onDelete() }
+                    NavRow("删除这个预设", "", help = "删除后不可恢复") { onDelete() }
                 }
             }
         }
@@ -1132,7 +1123,7 @@ class EarphoneDetailActivity : ComponentActivity() {
             Card20(padding = 0.dp) {
                 SwitchRow(
                     title = "设备双连",
-                    subtitle = "开启后可与两台设备同时连接，实现便捷切换",
+                    subtitle = "开启后可与两台设备同时连接，实现便捷切换。列表来自耳机自身（0x8112）；「设备双连」开关走 0x0403 功能位 0x11。",
                     checked = dualOn,
                     enabled = connected,
                     onClick = { onToggleDual() },
@@ -1187,11 +1178,6 @@ class EarphoneDetailActivity : ComponentActivity() {
                     }
                 }
             }
-            Text(
-                "列表来自耳机自身（0x8112）；「设备双连」开关走 0x0403 功能位 0x11。",
-                fontSize = 12.sp,
-                color = P.textTertiary,
-            )
         }
     }
 
@@ -1259,9 +1245,9 @@ class EarphoneDetailActivity : ComponentActivity() {
                             if (wear != null) onFeature(0x04, wear)
                         }
                         Line()
-                        NavRow("耳机手势", "设置点按和滑动") { onNavigate(3) }
+                        NavRow("耳机手势", "", help = "设置点按和滑动") { onNavigate(3) }
                         Line()
-                        NavRow("设备双连", "开关与已连接设备") { onNavigate(4) }
+                        NavRow("设备双连", "", help = "开关与已连接设备") { onNavigate(4) }
                         Line()
                         NavRow(
                             "个性化降噪",
@@ -1276,14 +1262,20 @@ class EarphoneDetailActivity : ComponentActivity() {
                             "贴合度检测",
                             when {
                                 !fitSupported -> "本固件不支持该功能"
-                                fitRaw.isEmpty() -> "检测左右耳佩戴贴合度"
+                                fitRaw.isEmpty() -> ""
                                 else -> fitRaw
+                            },
+                            help = if (fitSupported && fitRaw.isEmpty()) {
+                                "检测左右耳佩戴贴合度"
+                            } else {
+                                null
                             },
                         ) { if (fitSupported) onFit() }
                         Line()
                         NavRow(
                             "查找耳机",
-                            if (ringing) "正在响铃，点击停止" else "让两只耳机响铃",
+                            if (ringing) "正在响铃，点击停止" else "",
+                            help = if (ringing) null else "让两只耳机响铃",
                         ) { onFind() }
                     }
                 }
@@ -1427,22 +1419,26 @@ class EarphoneDetailActivity : ComponentActivity() {
         subtitle: String,
         checked: Boolean,
         enabled: Boolean,
+        // 状态值副标题（如「固件未回报」），与解释说明分开、保持直显。
+        status: String? = null,
         onClick: () -> Unit,
     ) {
         // MIUIX 开关行（整行点按与开关拨动都走同一个 onClick，行为与旧 SwitchRow 一致）
-        // 规范第 5 节：解释性长副标题收进标题旁 ?。
-        if (subtitle.length > 18) {
+        // 规范第 5 节：解释说明一律收进标题旁 ?，不设长度阈值；
+        // subtitle 为空（无解释）时走普通行，状态值仍直显。
+        if (subtitle.isNotEmpty()) {
             HelpSwitchRow(
                 title = title,
                 help = subtitle,
                 checked = checked,
                 onCheckedChange = { onClick() },
+                summary = status,
                 enabled = enabled,
             )
         } else {
             SuperSwitch(
                 title = title,
-                summary = subtitle.takeIf { it.isNotEmpty() },
+                summary = status,
                 checked = checked,
                 onCheckedChange = { onClick() },
                 enabled = enabled,
@@ -1451,13 +1447,30 @@ class EarphoneDetailActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun NavRow(title: String, subtitle: String, onClick: () -> Unit) {
-        // MIUIX 导航行（标题 + 摘要 + 箭头）
-        SuperArrow(
-            title = title,
-            summary = subtitle.takeIf { it.isNotEmpty() },
-            onClick = onClick,
-        )
+    private fun NavRow(
+        title: String,
+        subtitle: String,
+        // 解释说明进标题旁 ?（规范第 5 节）；subtitle 只留状态值。
+        help: String? = null,
+        onClick: () -> Unit,
+    ) {
+        if (help != null) {
+            HelpRow(
+                title = title,
+                help = help,
+                summary = subtitle.takeIf { it.isNotEmpty() },
+                onClick = onClick,
+            ) {
+                Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            }
+        } else {
+            // MIUIX 导航行（标题 + 状态值摘要 + 箭头）
+            SuperArrow(
+                title = title,
+                summary = subtitle.takeIf { it.isNotEmpty() },
+                onClick = onClick,
+            )
+        }
     }
 
     // ── 数据 ───────────────────────────────────────────────

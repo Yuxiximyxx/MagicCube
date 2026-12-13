@@ -162,7 +162,7 @@ fun CustomFoldersScreen(
         },
     ) {
         item {
-            Card(Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp).fillMaxWidth()) {
+            Card(Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp).fillMaxWidth()) {
                 HelpRow(
                     title = "文件夹排序",
                     help = "调整文件夹顺序与每个文件夹内应用的顺序",
@@ -172,10 +172,24 @@ fun CustomFoldersScreen(
                 }
             }
         }
-        item { SectionTitle("我的分类 · 在资源库中长按文件夹可拖动排序") }
+        item {
+            Column {
+                SectionTitle("我的分类")
+                Card(
+                    Modifier.padding(horizontal = 16.dp)
+                        .padding(bottom = 12.dp)
+                        .fillMaxWidth(),
+                ) {
+                    HelpRow(
+                        title = "排序说明",
+                        help = "在资源库中长按文件夹可拖动排序",
+                    )
+                }
+            }
+        }
         if (cfg.customFolders.isEmpty()) {
             item {
-                Card(Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp, vertical = 3.dp).fillMaxWidth()) {
                     Text(
                         "还没有新建分类",
                         modifier = Modifier.padding(16.dp),
@@ -186,7 +200,7 @@ fun CustomFoldersScreen(
             }
         } else {
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     cfg.customFolders.forEach { f ->
                         val pkgs = cfg.mapping.filterValues { it == f.id }.keys.sorted()
                         SuperArrow(
@@ -205,16 +219,22 @@ fun CustomFoldersScreen(
                 onClick = { creating = true },
                 enabled = !full,
                 colors = ButtonDefaults.textButtonColorsPrimary(),
-                modifier = Modifier.padding(horizontal = 12.dp).padding(top = 16.dp).fillMaxWidth(),
+                modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp).fillMaxWidth(),
             )
         }
         item {
-            Text(
-                "新建的分类会出现在资源库里，和系统分类文件夹一样显示。\n没有应用的分类不会显示。\n删除分类后，里面的应用回到原来的系统分类。\n最多 ${Const.CUSTOM_FOLDER_LIMIT} 个。修改后若资源库未刷新，请重启作用域。",
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                style = MiuixTheme.textStyles.footnote1,
-            )
+            Card(
+                Modifier.padding(horizontal = 16.dp).padding(top = 12.dp).fillMaxWidth(),
+            ) {
+                HelpRow(
+                    title = "说明",
+                    help = "新建的分类会出现在资源库里，和系统分类文件夹一样显示。\n" +
+                        "没有应用的分类不会显示。\n" +
+                        "删除分类后，里面的应用回到原来的系统分类。\n" +
+                        "最多 ${Const.CUSTOM_FOLDER_LIMIT} 个。" +
+                        "修改后若资源库未刷新，请重启作用域。",
+                )
+            }
         }
     }
 }
@@ -294,7 +314,7 @@ fun FolderDetailScreen(
         },
     ) {
         item {
-            Card(Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp).fillMaxWidth()) {
+            Card(Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp).fillMaxWidth()) {
                 SuperArrow(
                     title = "重命名",
                     endActions = {
@@ -310,7 +330,21 @@ fun FolderDetailScreen(
             }
         }
         item { AppSearchField(query) { query = it } }
-        item { SectionTitle("已加入 $count 个 · 勾选即移入本分类") }
+        item {
+            Column {
+                SectionTitle("已加入 $count 个")
+                Card(
+                    Modifier.padding(horizontal = 16.dp)
+                        .padding(bottom = 9.dp)
+                        .fillMaxWidth(),
+                ) {
+                    HelpRow(
+                        title = "勾选说明",
+                        help = "勾选即移入本分类",
+                    )
+                }
+            }
+        }
         val list = apps
         if (list == null) {
             item { LoadingHint() }
@@ -331,7 +365,7 @@ fun FolderDetailScreen(
                         c.copy(mapping = m, hidden = c.hidden)
                     }
                 }
-                Card(Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp, vertical = 3.dp).fillMaxWidth()) {
                     BasicComponent(
                         title = app.label,
                         summary = summary + if (app.pkg in cfg.hidden) " · 已隐藏" else "",
@@ -347,7 +381,7 @@ fun FolderDetailScreen(
                 text = "删除分类",
                 onClick = { deleting = true },
                 colors = ButtonDefaults.textButtonColors(),
-                modifier = Modifier.padding(horizontal = 12.dp).padding(top = 16.dp).fillMaxWidth(),
+                modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp).fillMaxWidth(),
             )
         }
     }

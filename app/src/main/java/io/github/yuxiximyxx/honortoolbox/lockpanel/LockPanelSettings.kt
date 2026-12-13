@@ -4,6 +4,7 @@ import io.github.yuxiximyxx.honortoolbox.GlassToast
 
 import io.github.yuxiximyxx.honortoolbox.HelpIcon
 
+import io.github.yuxiximyxx.honortoolbox.HelpRow
 import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
 
 import io.github.yuxiximyxx.honortoolbox.GlassDialog
@@ -68,7 +69,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -293,31 +293,25 @@ private fun LpHomePage(
                     text = "面板可用性",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
-                Text(
-                    "控制面板能不能被划出",
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
-                )
                 Card(modifier = Modifier.fillMaxWidth()) {
                     val mode = Cfg.readStr(context, Cfg.K_PANEL, Cfg.MODE_FOLLOW)
                     LpOptionRow(
                         title = "跟随系统",
-                        summary = "原厂默认是什么样就是什么样",
+                        help = "控制面板能不能被划出，跟随系统即原厂默认是什么样就是什么样",
                         selected = mode == Cfg.MODE_FOLLOW,
                         enabled = master,
                         onClick = { Cfg.writeStr(context, Cfg.K_PANEL, Cfg.MODE_FOLLOW); bump() },
                     )
                     LpOptionRow(
                         title = "强制允许",
-                        summary = "能划出来，荣耀 Magic7 系列或更早机型默认设置",
+                        help = "能划出来，荣耀 Magic7 系列或更早机型默认设置",
                         selected = mode == Cfg.MODE_ON,
                         enabled = master,
                         onClick = { Cfg.writeStr(context, Cfg.K_PANEL, Cfg.MODE_ON); bump() },
                     )
                     LpOptionRow(
                         title = "强制禁止",
-                        summary = "划不出来，荣耀 Magic8 系列或更新机型默认设置",
+                        help = "划不出来，荣耀 Magic8 系列或更新机型默认设置",
                         selected = mode == Cfg.MODE_OFF,
                         enabled = master,
                         onClick = { Cfg.writeStr(context, Cfg.K_PANEL, Cfg.MODE_OFF); bump() },
@@ -326,9 +320,9 @@ private fun LpHomePage(
 
                 Spacer(Modifier.height(16.dp))
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    HelpSwitchRow(
                         title = "隐藏「换壁纸 / 开启杂志锁屏」文字",
-                        summary = "锁屏上划后只保留图标",
+                        help = "锁屏上划后只保留图标",
                         checked = Cfg.read(context, Cfg.K_HIDE_STYLE),
                         onCheckedChange = { Cfg.write(context, Cfg.K_HIDE_STYLE, it); bump() },
                         enabled = master,
@@ -339,12 +333,13 @@ private fun LpHomePage(
                     text = "快捷槽位",
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
-                Text(
-                    "可以分别自定义每个槽位的点击动作与显示图标，二者相互独立配置。默认均为系统原厂行为。",
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
-                )
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    HelpRow(
+                        title = "槽位说明",
+                        help = "可以分别自定义每个槽位的点击动作与显示图标，二者相互独立配置。默认均为系统原厂行为。",
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
                 Card(modifier = Modifier.fillMaxWidth()) {
                     for (i in 0 until 5) {
                         LpSlotRow(
@@ -365,12 +360,13 @@ private fun LpHomePage(
             }
 
             Spacer(Modifier.height(16.dp))
-            Text(
-                "修改即时生效，不需要重启，回锁屏划一下就能看到效果。如需重启系统界面，用魔方首页的「重启系统界面」。\n" +
-                    "原独立版 LockPanel 的配置不迁移，这里是按原默认值重新播种的一份；装好本版后请停用独立版，避免双重 hook。",
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
+            Card(modifier = Modifier.fillMaxWidth()) {
+                HelpRow(
+                    title = "生效与迁移说明",
+                    help = "修改即时生效，不需要重启，回锁屏划一下就能看到效果。如需重启系统界面，用魔方首页的「重启系统界面」。\n" +
+                        "原独立版 LockPanel 的配置不迁移，这里是按原默认值重新播种的一份；装好本版后请停用独立版，避免双重 hook。",
+                )
+            }
             Spacer(Modifier.height(24.dp + bottomInset))
         }
     }
@@ -504,7 +500,7 @@ private fun LpSlotPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 LpOptionRow(
                     title = "默认（原厂：${LP_DEFAULT_SLOT_NAMES[slot]}）",
-                    summary = "恢复该槽位原本的锁屏快捷动作",
+                    help = "恢复该槽位原本的锁屏快捷动作",
                     selected = current.isEmpty(),
                     onClick = { setAction("") },
                 )
@@ -516,43 +512,43 @@ private fun LpSlotPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 LpOptionRow(
                     title = "手电筒",
-                    summary = "原地开关手电筒",
+                    help = "原地开关手电筒",
                     selected = current == Cfg.ACT_FLASHLIGHT,
                     onClick = { setAction(Cfg.ACT_FLASHLIGHT) },
                 )
                 LpOptionRow(
                     title = "相机",
-                    summary = "免解锁直接打开相机，效果和右下角那个按钮相同",
+                    help = "免解锁直接打开相机，效果和右下角那个按钮相同",
                     selected = current == Cfg.ACT_CAMERA,
                     onClick = { setAction(Cfg.ACT_CAMERA) },
                 )
                 LpOptionRow(
                     title = "录音机",
-                    summary = "免解锁直接打开录音机",
+                    help = "免解锁直接打开录音机",
                     selected = current == Cfg.ACT_RECORDER,
                     onClick = { setAction(Cfg.ACT_RECORDER) },
                 )
                 LpOptionRow(
                     title = "计算器",
-                    summary = "免解锁直接打开计算器",
+                    help = "免解锁直接打开计算器",
                     selected = current == Cfg.ACT_CALCULATOR,
                     onClick = { setAction(Cfg.ACT_CALCULATOR) },
                 )
                 LpOptionRow(
                     title = "时钟",
-                    summary = "免解锁直接打开时钟",
+                    help = "免解锁直接打开时钟",
                     selected = current == Cfg.ACT_CLOCK,
                     onClick = { setAction(Cfg.ACT_CLOCK) },
                 )
                 LpOptionRow(
                     title = "扫描",
-                    summary = "免解锁直接打开智能识物 / 扫一扫",
+                    help = "免解锁直接打开智能识物 / 扫一扫",
                     selected = current == Cfg.ACT_SCANNER,
                     onClick = { setAction(Cfg.ACT_SCANNER) },
                 )
             }
             SectionTitle(
-                text = "需要解锁的动作，若已解锁则直达",
+                text = "需要解锁的动作",
                 insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
             )
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -560,20 +556,22 @@ private fun LpSlotPage(
                 val isAct = current.startsWith(Cfg.PREFIX_ACT)
                 LpOptionRow(
                     title = "启动应用…",
-                    summary = if (isApp) {
-                        "当前：" + Cfg.actionLabel(current, LP_DEFAULT_SLOT_NAMES[slot]) + "（点击锁屏弹出解锁认证）"
+                    help = "从已安装应用中选择，锁屏点击时弹出密码或指纹认证；若已解锁则直达",
+                    state = if (isApp) {
+                        "当前：" + Cfg.actionLabel(current, LP_DEFAULT_SLOT_NAMES[slot])
                     } else {
-                        "从已安装应用中选择，锁屏点击时弹出密码或指纹认证"
+                        null
                     },
                     selected = isApp,
                     onClick = onOpenApps,
                 )
                 LpOptionRow(
                     title = "指定 Activity…",
-                    summary = if (isAct) {
-                        "当前：" + Cfg.actionLabel(current, LP_DEFAULT_SLOT_NAMES[slot]) + "（点击锁屏弹出解锁认证）"
+                    help = "手动输入包名与类名，锁屏点击时弹出密码或指纹认证；若已解锁则直达",
+                    state = if (isAct) {
+                        "当前：" + Cfg.actionLabel(current, LP_DEFAULT_SLOT_NAMES[slot])
                     } else {
-                        "手动输入包名与类名，锁屏点击时弹出密码或指纹认证"
+                        null
                     },
                     selected = isAct,
                     onClick = onOpenAct,
@@ -620,7 +618,8 @@ private fun LpIconPage(
                 LpIconRow(
                     name = null,
                     title = "默认（原厂图标）",
-                    summary = "恢复这个槽位本来的样子",
+                    summary = null,
+                    help = "恢复这个槽位本来的样子",
                     selected = current.isEmpty(),
                     onClick = {
                         Cfg.writeStr(context, Cfg.ICON_KEYS[slot], "")
@@ -648,8 +647,9 @@ private fun LpIconPage(
 private fun LpIconRow(
     name: String?,
     title: String,
-    summary: String,
+    summary: String?,
     selected: Boolean,
+    help: String? = null,
     onClick: () -> Unit,
 ) {
     val preview = rememberLpIconBitmap(name)
@@ -672,12 +672,19 @@ private fun LpIconRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp)
-            Text(
-                summary,
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, fontSize = 15.sp)
+                if (!help.isNullOrEmpty()) {
+                    HelpIcon(title = title, body = help)
+                }
+            }
+            if (!summary.isNullOrEmpty()) {
+                Text(
+                    summary,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
         }
         if (selected) {
             Text(
@@ -850,13 +857,18 @@ private fun LpActPage(
     }
 }
 
-/** 单选行（面板模式与动作列表共用）：标题 + 说明 + 选中勾。 */
+/**
+ * 单选行（面板模式与动作列表共用）：标题 + 选中勾。
+ * 规范第 5 节：[help] 是解释说明、无条件收进标题旁 ?；
+ * 副标题只留状态值 [state]（如「当前：X」，可空）。
+ */
 @Composable
 private fun LpOptionRow(
     title: String,
-    summary: String?,
+    help: String?,
     selected: Boolean,
     enabled: Boolean = true,
+    state: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -873,14 +885,13 @@ private fun LpOptionRow(
                     fontSize = 15.sp,
                     color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                 )
-                // 规范第 5 节：长说明收进 ?，副标题只留状态半句。
-                if (!summary.isNullOrEmpty() && summary.length > 18) {
-                    HelpIcon(title = title, body = summary)
+                if (!help.isNullOrEmpty()) {
+                    HelpIcon(title = title, body = help)
                 }
             }
-            if (!summary.isNullOrEmpty()) {
+            if (!state.isNullOrEmpty()) {
                 Text(
-                    if (summary.length > 18) summary.substringBefore("，") else summary,
+                    state,
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )

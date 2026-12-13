@@ -3,6 +3,7 @@ package io.github.yuxiximyxx.honortoolbox.nighticon
 import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.SubpageTopBar
 
+import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
 import androidx.compose.foundation.background
@@ -41,7 +42,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -107,9 +107,10 @@ internal fun NightIconScreen(
                     .padding(bottom = 24.dp + bottomInset),
             ) {
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    HelpSwitchRow(
                         title = stringResource(R.string.ni_switch_enabled),
-                        summary = stringResource(R.string.ni_switch_summary),
+                        help = stringResource(R.string.ni_switch_summary) +
+                            "\n需要重启桌面时，回魔方首页，在「重启作用域」里点「重启桌面」。",
                         checked = state.enabled,
                         onCheckedChange = onEnabledChange,
                     )
@@ -180,12 +181,6 @@ internal fun NightIconScreen(
                         fontWeight = FontWeight.Medium,
                     )
                 }
-                Text(
-                    text = "需要重启桌面时，回魔方首页，在「重启作用域」里点「重启桌面」。",
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(start = 4.dp, top = 12.dp, end = 4.dp),
-                )
             }
         }
     }

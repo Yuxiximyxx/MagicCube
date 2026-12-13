@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 
 import io.github.yuxiximyxx.honortoolbox.LazyCapsuleRow
 
+import io.github.yuxiximyxx.honortoolbox.HelpRow
 import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
@@ -36,7 +37,6 @@ import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.LocalLpBottomInset
 import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.MiuixPage
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -233,13 +233,11 @@ private fun ShuqiPureScreen(
             @Suppress("UNUSED_EXPRESSION") tick
             if (section == ShuqiSection.Ads) {
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    Text(
-                        "给书旗小说去广告、精简界面并跟随系统日夜模式。改开关经直供通道同步给书旗进程，最迟 3 秒生效、不用强停书旗。" +
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    HelpRow(
+                        title = "书旗去广告",
+                        help = "给书旗小说去广告、精简界面并跟随系统日夜模式。改开关经直供通道同步给书旗进程，最迟 3 秒生效、不用强停书旗。" +
                             "装好本版后请停用独立版 ShuqiPure，避免双重 hook；独立版的开关设置不会迁移过来，需要在本页重设。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
                     )
                 }
             }
@@ -248,7 +246,7 @@ private fun ShuqiPureScreen(
             if (section == ShuqiSection.Ads) {
             item { SectionTitle("去广告") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Column {
                         for (item in AD_ITEMS) PureSwitch(item, bump)
                     }
@@ -259,7 +257,7 @@ private fun ShuqiPureScreen(
             if (section == ShuqiSection.Clean) {
             item { SectionTitle("跟随系统") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Column {
                         for (item in FOLLOW_ITEMS) PureSwitch(item, bump)
                     }
@@ -268,7 +266,7 @@ private fun ShuqiPureScreen(
 
             item { SectionTitle("界面精简") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Column {
                         for (item in CLEAN_ITEMS) PureSwitch(item, bump)
                     }
@@ -277,14 +275,14 @@ private fun ShuqiPureScreen(
 
             item { SectionTitle("启动") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     StartupTabRows(bump)
                 }
             }
 
             item { SectionTitle("底栏页签隐藏") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Column {
                         for (item in TAB_HIDE_ITEMS) PureSwitch(item, bump)
                     }
@@ -295,30 +293,31 @@ private fun ShuqiPureScreen(
             if (section == ShuqiSection.Ads) {
             item { SectionTitle("状态") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Text(
                         "书旗小说：" + (shuqiVersion?.let {
                             "$it（适配 $ADAPTED_VERSION）"
-                        } ?: "未安装") +
-                            "\n会员解锁不在本功能范围内（HookVip 在管），两边作用域都勾书旗、互不冲突。",
+                        } ?: "未安装"),
                         modifier = Modifier.padding(16.dp),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         style = MiuixTheme.textStyles.body2,
+                    )
+                    HelpRow(
+                        title = "会员解锁",
+                        help = "会员解锁不在本功能范围内（HookVip 在管），两边作用域都勾书旗、互不冲突。",
                     )
                 }
             }
 
             item { SectionTitle("使用说明") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    Text(
-                        "1. 在 LSPosed 里给魔方勾选作用域「书旗小说」（本版新增）；\n" +
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    HelpRow(
+                        title = "使用说明",
+                        help = "1. 在 LSPosed 里给魔方勾选作用域「书旗小说」（本版新增）；\n" +
                             "2. 强停一次书旗，让 hook 进进程（或用本页右上角按钮重启书旗）；\n" +
                             "3. 之后改开关不用再强停，最迟 3 秒在下个决策点生效。\n" +
                             "书旗升级新版后个别 hook 可能漂移失效，看 LSPosed 日志里 [ShuqiPure] 哪条 FAILED 即知，不影响其他功能。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
                     )
                 }
             }
@@ -374,11 +373,9 @@ private fun StartupTabRows(bump: () -> Unit) {
                 }
             }
         }
-        Text(
-            "冷启动书旗后落在所选页签（默认书架）；只在进程冷启首次进主界面时生效，热启不抢当前页",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            style = MiuixTheme.textStyles.body2,
+        HelpRow(
+            title = "启动页",
+            help = "冷启动书旗后落在所选页签（默认书架）；只在进程冷启首次进主界面时生效，热启不抢当前页",
         )
     }
 }
@@ -392,20 +389,11 @@ private fun PureSwitch(item: SwitchItem, bump: () -> Unit) {
         ShuqiConfig.write(context, item.key, value)
         bump()
     }
-    // 规范第 5 节：解释性长副标题收进标题旁 ?，副标题只留状态值。
-    if (item.summary.length > 18) {
-        HelpSwitchRow(
-            title = item.title,
-            help = item.summary,
-            checked = checked,
-            onCheckedChange = onChange,
-        )
-    } else {
-        SuperSwitch(
-            title = item.title,
-            summary = item.summary,
-            checked = checked,
-            onCheckedChange = onChange,
-        )
-    }
+    // 规范第 5 节：解释说明一律收进标题旁 ?，不设长度阈值。
+    HelpSwitchRow(
+        title = item.title,
+        help = item.summary,
+        checked = checked,
+        onCheckedChange = onChange,
+    )
 }

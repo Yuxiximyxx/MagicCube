@@ -82,6 +82,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -2321,11 +2322,10 @@ private fun HomeScreen(
 
                 Spacer(Modifier.height(20.dp))
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        "从旧模块换过来？装上魔方后，请在 LSPosed 里停用或卸载原来的同名模块，避免同一功能被挂两遍。",
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    HelpRow(
+                        title = "从旧模块换过来？",
+                        help = "装上魔方后，请在 LSPosed 里停用或卸载原来的同名模块，" +
+                            "避免同一功能被挂两遍。",
                     )
                 }
             }
@@ -2477,33 +2477,22 @@ private fun openLsposedManager(context: Context) {
     }
 }
 
-/** 首页重启区的一行：点行直接执行，行尾一个重启图标示意可点。 */
+/**
+ * 首页重启区的一行：点行直接执行，行尾一个重启图标示意
+ * 可点；解释说明无条件收进标题旁 ?（规范第 5 节，不再
+ * 按长度阈值决定）。
+ */
 @Composable
 private fun RestartRow(
     title: String,
     summary: String,
     onClick: () -> Unit,
 ) {
-    if (summary.length > 18) {
-        HelpRow(title = title, help = summary, onClick = onClick) {
-            Icon(
-                imageVector = MiuixIcons.Refresh,
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.primary,
-            )
-        }
-    } else {
-        BasicComponent(
-            title = title,
-            summary = summary,
-            onClick = onClick,
-            endActions = {
-                Icon(
-                    imageVector = MiuixIcons.Refresh,
-                    contentDescription = null,
-                    tint = MiuixTheme.colorScheme.primary,
-                )
-            },
+    HelpRow(title = title, help = summary, onClick = onClick) {
+        Icon(
+            imageVector = MiuixIcons.Refresh,
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.primary,
         )
     }
 }
@@ -2690,14 +2679,14 @@ private fun ScopeRestartScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
             ),
         ) {
             item {
-                Text(
-                    "勾选要重启的宿主进程，改完设置的的功能靠重启对应宿主生效。" +
-                        "系统界面走令牌重启、桌面有令牌兜底，其余宿主走 root 强停；" +
-                        "没有 root 的宿主会执行失败，请到系统设置里手动强停。",
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                Card(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    HelpRow(
+                        title = "重启说明",
+                        help = "勾选要重启的宿主进程，改完设置的功能靠重启对应宿主生效。" +
+                            "系统界面走令牌重启、桌面有令牌兜底，其余宿主走 root 强停；" +
+                            "没有 root 的宿主会执行失败，请到系统设置里手动强停。",
+                    )
+                }
             }
             visibleGroups.forEachIndexed { groupIndex, group ->
                 item(key = "group-$groupIndex") {
@@ -2706,7 +2695,7 @@ private fun ScopeRestartScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                             text = group.title,
                             insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                         )
-                        Card(modifier = Modifier.padding(horizontal = 12.dp)) {
+                        Card(modifier = Modifier.padding(horizontal = 16.dp)) {
                             Column {
                                 val gKeys = groupKeys(groupIndex)
                                 val groupAll = gKeys.isNotEmpty() && gKeys.all { it in checked }
@@ -2783,7 +2772,7 @@ private fun ScopeRestartScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                 }
             }
             item(key = "actions") {
-                Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Spacer(Modifier.height(20.dp))
                     Row(modifier = Modifier.fillMaxWidth()) {
                         TextButton(
@@ -2939,7 +2928,7 @@ private fun SystemScreen(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     FeatureRow(
                         title = "通知中心主题",
-                        summary = "在通知中心顶部渲染锁屏主题样式，也可隐藏运营商文字",
+                        help = "在通知中心顶部渲染锁屏主题样式，也可隐藏运营商文字",
                         checked = state.shadeclockEnabled,
                         onCheckedChange = onToggleShade,
                         onClick = onOpenShade,
@@ -2973,16 +2962,18 @@ private fun SystemScreen(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     FeatureRow(
                         title = "图标日夜切换",
-                        summary = "桌面图标随系统日夜模式在两套主题之间切换",
+                        help = "桌面图标随系统日夜模式在两套主题之间切换",
                         checked = state.nighticonEnabled,
                         onCheckedChange = onToggleNightIcon,
                         onClick = onOpenNightIcon,
                     )
-                    SuperArrow(
+                    HelpRow(
                         title = "资源库增强",
-                        summary = "隐藏应用、分类、排序与手势",
+                        help = "隐藏应用、分类、排序与手势",
                         onClick = onOpenLibraryPlus,
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                 }
 
                 SectionTitle(
@@ -2993,11 +2984,13 @@ private fun SystemScreen(
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    HelpRow(
                         title = "荣耀搜索",
-                        summary = "净化、搜索范围、搜索引擎、应用别名",
+                        help = "净化、搜索范围、搜索引擎、应用别名",
                         onClick = onOpenHonorSearch,
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                 }
 
                 SectionTitle(
@@ -3010,14 +3003,15 @@ private fun SystemScreen(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     FeatureRow(
                         title = "快服务手势改向",
-                        summary = state.quickgestureSummary,
+                        help = "把底角斜滑手势改成打开自选应用",
+                        summary = state.quickgestureStatus,
                         checked = state.quickgestureEnabled,
                         onCheckedChange = onToggleQuickGesture,
                         onClick = onOpenQuickGesture,
                     )
                     FeatureRow(
                         title = "长按导航条唤醒",
-                        summary = "把长按导航条唤醒 YOYO 改成打开自选应用",
+                        help = "把长按导航条唤醒 YOYO 改成打开自选应用",
                         checked = state.navwakeEnabled,
                         onCheckedChange = onToggleNavWake,
                         onClick = onOpenNavWake,
@@ -3042,16 +3036,20 @@ private fun SystemScreen(
                         checked = state.deviceCenterBackEnabled,
                         onCheckedChange = onToggleDeviceCenterBack,
                     )
-                    SuperArrow(
+                    HelpRow(
                         title = "OPPO Enco Free4",
-                        summary = "电量、降噪、EQ、手势与固件",
+                        help = "电量、降噪、EQ、手势与固件",
                         onClick = onOpenEarphone,
-                    )
-                    SuperArrow(
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                    HelpRow(
                         title = "索尼 WH-1000XM4",
-                        summary = "电量、降噪、EQ 与固件",
+                        help = "电量、降噪、EQ 与固件",
                         onClick = onOpenXm4,
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                 }
 
                 if (syncHint != null) {
@@ -3129,16 +3127,20 @@ private fun AppsScreen(
                     ) {
                         Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     }
-                    SuperArrow(
+                    HelpRow(
                         title = "小黑盒去广告与过滤",
-                        summary = "广告过滤、发帖/评论过滤、信息流",
+                        help = "广告过滤、发帖/评论过滤、信息流",
                         onClick = onOpenHeyboxAds,
-                    )
-                    SuperArrow(
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                    HelpRow(
                         title = "书旗去广告",
-                        summary = "开屏、阅读插页/横幅、书架横幅",
+                        help = "开屏、阅读插页/横幅、书架横幅",
                         onClick = onOpenShuqiAds,
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                     HelpRow(
                         title = "QQ阅读夜间解锁",
                         help = "夜间换预置主题/自定义背景/装扮主题不退出夜间",
@@ -3156,31 +3158,41 @@ private fun AppsScreen(
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    HelpRow(
                         title = "掌盟沉浸",
-                        summary = "掌上英雄联盟 · 透明沉浸",
+                        help = "掌上英雄联盟 · 透明沉浸",
                         onClick = onOpenPalmImmersive,
-                    )
-                    SuperArrow(
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                    HelpRow(
                         title = "小黑盒界面精简",
-                        summary = "搜索页/帖子详情/游戏库精简、红点",
+                        help = "搜索页/帖子详情/游戏库精简、红点",
                         onClick = onOpenHeyboxClean,
-                    )
-                    SuperArrow(
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                    HelpRow(
                         title = "书旗界面精简",
-                        summary = "隐藏页签、跟随系统日夜、底栏页签",
+                        help = "隐藏页签、跟随系统日夜、底栏页签",
                         onClick = onOpenShuqiClean,
-                    )
-                    SuperArrow(
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                    HelpRow(
                         title = "QQ阅读沉浸",
-                        summary = "QQ阅读 · 全局导航条透明沉浸",
+                        help = "QQ阅读 · 全局导航条透明沉浸",
                         onClick = onOpenQqImmersive,
-                    )
-                    SuperArrow(
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                    HelpRow(
                         title = "输入法玻璃",
-                        summary = "微信/豆包输入法 · 液态玻璃键盘",
+                        help = "微信/豆包输入法 · 液态玻璃键盘",
                         onClick = onOpenWetypeGlass,
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                 }
 
                 SectionTitle(
@@ -3191,11 +3203,13 @@ private fun AppsScreen(
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    HelpRow(
                         title = "内联填充",
-                        summary = "密码建议进输入法候选栏",
+                        help = "密码建议进输入法候选栏",
                         onClick = onOpenInlineFill,
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                 }
 
                 SectionTitle(
@@ -3206,16 +3220,20 @@ private fun AppsScreen(
                     insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    HelpRow(
                         title = "小黑盒浏览增强",
-                        summary = "解除复制、评论交互、网页重定向",
+                        help = "解除复制、评论交互、网页重定向",
                         onClick = onOpenHeyboxBrowse,
-                    )
-                    SuperArrow(
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                    HelpRow(
                         title = "小黑盒媒体与自动化",
-                        summary = "截图、视频下载、每日任务、动态推送",
+                        help = "截图、视频下载、每日任务、动态推送",
                         onClick = onOpenHeyboxMedia,
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                     HelpRow(
                         title = "小星自动记账",
                         help = "微信 / 支付宝：付款通知与账单页识别，经小星官方 Scheme 入账",
@@ -3229,11 +3247,10 @@ private fun AppsScreen(
                         .fillMaxWidth()
                         .padding(top = 12.dp),
                 ) {
-                    Text(
-                        "这一页放的不是荣耀系统的应用——给某个第三方应用做的增强都收在这里，以后同类模块继续往这页加。",
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    HelpRow(
+                        title = "说明",
+                        help = "这一页放的不是荣耀系统的应用——给某个第三方应用做的增强" +
+                            "都收在这里，以后同类模块继续往这页加。",
                     )
                 }
             }
@@ -3280,15 +3297,11 @@ private fun SettingsScreen(
                     insideMargin = PaddingValues(start = 4.dp),
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    BasicComponent(
+                    HelpSwitchRow(
                         title = "悬浮底栏",
-                        summary = "关掉后底栏贴在屏幕底部、不再悬浮",
-                        endActions = {
-                            Switch(
-                                checked = floatingBar,
-                                onCheckedChange = onFloatingBarChange,
-                            )
-                        },
+                        help = "关掉后底栏贴在屏幕底部、不再悬浮",
+                        checked = floatingBar,
+                        onCheckedChange = onFloatingBarChange,
                     )
                     HelpSwitchRow(
                         title = "玻璃质感",
@@ -3393,72 +3406,68 @@ private fun forceStopServiceCenter(context: Context, scope: CoroutineScope) {
 
 /**
  * 功能行：点行进该功能的设置子页，行尾开关是总开关。
- * 解释性长副标题收进标题旁 ?（规范第 5 节），短副标题
- * 原样保留；? 点按只开说明、不进子页也不拨开关。
+ * 解释说明无条件收进标题旁 ?（规范第 5 节，不再按长度
+ * 阈值决定），[summary] 只留状态值（可空，如快服务改向
+ * 已配置的左右目标）；? 点按只开说明、不进子页也不拨
+ * 开关。
  */
 @Composable
 private fun FeatureRow(
     title: String,
-    summary: String,
+    help: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     onClick: () -> Unit,
+    summary: String? = null,
 ) {
-    if (summary.length > 18) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick,
-                )
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
                     fontSize = 16.sp,
                     color = MiuixTheme.colorScheme.onSurface,
                 )
-                HelpIcon(title = title, body = summary)
+                HelpIcon(title = title, body = help)
             }
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-            )
-        }
-    } else {
-        BasicComponent(
-            title = title,
-            summary = summary,
-            onClick = onClick,
-            endActions = {
-                Switch(
-                    checked = checked,
-                    onCheckedChange = onCheckedChange,
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
-            },
+            }
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
         )
     }
 }
 
-/** 第二阶段占位行：无开关、不可点。 */
+/**
+ * 第二阶段占位行：无开关、不可点；解释说明收进标题旁 ?
+ * （规范第 5 节），整行降透明保留禁用态语义，? 仍可点。
+ */
 @Composable
 private fun PlaceholderRow(
     title: String,
     summary: String,
 ) {
-    BasicComponent(
-        title = title,
-        summary = summary,
-        enabled = false,
-    )
+    Box(modifier = Modifier.alpha(0.5f)) {
+        HelpRow(title = title, help = summary)
+    }
 }
 
 /** 各功能开关的快照（从各自配置通道读，读不到按默认）。 */
@@ -3466,7 +3475,8 @@ private data class HomeState(
     val shadeclockEnabled: Boolean = true,
     val navwakeEnabled: Boolean = true,
     val quickgestureEnabled: Boolean = false,
-    val quickgestureSummary: String = "把底角斜滑手势改成打开自选应用",
+    /** 快服务改向已配置的左右目标（状态值副标题）；未配置为 null，解释说明在行内 ? 里。 */
+    val quickgestureStatus: String? = null,
     val nighticonEnabled: Boolean = false,
     /** 锁屏快捷面板总开关（v1.9.0 合入 LockPanel；镜像偏好 lockpanel_settings 的 master 键）。 */
     val lockpanelEnabled: Boolean = false,
@@ -3496,8 +3506,8 @@ private fun loadHomeState(context: Context): HomeState {
             t.pkg
         }
     }
-    val qgSummary = if (!qgConfig.isConfigured) {
-        "把底角斜滑手势改成打开自选应用"
+    val qgStatus = if (!qgConfig.isConfigured) {
+        null
     } else {
         "左：${qgTargetText(qgConfig.left)} · 右：${qgTargetText(qgConfig.right)}"
     }
@@ -3513,7 +3523,7 @@ private fun loadHomeState(context: Context): HomeState {
         shadeclockEnabled = shadeEnabled,
         navwakeEnabled = NavWakeStore.readEnabled(context),
         quickgestureEnabled = qgEnabled,
-        quickgestureSummary = qgSummary,
+        quickgestureStatus = qgStatus,
         nighticonEnabled = niEnabled,
         lockpanelEnabled = lpPrefs.getBoolean("master", false),
         deviceCenterBackEnabled = shadePrefs.getBoolean(ThemeStore.KEY_DEVICE_CENTER_BACK, true),

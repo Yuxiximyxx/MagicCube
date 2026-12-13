@@ -1,10 +1,12 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
 import io.github.yuxiximyxx.honortoolbox.GlassChoiceRow
+import io.github.yuxiximyxx.honortoolbox.HelpRow
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -51,7 +53,7 @@ fun MappingScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, onBac
     MiuixPage(title = "自定义分类", onBack = onBack, actions = { LibraryRestartAction() }) {
         item {
             Row(
-                Modifier.fillMaxWidth().padding(start = 28.dp, end = 12.dp),
+                Modifier.fillMaxWidth().padding(start = 32.dp, end = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -72,7 +74,7 @@ fun MappingScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, onBac
         }
         if (real.isEmpty()) {
             item {
-                Card(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth()) {
                     Text(
                         "请先打开一次资源库",
                         modifier = Modifier.padding(16.dp),
@@ -83,7 +85,21 @@ fun MappingScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, onBac
             }
         }
         item { AppSearchField(query) { query = it } }
-        item { SectionTitle("为应用指定资源库中的分类，已调整 ${cfg.mapping.size} 个") }
+        item {
+            Column {
+                SectionTitle("应用分类 · 已调整 ${cfg.mapping.size} 个")
+                Card(
+                    Modifier.padding(horizontal = 16.dp)
+                        .padding(bottom = 9.dp)
+                        .fillMaxWidth(),
+                ) {
+                    HelpRow(
+                        title = "分类说明",
+                        help = "为应用指定资源库中的分类",
+                    )
+                }
+            }
+        }
         val list = apps
         if (list == null) {
             item { LoadingHint() }
@@ -92,7 +108,7 @@ fun MappingScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, onBac
             items(shown, key = { it.pkg }) { app ->
                 val sel = ids.indexOf(cfg.mapping[app.pkg] ?: -1).coerceAtLeast(0)
                 val cur = real[app.pkg]?.let { "当前：" + nameOf(it) } ?: "当前：未同步"
-                Card(Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp, vertical = 3.dp).fillMaxWidth()) {
                     GlassChoiceRow(
                         items = options,
                         selectedIndex = sel,

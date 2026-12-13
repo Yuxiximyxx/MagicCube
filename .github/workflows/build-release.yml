@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.15.0-release.apk
+          cp "$SRC" dist/MagicCube-1.15.1-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.15.0-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.15.1-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,25 +66,24 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.15.0
-          name: 魔方 MagicCube 1.15.0
+          tag_name: v1.15.1
+          name: 魔方 MagicCube 1.15.1
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.15.0
+            ## 魔方 MagicCube 1.15.1
 
             ### 本版变化
 
-            **问号说明 + 弹窗真液态玻璃 + 长子页悬浮胶囊**
+            **子页边距统一 16dp + 所有解释说明进问号**
 
-            - **问号说明全应用接入**：设置项的解释性长副标题收进标题旁 ? 图标，副标题只留状态值；点 ? 浮出玻璃说明弹窗（四周悬浮、左对齐、无「知道了」按钮、点外/返回关闭）。
-            - **弹窗材质统一**：全部对话框改真液态玻璃（以软重启弹窗为基准，采样背后内容、不含底栏玻璃层，带 1dp 细描边）；原实色下拉列表改玻璃单选弹窗；设置页残留系统黑框 Toast 改玻璃 Toast。
-            - **长子页悬浮胶囊**：小黑盒四页、小星自动记账、长按导航条唤醒、全部作用域、输入法玻璃高级设置、书旗界面精简、快服务手势改向、荣耀搜索净化页底部加分组胶囊，点按直达分组、选中态跟随滚动；键盘弹起、弹窗在场时自动隐藏。
-            - **外观跟随系统**：删设置页应用内主题选择，深浅一律跟随系统（旧落盘值忽略）；设置页骨架、键盘弹起隐藏底栏/胶囊/回顶钮、首页数字卡等高与间隙、回顶钮尺寸按规范对齐。
+            - **边距统一**：全部功能子页卡片左右边距 12dp → 16dp，与主页面和布局规范一致；分组标题、页级按钮/搜索框、说明文字缩进同步对齐卡内文字。
+            - **问号说明全收**：v1.15.0 按长度分流（长副标题进 ?、短的仍显示），本版去掉阈值——所有解释性副标题、页首说明卡、「使用说明」长段、组内说明段落全部收进标题旁 ? 图标，副标题只留状态值（当前值/条数/版本）。通知中心「说明」子页整页收成一行 ?。
+            - 条件性提示保留可见：同步失败、未激活/未授权、校验与空状态、确认弹窗后果说明不进 ?，免得藏掉告警。
 
             ### 装后须知
 
             - 覆盖安装即可；作用域无变化，不用新勾。
-            - 待真机验：各页 ? 说明弹窗、弹窗玻璃材质与采样、长子页胶囊跳转与选中跟随、键盘弹起浮层隐藏、深浅跟随系统切换。
+            - 待真机验：各子页边距与分组标题对齐、各页 ? 说明弹窗与副标题状态值、通知中心说明行。
             - 独立版 XiaoxingAuto 请保持停用（防双重注入），小星功能以魔方内置版为准。
 
           files: dist/*.apk

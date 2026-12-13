@@ -1,5 +1,6 @@
 package io.github.yuxiximyxx.honortoolbox.palmpurify
 
+import io.github.yuxiximyxx.honortoolbox.HelpRow
 import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
 
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
@@ -22,9 +23,6 @@ import io.github.yuxiximyxx.honortoolbox.libraryplus.ui.MiuixPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperSwitch
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 「掌盟净化」设置子页（原 PalmPurify 独立 App 的 InfoActivity
@@ -71,18 +69,16 @@ internal fun PalmPurifyScreen(
         ) {
             @Suppress("UNUSED_EXPRESSION") tick
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    Text(
-                        "给掌上英雄联盟去广告与界面精简，只改展示层。开关经落盘通道同步给掌盟进程，下次打开掌盟时生效。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    HelpRow(
+                        title = "掌盟净化",
+                        help = "给掌上英雄联盟去广告与界面精简，只改展示层。开关经落盘通道同步给掌盟进程，下次打开掌盟时生效。",
                     )
                 }
             }
             item { SectionTitle("开屏") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     PalmSwitch(
                         title = "屏蔽开屏广告",
                         summary = "冷启动时短路开屏广告的展示",
@@ -94,7 +90,7 @@ internal fun PalmPurifyScreen(
             }
             item { SectionTitle("首页") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     PalmSwitch(
                         title = "首页运营模块精简",
                         summary = "藏掉首页的广告/运营模块，战绩、资产、活动入口保留",
@@ -106,7 +102,7 @@ internal fun PalmPurifyScreen(
             }
             item { SectionTitle("弹窗") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     PalmSwitch(
                         title = "拦截推广/会员弹窗",
                         summary = "不显示推广、开通会员一类的弹窗",
@@ -125,7 +121,7 @@ internal fun PalmPurifyScreen(
             }
             item { SectionTitle("跳转与日志") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     PalmSwitch(
                         title = "屏蔽摇一摇跳转",
                         summary = "不注册营销向的摇一摇跳转",
@@ -178,21 +174,19 @@ internal fun PalmImmersiveScreen(
         ) {
             @Suppress("UNUSED_EXPRESSION") tick
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    Text(
-                        "掌盟窗口的系统导航条沉浸。开关经落盘通道同步给掌盟进程，下次打开掌盟时生效。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    HelpRow(
+                        title = "掌盟沉浸",
+                        help = "掌盟窗口的系统导航条沉浸。开关经落盘通道同步给掌盟进程，下次打开掌盟时生效。",
                     )
                 }
             }
             item { SectionTitle("界面") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     PalmSwitch(
                         title = "透明沉浸",
-                        summary = "掌盟窗口透明沉浸，页面内容透到系统栏下",
+                        summary = "掌盟窗口透明沉浸，页面内容透到系统栏下。掌盟窗口的系统导航条沉浸。开关经落盘通道同步给掌盟进程，下次打开掌盟时生效。",
                         key = ModulePrefs.KEY_IMMERSIVE,
                         default = ModulePrefs.DEFAULT_IMMERSIVE,
                         bump = bump,
@@ -218,10 +212,6 @@ private fun PalmSwitch(
         PalmPrefs.putBool(key, value)
         bump()
     }
-    // 规范第 5 节：解释性长副标题收进标题旁 ?。
-    if (summary.length > 18) {
-        HelpSwitchRow(title = title, help = summary, checked = checked, onCheckedChange = onChange, enabled = enabled)
-    } else {
-        SuperSwitch(title = title, summary = summary, checked = checked, enabled = enabled, onCheckedChange = onChange)
-    }
+    // 规范第 5 节：解释说明一律收进标题旁 ?，不设长度阈值。
+    HelpSwitchRow(title = title, help = summary, checked = checked, onCheckedChange = onChange, enabled = enabled)
 }

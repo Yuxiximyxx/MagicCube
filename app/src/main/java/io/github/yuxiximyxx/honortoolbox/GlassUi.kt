@@ -593,7 +593,8 @@ fun GlassConfirmDialog(
  * onBackgroundVariant 提亮一档（onBackground），字重加到
  * Medium。签名与 SmallTitle 对齐（text/modifier/textColor/
  * insideMargin，默认 insideMargin 与 SmallTitleDefaults 一
- * 致的水平 28dp/垂直 8dp），调用点平替、上下节奏不变。
+ * 致的水平 32dp/垂直 8dp，v1.15.1 子页卡边距 12→16dp
+ * 同步 +4 与卡内文字对齐），调用点平替、上下节奏不变。
  * 折叠卡的标题行（带条数摘要那种）不是分组小标题，不走
  * 本组件。
  */
@@ -602,7 +603,7 @@ fun SectionTitle(
     text: String,
     modifier: Modifier = Modifier,
     textColor: Color = MiuixTheme.colorScheme.onBackground,
-    insideMargin: PaddingValues = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
+    insideMargin: PaddingValues = PaddingValues(horizontal = 32.dp, vertical = 8.dp),
 ) {
     Row(
         modifier = modifier.padding(insideMargin),
@@ -1259,6 +1260,8 @@ private fun GlassDialogSurface(
  * 单选行（规范 §4.3/第 5 节，v1.15.0）：替代 miuix
  * SuperDropdown 的实色弹出列表——行尾显示当前值，点行
  * 浮出玻璃单选弹窗（竖排勾选行、选中行尾主色对勾）。
+ * [help] 非空时解释说明收进标题旁 ?（规范第 5 节），
+ * [summary] 只留状态值；[help] 默认空，旧调用不变。
  */
 @Composable
 fun GlassChoiceRow(
@@ -1267,6 +1270,7 @@ fun GlassChoiceRow(
     selectedIndex: Int,
     onSelectedIndexChange: (Int) -> Unit,
     summary: String? = null,
+    help: String? = null,
     startContent: @Composable () -> Unit = {},
 ) {
     var show by remember { mutableStateOf(false) }
@@ -1283,11 +1287,16 @@ fun GlassChoiceRow(
     ) {
         startContent()
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = 16.sp,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    fontSize = 16.sp,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                if (help != null) {
+                    HelpIcon(title = title, body = help)
+                }
+            }
             if (summary != null) {
                 Text(
                     text = summary,

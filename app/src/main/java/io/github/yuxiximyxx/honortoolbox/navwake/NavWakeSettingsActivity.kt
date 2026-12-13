@@ -52,12 +52,12 @@ import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -133,7 +133,7 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
             ) {
                 item {
                     SectionTitle(text = "长按重定向")
-                    Card(modifier = Modifier.padding(horizontal = 12.dp)) {
+                    Card(modifier = Modifier.padding(horizontal = 16.dp)) {
                         Column {
                             HelpSwitchRow(
                                 title = "启用重定向",
@@ -150,7 +150,7 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                 if (NavWakeStore.lastSyncOk == false) {
                     item {
                         // 紧贴上方「长按重定向」卡出现时补 top=12 间隙防贴脸（v1.11.29，布局规范 §3）
-                        Card(modifier = Modifier.padding(horizontal = 12.dp).padding(top = 12.dp)) {
+                        Card(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) {
                             BasicComponent(
                                 summary = "配置同步落盘失败：开关与目标是靠落盘文件传给系统界面进程的，" +
                                     "这次没写成功，请再操作一次（v1.6.2 起明示，原先是静默失败）"
@@ -160,7 +160,7 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                 }
                 item {
                     SectionTitle(text = "单击返回")
-                    Card(modifier = Modifier.padding(horizontal = 12.dp)) {
+                    Card(modifier = Modifier.padding(horizontal = 16.dp)) {
                         Column {
                             HelpSwitchRow(
                                 title = "单击导航条返回",
@@ -176,7 +176,7 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                 }
                 item {
                     SectionTitle(text = "可唤起的应用")
-                    Card(modifier = Modifier.padding(horizontal = 12.dp)) {
+                    Card(modifier = Modifier.padding(horizontal = 16.dp)) {
                         Column {
                             BasicComponent(
                                 summary = if (configured.isEmpty()) {
@@ -187,17 +187,19 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                                         if (configured.size > installed.size) "（其中部分未安装）" else ""
                                 }
                             )
-                            BasicComponent(
+                            HelpRow(
                                 title = "选择应用",
-                                summary = "勾选允许被长按唤起的应用",
-                                onClick = { picking = true }
-                            )
+                                help = "勾选允许被长按唤起的应用",
+                                onClick = { picking = true },
+                            ) {
+                                Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                            }
                         }
                     }
                 }
                 item {
                     SectionTitle(text = "默认目标")
-                    Card(modifier = Modifier.padding(horizontal = 12.dp)) {
+                    Card(modifier = Modifier.padding(horizontal = 16.dp)) {
                         Column {
                             BasicComponent(
                                 summary = if (currentDefault.isEmpty()) {
@@ -228,39 +230,37 @@ internal fun NavWakeScreen(onBack: () -> Unit, bottomInset: Dp = 0.dp) {
                 }
                 item {
                     SectionTitle(text = "拦截的是什么")
-                    Card(modifier = Modifier.padding(horizontal = 12.dp)) {
-                        BasicComponent(
-                            summary = "真机实测：长按导航条时，SystemUI 会调 com.hihonor.magicvoice 的 " +
+                    Card(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        HelpRow(
+                            title = "拦截的是什么",
+                            help = "真机实测：长按导航条时，SystemUI 会调 com.hihonor.magicvoice 的 " +
                                 "StartAssistantService 拉起 YOYO 的悬浮窗。本功能只在 SystemUI 进程里拦这一条调用，" +
                                 "命中后改为打开你选的应用。任何异常（目标被卸载、选择框起不来、hook 失败）都会放行原行为，" +
-                                "长按绝不会变成死键。锁屏状态下不拦截。"
+                                "长按绝不会变成死键。锁屏状态下不拦截。",
                         )
                     }
                 }
                 item {
                     SectionTitle(text = "诊断")
-                    Card(modifier = Modifier.padding(horizontal = 12.dp)) {
+                    Card(modifier = Modifier.padding(horizontal = 16.dp)) {
                         Column {
-                            BasicComponent(
+                            HelpSwitchRow(
                                 title = "探针模式",
-                                summary = "阶段 0 日志，平时不用开",
-                                endActions = {
-                                    Switch(
-                                        checked = NavConfig.probeMode(),
-                                        onCheckedChange = { v ->
-                                            NavConfig.setProbeMode(v); rev++
-                                        }
-                                    )
-                                }
+                                help = "阶段 0 日志，平时不用开",
+                                checked = NavConfig.probeMode(),
+                                onCheckedChange = { v ->
+                                    NavConfig.setProbeMode(v); rev++
+                                },
                             )
                             BasicComponent(
                                 title = "作用域",
                                 summary = Packages.ALL.joinToString("\n")
                             )
-                            BasicComponent(
-                                summary = "日志：Download/HonorToolbox/navwake.log" +
+                            HelpRow(
+                                title = "日志",
+                                help = "日志：Download/HonorToolbox/navwake.log" +
                                     "（v1.6.2 起 hook 安装与每次拦截判定都落这份文件）；" +
-                                    "另有 LSPosed 日志 /data/adb/lspd/log/modules_*.log"
+                                    "另有 LSPosed 日志 /data/adb/lspd/log/modules_*.log",
                             )
                             BasicComponent(
                                 title = "复制日志路径",

@@ -45,7 +45,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.extra.SuperArrow
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -183,15 +182,13 @@ private fun BetterHeyboxScreen(
             @Suppress("UNUSED_EXPRESSION") tick
             if (section == HeyboxSection.Ads) {
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    Text(
-                        "给小黑盒去广告与功能增强。设置经直供通道同步给小黑盒进程；" +
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    HelpRow(
+                        title = "功能说明",
+                        help = "给小黑盒去广告与功能增强。设置经直供通道同步给小黑盒进程；" +
                             "小黑盒内的设置面板（通用设置页顶部）也还在，两处改动互通。" +
                             "改动多数即时生效，标注「重启生效」的需重开小黑盒。" +
                             "装好本版后请停用旧的独立版 BetterHeybox，避免双重 hook。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
                     )
                 }
             }
@@ -200,7 +197,7 @@ private fun BetterHeyboxScreen(
             if (section == HeyboxSection.Ads) {
             group("广告过滤")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("屏蔽开屏广告", null, App.KEY_OPEN_SCREEN, bump)
                     HeySwitch("屏蔽信息流广告", null, App.KEY_FEED_AD, bump)
                     HeySwitch("屏蔽气泡广告", null, App.KEY_BUBBLE_AD, bump)
@@ -212,7 +209,7 @@ private fun BetterHeyboxScreen(
 
             group("发帖过滤")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("屏蔽视频帖", "信息流中隐藏视频帖", App.KEY_BLOCK_VIDEO_POST, bump)
                     HeyText("屏蔽低赞帖子", "点赞数低于该值的帖子隐藏，0 为关闭", App.KEY_POST_MIN_LIKE, "点赞数阈值（数字）", false, { editReq = it }, bump)
                     HeyText("屏蔽低评论帖子", "评论数低于该值的帖子隐藏，0 为关闭", App.KEY_POST_MIN_COMMENT, "评论数阈值（数字）", false, { editReq = it }, bump)
@@ -257,7 +254,7 @@ private fun BetterHeyboxScreen(
 
             group("首页信息流")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("撤销刷新气泡", "刷新后显示宿主的「撤销」气泡，点击把刷新前的内容插回列表", App.KEY_FEED_REFRESH_UNDO, bump)
                     HeySwitch("刷新保留上次内容", "刷新后上一次内容仍在「上次浏览」分隔线下", App.KEY_FEED_KEEP_PREVIOUS, bump)
                 }
@@ -265,7 +262,7 @@ private fun BetterHeyboxScreen(
 
             group("评论过滤")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("屏蔽插眼评论", "在数据/列表层直接摘掉带 Cy 标的评论", App.KEY_HOST_HIDE_CY, bump)
                     HeySwitch("插眼保留第一条", "同一评论区里 cy 后面的内容完全一致时只保留第一条", App.KEY_CY_KEEP_FIRST, bump)
                     HeySwitch("评论关键词屏蔽 / 无意义评论", "关键词屏蔽评论", App.KEY_BLOCK_CY_COMMENT, bump)
@@ -279,7 +276,7 @@ private fun BetterHeyboxScreen(
             if (section == HeyboxSection.Clean) {
             group("搜索页精简")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("隐藏搜索页横幅", "搜索栏下方横幅推荐", App.KEY_SEARCH_HIDE_BANNER, bump)
                     HeySwitch("隐藏「搜索发现」", "搜索页的搜索发现标题与推荐列表", App.KEY_SEARCH_HIDE_DISCOVER, bump)
                     HeySwitch("隐藏「黑盒热榜」", "搜索页的热榜标签页与热词卡片", App.KEY_SEARCH_HIDE_HOT_RANK, bump)
@@ -288,7 +285,7 @@ private fun BetterHeyboxScreen(
 
             group("帖子详情精简")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("屏蔽帖子下无关内容", "相关搜索、文字配图横幅、小程序、合集、活动等", App.KEY_POST_DETAIL_CLEAN, bump)
                     HeySwitch("话题行防误触", "最下方话题行禁用点击跳转", App.KEY_POST_DETAIL_TOPIC_NO_CLICK, bump)
                     HeySwitch("隐藏话题栏", "整行隐藏帖子最下方的 #话题 标签", App.KEY_POST_DETAIL_TOPIC_HIDE, bump)
@@ -298,15 +295,13 @@ private fun BetterHeyboxScreen(
 
             group("游戏库精简")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("隐藏游戏库横幅", "游戏库顶端横幅推荐", App.KEY_GAME_LIB_HIDE_BANNER, bump)
                     HeySwitch("隐藏游戏库小分区", "黑盒商城、小程序等入口卡片", App.KEY_GAME_LIB_HIDE_MENU, bump)
                     HeySwitch("隐藏游戏库推荐分区", "「为你推荐」等分区标题与内容卡", App.KEY_GAME_LIB_HIDE_SECTIONS, bump)
-                    Text(
-                        "自定义隐藏类型、指定入口卡片与推荐分区的勾选名单来自小黑盒实际页面，在小黑盒内的设置面板里勾选。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
+                    HelpRow(
+                        title = "勾选名单说明",
+                        help = "自定义隐藏类型、指定入口卡片与推荐分区的勾选名单来自小黑盒实际页面，在小黑盒内的设置面板里勾选。",
                     )
                 }
             }
@@ -315,7 +310,7 @@ private fun BetterHeyboxScreen(
             if (section == HeyboxSection.Ads) {
             group("分享净化")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("净化分享链接", null, App.KEY_PURIFY_SHARE_LINK, bump)
                 }
             }
@@ -324,7 +319,7 @@ private fun BetterHeyboxScreen(
             if (section == HeyboxSection.Media) {
             group("收藏管理")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("自动清理失效收藏", "打开收藏列表发现失效内容时自动清理", App.KEY_FAVOUR_AUTO_CLEAN, bump)
                 }
             }
@@ -333,21 +328,19 @@ private fun BetterHeyboxScreen(
             if (section == HeyboxSection.Clean) {
             group("消息红点")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("隐藏消息未读红点", "各页面右上角的小红点（含底栏消息红点）", App.KEY_HIDE_MSG_DOT, bump)
                     HeySwitch("精简消息入口", "隐藏勾选入口的红色数字", App.KEY_HIDE_MSG_BADGE, bump)
-                    Text(
-                        "「隐藏红数字的入口」「隐藏相关入口」的勾选名单来自消息页实际入口，在小黑盒内的设置面板里勾选。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
+                    HelpRow(
+                        title = "勾选名单说明",
+                        help = "「隐藏红数字的入口」「隐藏相关入口」的勾选名单来自消息页实际入口，在小黑盒内的设置面板里勾选。",
                     )
                 }
             }
 
             group("实验性功能")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("屏蔽双列信息流", "信息流恢复为单列", App.KEY_SINGLE_COLUMN_FEED, bump)
                 }
             }
@@ -356,7 +349,7 @@ private fun BetterHeyboxScreen(
             if (section == HeyboxSection.Browse) {
             group("解除复制")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("解除复制", "恢复系统文本选择", App.KEY_COPY_POST, bump)
                     HeySwitch("自绘制文本选择", "修复选区异常", App.KEY_CUSTOM_TEXT_SELECT, bump)
                     HeySwitch("评论区自由复制", "长按菜单的复制可自由选择", App.KEY_COMMENT_FREE_COPY, bump)
@@ -368,21 +361,19 @@ private fun BetterHeyboxScreen(
 
             group("评论交互")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("回复改长按面板", "单击评论不再弹回复框；长按评论在分享面板点「回复」", App.KEY_COMMENT_REPLY_PANEL, bump)
                     HeySwitch("自动展开回复", "点开评论楼中楼时自动展开", App.KEY_COMMENT_AUTO_EXPAND, bump)
-                    Text(
-                        "长按面板的按钮排序与隐藏在小黑盒内的设置面板里管理（首页「长按面板按钮管理」）。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
+                    HelpRow(
+                        title = "长按面板按钮管理",
+                        help = "长按面板的按钮排序与隐藏在小黑盒内的设置面板里管理（首页「长按面板按钮管理」）。",
                     )
                 }
             }
 
             group("网页")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("重定向外部链接", "外部链接用系统浏览器打开", App.KEY_BROWSER_REDIRECT, bump)
                     HeySwitch("包含小黑盒域名", "小黑盒域名也重定向", App.KEY_BROWSER_REDIRECT_KNOWN, bump)
                     HeyText("重定向浏览器", "目标浏览器的包名，留空用系统默认", App.KEY_BROWSER_TARGET, "浏览器包名", false, { editReq = it }, bump)
@@ -397,21 +388,19 @@ private fun BetterHeyboxScreen(
             if (section == HeyboxSection.Media) {
             group("视频下载")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("下载视频", "视频上显示下载入口", App.KEY_VIDEO_DOWNLOAD, bump)
                     HeySwitch("转存 MP4", "合并后转为 MP4", App.KEY_VIDEO_TO_MP4, bump)
-                    Text(
-                        "保存位置用系统文件夹选择器授予目录权限，在小黑盒内的设置面板里选择（默认相册 Movies/BetterHeybox）。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
+                    HelpRow(
+                        title = "保存位置说明",
+                        help = "保存位置用系统文件夹选择器授予目录权限，在小黑盒内的设置面板里选择（默认相册 Movies/BetterHeybox）。",
                     )
                 }
             }
 
             group("截图功能")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("启用截图功能", "贴文与留言截图，可多选", App.KEY_SCREENSHOT_ENABLED, bump)
                     HeySwitch("隐藏用户标签", "截图时隐藏标签", App.KEY_SCREENSHOT_HIDE_TAGS, bump)
                     HeySwitch("隐藏时间戳", "截图时隐藏时间", App.KEY_SCREENSHOT_HIDE_TIMESTAMPS, bump)
@@ -429,14 +418,14 @@ private fun BetterHeyboxScreen(
 
             group("图片缓存")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeyText("图片缓存目录", "绝对路径；留空恢复默认，修改后需重启小黑盒", App.KEY_IMAGE_CACHE_DIR, "绝对路径", false, { editReq = it }, bump)
                 }
             }
 
             group("每日任务")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("自动完成每日分享任务", null, App.KEY_DAILY_TASK_ENABLED, bump)
                     HeySwitch("静默 API 模式（实验性）", "后台直接上报分享任务，完成后弹提示；失败不写打卡记录", App.KEY_DAILY_TASK_SILENT, bump)
                     HeySwitch("完成后返回首页", "完成后自动退回首页", App.KEY_DAILY_TASK_BACK_HOME, bump)
@@ -474,7 +463,7 @@ private fun BetterHeyboxScreen(
 
             group("我的任务（限时任务）")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("自动完成我的任务", "每天自动处理一条发帖类限时任务", App.KEY_MY_TASK_ENABLED, bump)
                     HeySwitch("全自动发帖", "关闭则用户按「发布」", App.KEY_MY_TASK_AUTO_POST, bump)
                     HeySwitch("只做限时任务", "只处理带倒计时的任务", App.KEY_MY_TASK_URGENT_ONLY, bump)
@@ -488,7 +477,7 @@ private fun BetterHeyboxScreen(
 
             group("动态推送")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("关注动态提醒", "打开小黑盒时检查新动态", App.KEY_WATCH_ENABLED, bump)
                     HeyText("关注对象", "一行一个 userid 或主页链接（最多 30 个）", App.KEY_WATCH_USERS, "关注对象（一行一个）", true, { editReq = it }, bump)
                     HeyText("关注的话题", "一行一个：话题名或话题id|话题名", App.KEY_WATCH_TOPICS, "话题（一行一个）", true, { editReq = it }, bump)
@@ -552,11 +541,9 @@ private fun BetterHeyboxScreen(
                     HeyText("WxPusher", "appToken|topicId 或 appToken|uid:UID", App.KEY_WATCH_PUSH_WXPUSHER, "WxPusher 配置", false, { editReq = it }, bump)
                     HeyText("AstrBot 机器人", "http://主机:6199|群号|令牌", App.KEY_WATCH_PUSH_ONEBOT, "AstrBot 配置", false, { editReq = it }, bump)
                     HeyText("自定义 webhook", "支持 {title}{link} 等占位符", App.KEY_WATCH_PUSH_CUSTOM, "webhook 配置", true, { editReq = it }, bump)
-                    Text(
-                        "导入关注列表/话题、搜索话题、推荐关键词与测试推送、立即检查在小黑盒内的设置面板里操作。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
+                    HelpRow(
+                        title = "面板内操作说明",
+                        help = "导入关注列表/话题、搜索话题、推荐关键词与测试推送、立即检查在小黑盒内的设置面板里操作。",
                     )
                 }
             }
@@ -565,7 +552,7 @@ private fun BetterHeyboxScreen(
             if (section == HeyboxSection.Browse) {
             group("通用")
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HeySwitch("扫一扫快捷方式", "长按小黑盒桌面图标，快速打开扫一扫", App.KEY_SCAN_SHORTCUT, bump)
                     HeySwitch("伪装通知权限", "伪装通知已开启，获得签到加成", App.KEY_FAKE_NOTIFICATION, bump)
                     HeySwitch("伪装使用情况权限", "伪装「使用情况访问」已开启", App.KEY_FAKE_USAGE_ACCESS, bump)
@@ -573,12 +560,10 @@ private fun BetterHeyboxScreen(
                     HeySwitch("屏蔽更新", "屏蔽小黑盒更新入口", App.KEY_BLOCK_UPDATE, bump)
                     HeySwitch("记录日志", null, App.KEY_LOG, bump)
                     HeySwitch("详细日志", "关闭时只记错误日志；开启后记录全部并附带帖子信息", App.KEY_VERBOSE_LOG, bump)
-                    Text(
-                        "日志查看/清除/导出、配置导入/导出在小黑盒内的设置面板里操作；" +
+                    HelpRow(
+                        title = "日志与配置说明",
+                        help = "日志查看/清除/导出、配置导入/导出在小黑盒内的设置面板里操作；" +
                             "原「重载模块」在魔方形态下以强停并重开小黑盒代替。",
-                        modifier = Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
                     )
                 }
             }
@@ -605,11 +590,12 @@ private fun HeySwitch(
         HeyboxSettingsStore.putBool(context, key, value)
         bump()
     }
-    // 规范第 5 节：解释性长副标题收进标题旁 ?。
-    if (summary != null && summary.length > 18) {
+    // 规范第 5 节：解释说明无条件收进标题旁 ?（去长度阈值）；
+    // 无说明时普通开关行、不带副标题。
+    if (summary != null) {
         HelpSwitchRow(title = title, help = summary, checked = checked, onCheckedChange = onChange)
     } else {
-        SuperSwitch(title = title, summary = summary, checked = checked, onCheckedChange = onChange)
+        SuperSwitch(title = title, checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -625,21 +611,14 @@ private fun HeyText(
 ) {
     val context = LocalContext.current
     val value = HeyboxSettingsStore.string(context, key)
-    if (value.isBlank() && summary.length > 18) {
-        // 空值时解释进 ?、副标题不占行；有值时副标题是状态值（下行）。
-        HelpRow(
-            title = title,
-            help = summary,
-            onClick = { openEdit(EditReq(key, title, hint, multiline)) },
-        ) {
-            Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-        }
-    } else {
-        SuperArrow(
-            title = title,
-            summary = if (value.isBlank()) summary else value.replace('\n', ' '),
-            onClick = { openEdit(EditReq(key, title, hint, multiline)) },
-        )
+    // 规范第 5 节：解释无条件进 ?；副标题只留当前值，空值无副标题。
+    HelpRow(
+        title = title,
+        help = summary,
+        summary = if (value.isBlank()) null else value.replace('\n', ' '),
+        onClick = { openEdit(EditReq(key, title, hint, multiline)) },
+    ) {
+        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
     }
 }
 
@@ -650,11 +629,15 @@ private fun HeyChoice(
     currentLabel: () -> String,
     open: () -> Unit,
 ) {
-    SuperArrow(
+    // 规范第 5 节：解释进 ?，副标题只留当前值。
+    HelpRow(
         title = title,
-        summary = summary + "（当前：" + currentLabel() + "）",
+        help = summary,
+        summary = currentLabel(),
         onClick = open,
-    )
+    ) {
+        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    }
 }
 
 @Composable

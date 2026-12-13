@@ -58,7 +58,7 @@ fun HonorSearchHomeScreen(
     val cleanCount = s.hideCards.size + s.hideHome.size + (if (s.hideAi) 1 else 0) + (if (s.darkWord != SearchKeys.DARK_DEFAULT) 1 else 0)
     MiuixPage(title = "荣耀搜索", onBack = onBack, actions = { SearchRestartAction() }) {
         item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+            Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 SuperArrow(
                     title = "净化",
                     summary = (if (s.reqNoAd) "已关闭广告请求" else "广告请求未关闭") + (if (cleanCount > 0) " · 隐藏 $cleanCount 项" else ""),
@@ -70,11 +70,15 @@ fun HonorSearchHomeScreen(
                         (if (s.onlyLocal) " · 只看本机" else if (s.hideTabs.isNotEmpty()) " · 隐藏 ${s.hideTabs.size} 个标签" else ""),
                     onClick = { open("search_scope") },
                 )
-                SuperArrow(
+                HelpRow(
                     title = "搜索引擎 · ${SearchKeys.engineName(s.engine)}",
-                    summary = if (s.externalBrowser) "网页结果在外部浏览器打开" else null,
+                    help = "选择网页搜索使用的引擎；开启「在外部浏览器打开网页结果」后，" +
+                        "网页结果交给默认浏览器打开。",
+                    summary = if (s.externalBrowser) "外部浏览器打开" else null,
                     onClick = { open("search_engine") },
-                )
+                ) {
+                    Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
                 HelpRow(
                     title = "应用别名",
                     help = "给应用起个别名，搜别名（拼音/首字母）也能搜到",
@@ -84,18 +88,17 @@ fun HonorSearchHomeScreen(
                 }
             }
         }
-        item { Footnote("修改会自动保存并通知荣耀搜索；大部分设置需重新打开搜索后生效，若未生效请重启作用域。") }
+        item {
+            Card(
+                Modifier.padding(horizontal = 16.dp).padding(top = 12.dp).fillMaxWidth(),
+            ) {
+                HelpRow(
+                    title = "说明",
+                    help = "修改会自动保存并通知荣耀搜索；大部分设置需重新打开搜索后生效，若未生效请重启作用域。",
+                )
+            }
+        }
     }
-}
-
-@Composable
-private fun Footnote(text: String) {
-    Text(
-        text,
-        modifier = Modifier.padding(horizontal = 28.dp, vertical = 10.dp),
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        style = MiuixTheme.textStyles.footnote1,
-    )
 }
 
 @Composable
@@ -126,7 +129,7 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
     ) {
         item { SectionTitle("请求") }
         item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+            Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 HelpSwitchRow(
                     title = "请求时关闭广告与个性化推荐",
                     help = "告诉服务器不要返回广告、关闭个性化（同时关闭原生“广告卡片”）",
@@ -137,7 +140,7 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
         }
         item { SectionTitle("结果页隐藏") }
         item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+            Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 SearchKeys.CARDS.forEach { (key, name) ->
                     SuperSwitch(
                         title = name,
@@ -149,7 +152,7 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
         }
         item { SectionTitle("首页隐藏") }
         item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+            Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 SearchKeys.HOME.forEach { (key, name) ->
                     SuperSwitch(
                         title = name,
@@ -161,10 +164,10 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
         }
         item { SectionTitle("搜索框") }
         item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+            Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 GlassChoiceRow(
                     title = "暗词",
-                    summary = "搜索框里滚动显示的推荐词",
+                    help = "搜索框里滚动显示的推荐词",
                     items = listOf("默认", "隐藏", "固定文字"),
                     selectedIndex = s.darkWord,
                     onSelectedIndexChange = { i -> update { c -> c.withSearch { it.copy(darkWord = i) } } },
@@ -183,9 +186,9 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
                         modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp).fillMaxWidth(),
                     )
                 }
-                SuperSwitch(
+                HelpSwitchRow(
                     title = "隐藏 AI 搜索入口",
-                    summary = "搜索框里的 YOYO / 多模态按钮",
+                    help = "搜索框里的 YOYO / 多模态按钮",
                     checked = s.hideAi,
                     onCheckedChange = { v -> update { c -> c.withSearch { it.copy(hideAi = v) } } },
                 )
@@ -198,7 +201,16 @@ fun SearchCleanScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
                 )
             }
         }
-        item { Footnote("重新打开荣耀搜索后生效；已显示的卡片在下次搜索时隐藏。") }
+        item {
+            Card(
+                Modifier.padding(horizontal = 16.dp).padding(top = 12.dp).fillMaxWidth(),
+            ) {
+                HelpRow(
+                    title = "说明",
+                    help = "重新打开荣耀搜索后生效；已显示的卡片在下次搜索时隐藏。",
+                )
+            }
+        }
     }
     }
 }
@@ -210,7 +222,7 @@ fun SearchScopeScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
     MiuixPage(title = "搜索范围", onBack = onBack, actions = { SearchRestartAction() }) {
         item { SectionTitle("搜索来源") }
         item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+            Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 SearchKeys.SCOPES.forEach { (key, name) ->
                     GlassChoiceRow(
                         title = name,
@@ -231,10 +243,10 @@ fun SearchScopeScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
         }
         item { SectionTitle("结果页标签") }
         item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                SuperSwitch(
+            Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                HelpSwitchRow(
                     title = "只看本机结果",
-                    summary = "隐藏顶部标签，只显示本机搜索结果",
+                    help = "隐藏顶部标签，只显示本机搜索结果",
                     checked = s.onlyLocal,
                     onCheckedChange = { v -> update { c -> c.withSearch { it.copy(onlyLocal = v) } } },
                 )
@@ -249,7 +261,16 @@ fun SearchScopeScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, o
                 }
             }
         }
-        item { Footnote("“跟随系统”使用荣耀搜索自己的设置。强制开启只对已安装的应用有效。单独隐藏某个标签为实验功能，如遇异常请关闭。") }
+        item {
+            Card(
+                Modifier.padding(horizontal = 16.dp).padding(top = 12.dp).fillMaxWidth(),
+            ) {
+                HelpRow(
+                    title = "说明",
+                    help = "“跟随系统”使用荣耀搜索自己的设置。强制开启只对已安装的应用有效。单独隐藏某个标签为实验功能，如遇异常请关闭。",
+                )
+            }
+        }
     }
 }
 
@@ -260,7 +281,7 @@ fun SearchEngineScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, 
     MiuixPage(title = "搜索引擎", onBack = onBack, actions = { SearchRestartAction() }) {
         item { SectionTitle("网页搜索") }
         item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+            Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 SearchKeys.ENGINES.forEachIndexed { i, name ->
                     SuperRadioButton(
                         name,
@@ -292,15 +313,24 @@ fun SearchEngineScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, 
         }
         item { SectionTitle("打开方式") }
         item {
-            Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                SuperSwitch(
+            Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                HelpSwitchRow(
                     title = "在外部浏览器打开网页结果",
-                    summary = "点开网页结果时交给默认浏览器",
+                    help = "点开网页结果时交给默认浏览器",
                     checked = s.externalBrowser,
                     onCheckedChange = { v -> update { c -> c.withSearch { it.copy(externalBrowser = v) } } },
                 )
             }
         }
-        item { Footnote("{\$query} 会被替换为搜索词。选择“跟随系统”时使用荣耀搜索自己的引擎设置。") }
+        item {
+            Card(
+                Modifier.padding(horizontal = 16.dp).padding(top = 12.dp).fillMaxWidth(),
+            ) {
+                HelpRow(
+                    title = "说明",
+                    help = "{\$query} 会被替换为搜索词。选择“跟随系统”时使用荣耀搜索自己的引擎设置。",
+                )
+            }
+        }
     }
 }

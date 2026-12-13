@@ -170,7 +170,7 @@ fun ConfirmSheet(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(16.dp),
         ) {
             Card(
                 modifier = Modifier

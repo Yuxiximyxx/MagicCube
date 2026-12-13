@@ -1,5 +1,6 @@
 package io.github.yuxiximyxx.honortoolbox.libraryplus.ui
 
+import io.github.yuxiximyxx.honortoolbox.HelpRow
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
 import androidx.compose.foundation.layout.Column
@@ -27,10 +28,24 @@ fun RenameScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, onBack
     // 输入框本地状态，避免每个字符都回写导致光标跳动
     var resetKey by remember { mutableStateOf(0) }
     MiuixPage(title = "文件夹改名", onBack = onBack, actions = { LibraryRestartAction() }) {
-        item { SectionTitle("留空即使用默认名称（“建议”文件夹不支持改名）") }
+        item {
+            Column {
+                SectionTitle("文件夹名称")
+                Card(
+                    Modifier.padding(horizontal = 16.dp)
+                        .padding(bottom = 8.dp)
+                        .fillMaxWidth(),
+                ) {
+                    HelpRow(
+                        title = "改名说明",
+                        help = "留空即使用默认名称（“建议”文件夹不支持改名）",
+                    )
+                }
+            }
+        }
         items(Const.FOLDERS, key = { "${it.first}-$resetKey" }) { (id, def) ->
             var text by remember(resetKey) { mutableStateOf(cfg.folderNames[id].orEmpty()) }
-            Card(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth()) {
+            Card(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
                         "$def  ·  $id",
@@ -65,7 +80,7 @@ fun RenameScreen(cfg: LpConfig, update: ((LpConfig) -> LpConfig) -> Unit, onBack
                     resetKey++
                 },
                 colors = ButtonDefaults.textButtonColors(),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp).fillMaxWidth(),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
             )
         }
     }

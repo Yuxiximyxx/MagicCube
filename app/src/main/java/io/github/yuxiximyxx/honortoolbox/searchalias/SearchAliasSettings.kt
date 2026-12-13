@@ -1,5 +1,6 @@
 package io.github.yuxiximyxx.honortoolbox.searchalias
 
+import io.github.yuxiximyxx.honortoolbox.HelpRow
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 
 import android.content.Context
@@ -41,7 +42,6 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.extra.SuperArrow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -126,7 +126,7 @@ internal fun SearchAliasScreen(onBack: () -> Unit) {
                     label = "搜索应用",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = 16.dp),
                 )
             }
             val list = appList
@@ -136,7 +136,7 @@ internal fun SearchAliasScreen(onBack: () -> Unit) {
                         text = "正在加载应用列表…",
                         fontSize = 14.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 10.dp),
                     )
                 }
             } else {
@@ -176,13 +176,13 @@ internal fun SearchAliasScreen(onBack: () -> Unit) {
                         text = "没有选中的应用，请返回重新选择。",
                         fontSize = 14.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 10.dp),
                     )
                 }
             } else {
                 item { SectionTitle("应用") }
                 item {
-                    Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                    Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                         AppRow(entry = app, onClick = {})
                     }
                 }
@@ -197,7 +197,7 @@ internal fun SearchAliasScreen(onBack: () -> Unit) {
                         label = "输入别名，如：wx",
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 16.dp),
                     )
                 }
                 if (aliasError != null) {
@@ -206,7 +206,7 @@ internal fun SearchAliasScreen(onBack: () -> Unit) {
                             text = aliasError!!,
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = 28.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 32.dp, vertical = 6.dp),
                         )
                     }
                 }
@@ -233,7 +233,7 @@ internal fun SearchAliasScreen(onBack: () -> Unit) {
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 16.dp),
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
                     ) {
                         Text(text = "保存")
                     }
@@ -252,7 +252,7 @@ internal fun SearchAliasScreen(onBack: () -> Unit) {
         ) {
             item { SectionTitle("别名列表") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     if (entries.isEmpty()) {
                         Text(
                             text = "还没有别名。给应用起个别名后，在荣耀搜索里搜别名也能搜到它。",
@@ -291,30 +291,30 @@ internal fun SearchAliasScreen(onBack: () -> Unit) {
             item {
                 Card(
                     Modifier
-                        .padding(horizontal = 12.dp)
+                        .padding(horizontal = 16.dp)
                         .padding(top = 12.dp)
                         .fillMaxWidth(),
                 ) {
-                    SuperArrow(
+                    HelpRow(
                         title = "添加别名",
-                        summary = "选一个应用，给它起个别名",
+                        help = "选一个应用，给它起个别名",
                         onClick = {
                             editingIndex = null
                             page = PAGE_APPS
                         },
-                    )
+                    ) {
+                        Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
                 }
             }
             item { SectionTitle("使用说明") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-                    Text(
-                        text = "1. 在 LSPosed 里确认魔方的作用域含「荣耀搜索」（与资源库增强同一个），并强停一次荣耀搜索；\n" +
+                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    HelpRow(
+                        title = "使用说明",
+                        help = "1. 在 LSPosed 里确认魔方的作用域含「荣耀搜索」（与资源库增强同一个），并强停一次荣耀搜索；\n" +
                             "2. 若装过独立版「搜索别名」，请停用它，避免两边重复注入；它的别名不会迁移过来，需要在这里重新添加；\n" +
                             "3. 别名是追加匹配：原名照常可搜，别名额外命中，拼音与首字母同样支持；改完最迟 3 秒在搜索里生效。",
-                        fontSize = 14.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(16.dp),
                     )
                 }
             }
@@ -374,7 +374,7 @@ private fun AppRow(entry: AppEntry, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(horizontal = 28.dp, vertical = 10.dp),
+            .padding(horizontal = 32.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
