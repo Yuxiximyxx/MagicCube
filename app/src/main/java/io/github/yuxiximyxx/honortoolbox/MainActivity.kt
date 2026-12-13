@@ -1212,32 +1212,34 @@ private fun FeatureSearchPanel(
         keyboard?.show()
     }
     val reduceMotion = GlassDegrade.reduceMotion
-    AnimatedVisibility(
-        visible = shown,
-        enter = if (reduceMotion) {
-            fadeIn()
-        } else {
-            fadeIn() + scaleIn(initialScale = 0.96f)
-        },
-        exit = fadeOut(),
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.36f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss,
-                    ),
-            )
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 压暗幕无动画直接出现（v1.15.2 与星际口径统一），
+        // 只有面板本体走淡入 + 微缩放。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.36f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        )
+        AnimatedVisibility(
+            visible = shown,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = if (reduceMotion) {
+                fadeIn()
+            } else {
+                fadeIn() + scaleIn(initialScale = 0.96f)
+            },
+            exit = fadeOut(),
+        ) {
             val shape = RoundedCornerShape(28.dp)
             val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
             val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
                     .imePadding()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 16.dp)

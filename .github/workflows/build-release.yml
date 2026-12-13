@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.15.1-release.apk
+          cp "$SRC" dist/MagicCube-1.15.2-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.15.1-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.15.2-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,24 +66,24 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.15.1
-          name: 魔方 MagicCube 1.15.1
+          tag_name: v1.15.2
+          name: 魔方 MagicCube 1.15.2
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.15.1
+            ## 魔方 MagicCube 1.15.2
 
             ### 本版变化
 
-            **子页边距统一 16dp + 所有解释说明进问号**
+            **弹窗压暗幕去动画 + 去重复问号 + 弹窗最大高度**
 
-            - **边距统一**：全部功能子页卡片左右边距 12dp → 16dp，与主页面和布局规范一致；分组标题、页级按钮/搜索框、说明文字缩进同步对齐卡内文字。
-            - **问号说明全收**：v1.15.0 按长度分流（长副标题进 ?、短的仍显示），本版去掉阈值——所有解释性副标题、页首说明卡、「使用说明」长段、组内说明段落全部收进标题旁 ? 图标，副标题只留状态值（当前值/条数/版本）。通知中心「说明」子页整页收成一行 ?。
-            - 条件性提示保留可见：同步失败、未激活/未授权、校验与空状态、确认弹窗后果说明不进 ?，免得藏掉告警。
+            - **压暗幕无动画**：弹窗出现时暗色背景直接出现/消失，与星际穿越口径统一；面板本体保留淡入 + 微缩放。功能搜索面板同改。
+            - **去重复问号**：掌盟沉浸 / QQ阅读沉浸首卡说明与开关 ? 重复同一段，删首卡、只留开关处；全应用复查无其它重复说明。
+            - **弹窗最大高度**：全部对话框/说明弹窗封顶屏高约 75%，标题与底部按钮固定、正文内滚动，长说明（如小星操作步骤）不再撑满全屏顶状态栏。
 
             ### 装后须知
 
             - 覆盖安装即可；作用域无变化，不用新勾。
-            - 待真机验：各子页边距与分组标题对齐、各页 ? 说明弹窗与副标题状态值、通知中心说明行。
+            - 待真机验：弹窗压暗幕直出、长说明弹窗封顶内滚、掌盟/QQ 沉浸页无重复 ?。
             - 独立版 XiaoxingAuto 请保持停用（防双重注入），小星功能以魔方内置版为准。
 
           files: dist/*.apk

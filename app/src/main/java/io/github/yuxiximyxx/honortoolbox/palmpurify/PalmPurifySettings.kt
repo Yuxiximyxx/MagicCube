@@ -173,14 +173,7 @@ internal fun PalmImmersiveScreen(
             },
         ) {
             @Suppress("UNUSED_EXPRESSION") tick
-            item {
-                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
-                    HelpRow(
-                        title = "掌盟沉浸",
-                        help = "掌盟窗口的系统导航条沉浸。开关经落盘通道同步给掌盟进程，下次打开掌盟时生效。",
-                    )
-                }
-            }
+            // v1.15.2：首卡 HelpRow 与开关 help 重复同一段，删首卡只留开关处。
             item { SectionTitle("界面") }
             item {
                 Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {

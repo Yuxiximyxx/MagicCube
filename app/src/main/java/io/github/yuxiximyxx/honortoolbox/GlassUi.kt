@@ -37,7 +37,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -453,6 +455,98 @@ fun GlassActionButton(
 }
 
 /**
+ * 玻璃弹窗统一壳（v1.15.2，规范第 5 节）：确认/通用/说明
+ * 三类弹窗共用。
+ *
+ * - 压暗幕（黑 α0.36）**无动画**直接出现/消失，与星际
+ *   穿越口径一致（此前压暗幕跟面板一起淡入淡出，小乐
+ *   真机指出与星际不一样）；面板本体保留淡入 + 微缩放
+ *   进出（减弱动态只淡入淡出）。
+ * - 面板封顶屏高 75%（规范第 5 节最大高度），居中浮出、
+ *   水平距边 24dp；标题/底部按钮由调用方固定排版，正文
+ *   区内滚动，内容再多不顶状态栏。
+ * - [backdrop] 为 null 时回退实色面板，细描边口径不变。
+ */
+@Composable
+private fun GlassDialogShell(
+    show: Boolean,
+    backdrop: LayerBackdrop?,
+    onDismiss: () -> Unit,
+    dismissOnClickOutside: Boolean = true,
+    imePadding: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (show) {
+        BackHandler(onBack = onDismiss)
+    }
+    val reduceMotion = GlassDegrade.reduceMotion
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (imePadding) Modifier.imePadding() else Modifier),
+    ) {
+        if (show) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.36f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        if (dismissOnClickOutside) onDismiss()
+                    },
+            )
+        }
+        AnimatedVisibility(
+            visible = show,
+            modifier = Modifier.align(Alignment.Center),
+            enter = if (reduceMotion) fadeIn() else fadeIn() + scaleIn(initialScale = 0.92f),
+            exit = if (reduceMotion) fadeOut() else fadeOut() + scaleOut(targetScale = 0.92f),
+        ) {
+            val shape = RoundedCornerShape(28.dp)
+            val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
+            val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
+            val borderColor = if (dark) {
+                Color.White.copy(alpha = 0.10f)
+            } else {
+                Color.Black.copy(alpha = 0.07f)
+            }
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = this@BoxWithConstraints.maxHeight * 0.75f)
+                    .shadow(
+                        elevation = 10.dp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = shadowColor,
+                        spotColor = shadowColor,
+                    )
+                    .then(
+                        if (backdrop != null) {
+                            Modifier
+                                .liquidGlass(backdrop, shape, liquidGlassTint())
+                                .border(1.dp, borderColor, shape)
+                        } else {
+                            Modifier
+                                .background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                                .border(1.dp, borderColor, shape)
+                        },
+                    )
+                    .clip(shape),
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    content = content,
+                )
+            }
+        }
+    }
+}
+
+/**
  * 液态玻璃确认弹窗（规范 9.2）：宿主层原地浮出的浮层
  * （不走 miuix SuperDialog——0.8.8 的 SuperDialog 只有
  * backgroundColor、没有可注入的采样面，且它渲染在页面
@@ -476,112 +570,50 @@ fun GlassConfirmDialog(
     confirmText: String,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
-) {
-    if (show) {
-        BackHandler(onBack = onDismiss)
-    }
-    // 减弱动态（规范 §6.9）：进出只走淡入淡出，不缩放。
-    val reduceMotion = GlassDegrade.reduceMotion
-    AnimatedVisibility(
-        visible = show,
-        enter = if (reduceMotion) fadeIn() else fadeIn() + scaleIn(initialScale = 0.92f),
-        exit = if (reduceMotion) fadeOut() else fadeOut() + scaleOut(targetScale = 0.92f),
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.36f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss,
-                    ),
+) {    GlassDialogShell(show = show, backdrop = backdrop, onDismiss = onDismiss) {
+        Text(
+            text = title,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
+        // 正文内滚动（规范第 5 节最大高度）：标题与底部按钮固定。
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Text(
+                text = summary,
+                fontSize = 14.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(top = 8.dp),
             )
-            val shape = RoundedCornerShape(28.dp)
-            val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
-            val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 24.dp)
-                    .fillMaxWidth()
-                    .shadow(
-                        elevation = 10.dp,
-                        shape = shape,
-                        clip = false,
-                        ambientColor = shadowColor,
-                        spotColor = shadowColor,
-                    )
-                    .then(
-                        if (backdrop != null) {
-                            Modifier
-                                .liquidGlass(backdrop, shape, liquidGlassTint())
-                                .border(
-                                    1.dp,
-                                    if (dark) {
-                                        Color.White.copy(alpha = 0.10f)
-                                    } else {
-                                        Color.Black.copy(alpha = 0.07f)
-                                    },
-                                    shape,
-                                )
-                        } else {
-                            Modifier
-                                .background(MiuixTheme.colorScheme.surfaceContainer, shape)
-                                .border(
-                                    1.dp,
-                                    if (dark) {
-                                        Color.White.copy(alpha = 0.10f)
-                                    } else {
-                                        Color.Black.copy(alpha = 0.07f)
-                                    },
-                                    shape,
-                                )
-                        },
-                    )
-                    .clip(shape),
-            ) {
-                Column(modifier = Modifier.padding(24.dp)) {
-                    Text(
-                        text = title,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = summary,
-                        fontSize = 14.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 20.dp),
-                    ) {
-                        // 规范 11.5：对话框双钮高 48dp、圆角 24dp
-                        // 全胶囊、等宽、间距 12dp（不许被 miuix 库
-                        // 默认的 40dp 高 / 16dp 圆角带着走）。
-                        TextButton(
-                            text = cancelText,
-                            onClick = onDismiss,
-                            modifier = Modifier.weight(1f),
-                            cornerRadius = 24.dp,
-                            minHeight = 48.dp,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        TextButton(
-                            text = confirmText,
-                            onClick = onConfirm,
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                            modifier = Modifier.weight(1f),
-                            cornerRadius = 24.dp,
-                            minHeight = 48.dp,
-                        )
-                    }
-                }
-            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 20.dp),
+        ) {
+            // 规范 11.5：对话框双钮高 48dp、圆角 24dp
+            // 全胶囊、等宽、间距 12dp（不许被 miuix 库
+            // 默认的 40dp 高 / 16dp 圆角带着走）。
+            TextButton(
+                text = cancelText,
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f),
+                cornerRadius = 24.dp,
+                minHeight = 48.dp,
+            )
+            Spacer(Modifier.width(12.dp))
+            TextButton(
+                text = confirmText,
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                modifier = Modifier.weight(1f),
+                cornerRadius = 24.dp,
+                minHeight = 48.dp,
+            )
         }
     }
 }
@@ -1164,98 +1196,32 @@ private fun GlassDialogSurface(
     onDismiss: () -> Unit,
     dismissOnClickOutside: Boolean,
     content: @Composable () -> Unit,
-) {
-    if (show) {
-        BackHandler(onBack = onDismiss)
-    }
-    val reduceMotion = GlassDegrade.reduceMotion
-    AnimatedVisibility(
-        visible = show,
-        enter = if (reduceMotion) fadeIn() else fadeIn() + scaleIn(initialScale = 0.92f),
-        exit = if (reduceMotion) fadeOut() else fadeOut() + scaleOut(targetScale = 0.92f),
+) {    GlassDialogShell(
+        show = show,
+        backdrop = backdrop,
+        onDismiss = onDismiss,
+        dismissOnClickOutside = dismissOnClickOutside,
+        imePadding = true,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding(),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.36f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        if (dismissOnClickOutside) onDismiss()
-                    },
+        if (title != null) {
+            Text(
+                text = title,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 12.dp),
             )
-            val shape = RoundedCornerShape(28.dp)
-            val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
-            val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 24.dp, vertical = 24.dp)
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp)
-                    .shadow(
-                        elevation = 10.dp,
-                        shape = shape,
-                        clip = false,
-                        ambientColor = shadowColor,
-                        spotColor = shadowColor,
-                    )
-                    .then(
-                        if (backdrop != null) {
-                            Modifier
-                                .liquidGlass(backdrop, shape, liquidGlassTint())
-                                .border(
-                                    1.dp,
-                                    if (dark) {
-                                        Color.White.copy(alpha = 0.10f)
-                                    } else {
-                                        Color.Black.copy(alpha = 0.07f)
-                                    },
-                                    shape,
-                                )
-                        } else {
-                            Modifier
-                                .background(MiuixTheme.colorScheme.surfaceContainer, shape)
-                                .border(
-                                    1.dp,
-                                    if (dark) {
-                                        Color.White.copy(alpha = 0.10f)
-                                    } else {
-                                        Color.Black.copy(alpha = 0.07f)
-                                    },
-                                    shape,
-                                )
-                        },
-                    )
-                    .clip(shape),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(24.dp),
-                ) {
-                    if (title != null) {
-                        Text(
-                            text = title,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(bottom = 12.dp),
-                        )
-                    }
-                    content()
-                }
-            }
+        }
+        // 内容内滚动（规范第 5 节最大高度）：标题固定。
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            content()
         }
     }
 }
-
 /**
  * 单选行（规范 §4.3/第 5 节，v1.15.0）：替代 miuix
  * SuperDropdown 的实色弹出列表——行尾显示当前值，点行
@@ -1401,94 +1367,32 @@ private fun GlassHelpDialog(
     msg: GlassHelp.Msg?,
     backdrop: LayerBackdrop?,
     onDismiss: () -> Unit,
-) {
-    if (msg != null) {
-        BackHandler(onBack = onDismiss)
-    }
-    var lastMsg by remember { mutableStateOf<GlassHelp.Msg?>(null) }
+) {    var lastMsg by remember { mutableStateOf<GlassHelp.Msg?>(null) }
     LaunchedEffect(msg) {
         if (msg != null) lastMsg = msg
     }
-    val reduceMotion = GlassDegrade.reduceMotion
-    AnimatedVisibility(
-        visible = msg != null,
-        enter = if (reduceMotion) fadeIn() else fadeIn() + scaleIn(initialScale = 0.92f),
-        exit = if (reduceMotion) fadeOut() else fadeOut() + scaleOut(targetScale = 0.92f),
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.36f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss,
-                    ),
+    GlassDialogShell(show = msg != null, backdrop = backdrop, onDismiss = onDismiss) {
+        Text(
+            text = lastMsg?.title.orEmpty(),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
+        // 正文内滚动（规范第 5 节最大高度）：长说明不顶状态栏。
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Text(
+                text = lastMsg?.body.orEmpty(),
+                fontSize = 14.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(top = 8.dp),
             )
-            val shape = RoundedCornerShape(28.dp)
-            val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
-            val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 24.dp)
-                    .fillMaxWidth()
-                    .shadow(
-                        elevation = 10.dp,
-                        shape = shape,
-                        clip = false,
-                        ambientColor = shadowColor,
-                        spotColor = shadowColor,
-                    )
-                    .then(
-                        if (backdrop != null) {
-                            Modifier
-                                .liquidGlass(backdrop, shape, liquidGlassTint())
-                                .border(
-                                    1.dp,
-                                    if (dark) {
-                                        Color.White.copy(alpha = 0.10f)
-                                    } else {
-                                        Color.Black.copy(alpha = 0.07f)
-                                    },
-                                    shape,
-                                )
-                        } else {
-                            Modifier
-                                .background(MiuixTheme.colorScheme.surfaceContainer, shape)
-                                .border(
-                                    1.dp,
-                                    if (dark) {
-                                        Color.White.copy(alpha = 0.10f)
-                                    } else {
-                                        Color.Black.copy(alpha = 0.07f)
-                                    },
-                                    shape,
-                                )
-                        },
-                    )
-                    .clip(shape),
-            ) {
-                Column(modifier = Modifier.padding(24.dp)) {
-                    Text(
-                        text = lastMsg?.title.orEmpty(),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = lastMsg?.body.orEmpty(),
-                        fontSize = 14.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-            }
         }
     }
 }
-
 /** [GlassHelp] 的宿主层渲染（与确认弹窗/底栏同级）。 */
 @Composable
 fun GlassHelpHost(backdrop: LayerBackdrop?) {

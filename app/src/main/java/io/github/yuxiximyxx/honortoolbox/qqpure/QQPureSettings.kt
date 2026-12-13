@@ -173,15 +173,7 @@ private fun QQPureScreen(
             }
 
             if (section == QqSection.Immersive) {
-            item {
-                Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
-                    HelpRow(
-                        title = "QQ阅读沉浸",
-                        help = "让 QQ阅读全部界面的导航条透明沉浸，夜间解锁在「QQ阅读夜间解锁」子页。改开关经直供通道同步给 QQ阅读进程，最迟 3 秒生效；关闭后已经开着的页面要重进一次才恢复原样。",
-                    )
-                }
-            }
-
+            // v1.15.2：首卡 HelpRow 与开关 help 重复同一段，删首卡只留开关处。
             item { SectionTitle("界面") }
             item {
                 Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
