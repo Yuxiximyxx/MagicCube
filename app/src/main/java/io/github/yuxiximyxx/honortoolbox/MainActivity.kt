@@ -1475,6 +1475,8 @@ private fun FloatingGlassBar(
         Triple(ToolboxTab.Settings, MiuixIcons.Settings, "设置"),
     )
     val shape = RoundedCornerShape(percent = 50)
+    // v1.16.0 荣耀通透 SDK 试接：荣耀且支持通透时栏体走系统原生玻璃
+    val honorGlass = glass && rememberHonorGlassSupported()
     val scheme = MiuixTheme.colorScheme
     val darkBar = scheme.surfaceContainer.luminance() < 0.5f
     val surround = dockSurround(darkBar)
@@ -1644,8 +1646,24 @@ private fun FloatingGlassBar(
                     scaleY = bloom
                 },
         ) {
-            // ── 外壳：玻璃开走 LIQUID 链 + 对齐边缘；关走实色 ──
-            Box(
+            // ── 外壳：荣耀通透 SDK 原生玻璃优先；否则玻璃开走
+            // LIQUID 链 + 对齐边缘；关走实色。药丸/手势不变。──
+            if (honorGlass) {
+                HonorGlassShell(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .shadow(
+                            elevation = 10.dp,
+                            shape = shape,
+                            clip = false,
+                            ambientColor = surround.shadowColor,
+                            spotColor = surround.shadowColor,
+                        )
+                        .clip(shape)
+                        .border(1.5.dp, dockRimBrush(surround, 1f), shape),
+                    cornerRadius = DOCK_HEIGHT / 2,
+                )
+            } else Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .shadow(

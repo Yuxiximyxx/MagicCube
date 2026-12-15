@@ -27,8 +27,8 @@ android {
         applicationId = "io.github.yuxiximyxx.honortoolbox"
         minSdk = 34   // Android 14 (MagicOS 8 起，与 MagicPods 一致)
         targetSdk = 35
-        versionCode = 96
-        versionName = "1.15.4"
+        versionCode = 97
+        versionName = "1.16.0"
         // 资源库增强（LibraryPlus 合入）带 DexKit 原生库，只留 arm64
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -186,6 +186,8 @@ configurations.configureEach {
 }
 
 dependencies {
+    // 荣耀通透控件 SDK 11.0.0.134（官方 AAR，app/libs）
+    implementation(files("libs/hnvisualeffect-11.0.0.134.aar"))
     // AndroidX
     implementation("androidx.core:core-ktx:1.13.1")
     // v1.1.0 拆地雷：miuix 0.8.8 的 WindowBottomSheet/WindowDialog/
