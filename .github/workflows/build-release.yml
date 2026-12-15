@@ -48,13 +48,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.15.4-release.apk
+          cp "$SRC" dist/MagicCube-1.16.0-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.15.4-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.16.0-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,27 +66,13 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.15.4
-          name: 魔方 MagicCube 1.15.4
+          tag_name: v1.16.0
+          name: 魔方 MagicCube 1.16.0
           prerelease: false
           body: |
-            ## 魔方 MagicCube 1.15.4
+            ## 魔方 MagicCube 1.16.0
 
             ### 本版变化
 
-            **小星分类同步（与独立版 XiaoxingAuto 1.0.20 同轮）**
-
-            - 打开小星时在它进程内只读读真实分类树（候选实体逐个试，读通转储前 3 条全字段进诊断日志；候选全灭时从账目关系字段反推类名并留转储），与账户同轮同 payload 送回；模块侧与现有分类取并集（只追加缺失对、不删手改分类，收入/支出分别合并），自建收入分类（如「生活费」）确认窗应能搜到。
-            - 父级未知时大类小类同名兜底；收支方向映射不确定时双向都收并在日志标注原始值。
-            - 账户完整性排查：isDeleted 兼容数值型标记、单条提取异常只跳过该条不再整轮报废；诊断日志加同步完整性行（账户原始/删除过滤/无名/异常计数、分类总数与收入/支出对数），可对账。
-
-            **设置页分组修正**
-
-            - 「玻璃质感」是全局设置（底栏、弹窗、说明面板等全部玻璃层共用），从底栏组挪到新增的「界面」组，底栏组只留「悬浮底栏」；组序界面→底栏→关于。玻璃开关不再被悬浮底栏门控，说明文案改全局口径。
-
-            ### 装后须知
-
-            - 覆盖安装即可；作用域无变化。独立版 XiaoxingAuto 请保持停用。
-            - 待真机验：装后打开小星触发同步，再看确认窗搜自建分类（如「生活费」）；若分类没同步到，导出诊断日志看 [sync] 完整性行与分类转储。
-
-          files: dist/*.apk
+            - 试接荣耀通透控件 SDK（Translucent Component Kit 11.0.0.134）：悬浮底栏栏体在荣耀且支持通透模式时走系统原生液态玻璃，跟随系统通透开关/材质/通透度；非荣耀、不支持或玻璃质感关时回落原 Kyant/实色。药丸拖拽与吸附不变。
+            - 待真机验：底栏原生玻璃效果与系统通透设置联动。
