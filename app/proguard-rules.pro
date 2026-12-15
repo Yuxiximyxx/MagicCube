@@ -58,5 +58,6 @@
 -keep class io.github.yuxiximyxx.honortoolbox.xiaoxingauto.** { *; }
 
 # 荣耀通透控件 SDK 11.0.0.134：AAR 内引用系统侧 R 类，R8 勿报缺失；SDK 类名保持
--dontwarn com.hihonor.uikit.**
+-dontwarn com.hihonor.**
 -keep class com.hihonor.uikit.** { *; }
+-keep class com.hihonor.dynamicanimation.** { *; }
