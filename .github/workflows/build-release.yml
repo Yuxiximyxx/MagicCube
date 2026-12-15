@@ -69,6 +69,7 @@ jobs:
           tag_name: v1.16.0
           name: 魔方 MagicCube 1.16.0
           prerelease: false
+          files: dist/*.apk
           body: |
             ## 魔方 MagicCube 1.16.0
 
