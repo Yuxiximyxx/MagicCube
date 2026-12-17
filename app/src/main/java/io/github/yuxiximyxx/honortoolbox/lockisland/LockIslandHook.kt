@@ -1903,7 +1903,7 @@ private object Island {
                 if (bitmap != null && !bitmap.isRecycled) {
                     Bitmap.createScaledBitmap(bitmap, 16, 16, true)
                 } else if (drawable != null) {
-                    val b = Bitmap.createBitmap(16, 16, Bitmap.LockIslandConfig.ARGB_8888)
+                    val b = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
                     val c = Canvas(b)
                     val old = drawable.copyBounds()
                     drawable.setBounds(0, 0, 16, 16)
@@ -3291,7 +3291,7 @@ private object Island {
 
         private fun isDrawableMonochromeWhite(drawable: Drawable): Boolean {
             val bmp = try {
-                val b = Bitmap.createBitmap(12, 12, Bitmap.LockIslandConfig.ARGB_8888)
+                val b = Bitmap.createBitmap(12, 12, Bitmap.Config.ARGB_8888)
                 val c = Canvas(b)
                 val old = drawable.copyBounds()
                 drawable.setBounds(0, 0, 12, 12)
