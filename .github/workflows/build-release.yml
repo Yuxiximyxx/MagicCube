@@ -48,13 +48,15 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/MagicCube-1.16.1-release.apk
+          VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          cp "$SRC" "dist/MagicCube-$VER-release.apk"
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/MagicCube-1.16.1-release.apk
+          "$SDK/apksigner" verify --print-certs dist/MagicCube-${{ env.VER }}-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -66,15 +68,16 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.16.1
-          name: 魔方 MagicCube 1.16.1
+          tag_name: v${{ env.VER }}
+          name: 魔方 MagicCube ${{ env.VER }}
           prerelease: false
           files: dist/*.apk
           body: |
-            ## 魔方 MagicCube 1.16.1
+            ## 魔方 MagicCube ${{ env.VER }}
 
             ### 本版变化
 
-            - 修 v1.16.0 荣耀真机启动即退：荣耀通透 SDK 全链加保护——启用前离屏探针（构造+apply+布局）、factory 失败回落、绘制/布局抛错自摘效果，任一失败自动回落原 Kyant 玻璃，绝不崩。
-            - 底栏触摸穿透：SDK 容器不再吞触摸，tab 点按与药丸拖拽照常。
-            - 待真机验：能正常启动、底栏原生玻璃效果与系统通透设置联动（若探针判定不支持将自动回落 Kyant，观感同 v1.15.4）。
+            - 合入锁屏岛（HonorLockIsland v0.6.0）：锁屏通知收纳底部胶囊堆叠，音乐/实况优先占岛，点按展开原厂通知；关闭锁屏指纹避让（含主题编辑）。入口在系统页「锁屏」组，子页四项开关与独立版一致。
+            - 作用域新增 com.hihonor.wallpapereditor（主题编辑），请在 LSPosed 里勾选；systemui 已有。模块计数 14→15，作用域宿主 27→28。
+            - 装本版后请停用独立版锁屏岛，避免双岛叠加。
+            - 待真机验：锁屏岛四项开关、堆叠/展开、音乐与实况占岛、指纹避让解除。

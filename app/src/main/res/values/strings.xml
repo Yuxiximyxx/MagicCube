@@ -62,6 +62,10 @@
         <item>com.sohu.inputmethod.sogou</item>
         <item>com.baidu.input</item>
         <item>com.iflytek.inputmethod</item>
+        <!-- 锁屏岛（HonorLockIsland 合入，v1.17.0）：systemui
+             已在上方共用，新增主题编辑一个作用域（指纹避让
+             解除） -->
+        <item>com.hihonor.wallpapereditor</item>
     </string-array>
 
     <!-- 图标日夜切换（原 NightIcon 设置项文案，ni_ 前缀防冲突；

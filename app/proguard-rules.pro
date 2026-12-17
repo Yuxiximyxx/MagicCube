@@ -44,6 +44,11 @@
 # 宿主成员，Provider 在 Manifest 里以类名声明
 -keep class io.github.yuxiximyxx.honortoolbox.lockpanel.** { *; }
 
+# 锁屏岛（v1.17.0 合入 HonorLockIsland v0.6.0）：hook 类在
+# SystemUI / 主题编辑进程被装载、大量反射访问宿主成员，
+# 整包保留（与 lockpanel 同口径）
+-keep class io.github.yuxiximyxx.honortoolbox.lockisland.** { *; }
+
 # KeyFill（v1.11.0 合入）：移植树（com.mugua.keyfill）整包
 # 保留——hook 类在系统框架与各输入法进程被装载、大量反射
 # 访问宿主与框架成员；工具箱侧子包（inlinefill）含 Manifest

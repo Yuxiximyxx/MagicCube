@@ -178,6 +178,8 @@ import io.github.yuxiximyxx.honortoolbox.quickgesture.ConfigWriter
 import io.github.yuxiximyxx.honortoolbox.quickgesture.ConfigStore
 import io.github.yuxiximyxx.honortoolbox.quickgesture.GestureConfig
 import io.github.yuxiximyxx.honortoolbox.quickgesture.GestureTarget
+import io.github.yuxiximyxx.honortoolbox.lockisland.LockIslandConfig
+import io.github.yuxiximyxx.honortoolbox.lockisland.LockIslandScreen
 import io.github.yuxiximyxx.honortoolbox.lockpanel.LockPanelScreen
 import io.github.yuxiximyxx.honortoolbox.quickgesture.QuickGestureScreen
 import io.github.yuxiximyxx.honortoolbox.shadeclock.ShadeSettingsScreen
@@ -395,7 +397,7 @@ class MainActivity : ComponentActivity() {
 private enum class ToolboxTab { Home, System, Apps, Settings }
 
 /** 「系统」页内部页：分组总览 / 各功能的完整设置子页。 */
-private enum class SystemPage { Root, QuickGesture, NavWake, Shade, LockPanel, NightIcon, LibraryPlus, HonorSearch }
+private enum class SystemPage { Root, QuickGesture, NavWake, Shade, LockPanel, LockIsland, NightIcon, LibraryPlus, HonorSearch }
 
 /**
  * 「应用」页内部页（v1.11.21 按用途重排后）：总览 / 掌盟净化 /
@@ -448,9 +450,9 @@ private fun ToolboxHost(
     }
     // 作用域宿主数（v1.11.25 口径修正）：声明数组去重后
     // 去掉魔方自身——自身包名只是激活自检标记、不是任何
-    // 功能的 hook 宿主，不算「宿主」。数组 27 项 = 26 个
-    // 不同宿主包 + 自身 1 项（v1.11.28 起含微信/支付宝，
-    // v1.11.39 起含小星记账本体），故此处显示 26。
+    // 功能的 hook 宿主，不算「宿主」。数组 29 项 = 28 个
+    // 不同宿主包 + 自身 1 项（v1.17.0 起含主题编辑），
+    // 故此处显示 28。
     val scopeCount = remember {
         context.resources.getStringArray(R.array.xposedscope)
             .distinct()
@@ -546,6 +548,20 @@ private fun ToolboxHost(
                 mirror.edit().putBoolean("enabled", enabled).apply()
                 val cur = NightIconStore.readState(context) ?: NightIconConfig.State()
                 NightIconStore.writeConfig(context, cur.copy(enabled = enabled))
+            }
+            syncHint = if (ok) null else "配置同步失败，请再操作一次"
+            if (!ok) refresh()
+        }
+    }
+
+    fun setLockisland(enabled: Boolean) {
+        state = state.copy(lockislandEnabled = enabled)
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                // 与锁屏岛子页同源：改镜像偏好 enabled 后重写
+                // lockisland_stamp 下发，其余三项保持镜像原值
+                val cur = LockIslandConfig.readMirror(context)
+                LockIslandConfig.writeMirror(context, cur.copy(enabled = enabled))
             }
             syncHint = if (ok) null else "配置同步失败，请再操作一次"
             if (!ok) refresh()
@@ -658,7 +674,9 @@ private fun ToolboxHost(
                     onOpenQuickGesture = { systemPage = SystemPage.QuickGesture },
                     onOpenNavWake = { systemPage = SystemPage.NavWake },
                     onOpenShade = { systemPage = SystemPage.Shade },
+                    onToggleLockIsland = { setLockisland(it) },
                     onOpenLockPanel = { systemPage = SystemPage.LockPanel },
+                    onOpenLockIsland = { systemPage = SystemPage.LockIsland },
                     onOpenNightIcon = { systemPage = SystemPage.NightIcon },
                     onOpenLibraryPlus = { systemPage = SystemPage.LibraryPlus },
                     onOpenHonorSearch = { systemPage = SystemPage.HonorSearch },
@@ -693,6 +711,10 @@ private fun ToolboxHost(
                     },
                 )
                 SystemPage.LockPanel -> LockPanelScreen(
+                    onBack = { systemPage = SystemPage.Root },
+                    bottomInset = bottomInset,
+                )
+                SystemPage.LockIsland -> LockIslandScreen(
                     onBack = { systemPage = SystemPage.Root },
                     bottomInset = bottomInset,
                 )
@@ -1127,7 +1149,7 @@ private data class FeatureEntry(
 )
 
 /**
- * 功能搜索索引（v1.13.0）：系统页 9 入口 + 应用页 13 入
+ * 功能搜索索引（v1.13.0）：系统页 10 入口 + 应用页 13 入
  * 口，与两页总览条目一一对应（功能只出现一次的架构不
  * 变，搜索只是直达通道）；跳转复用宿主已有的 tab/子页
  * setter 与耳机 Activity Intent。
@@ -1140,6 +1162,7 @@ private fun featureSearchEntries(
 ): List<FeatureEntry> = listOf(
     FeatureEntry("通知中心主题", "通知中心", "系统") { onSystemPage(SystemPage.Shade) },
     FeatureEntry("锁屏快捷面板", "锁屏", "系统") { onSystemPage(SystemPage.LockPanel) },
+    FeatureEntry("锁屏岛", "锁屏", "系统") { onSystemPage(SystemPage.LockIsland) },
     FeatureEntry("图标日夜切换", "桌面与资源库", "系统") { onSystemPage(SystemPage.NightIcon) },
     FeatureEntry("资源库增强", "桌面与资源库", "系统") { onSystemPage(SystemPage.LibraryPlus) },
     FeatureEntry("荣耀搜索", "搜索", "系统") { onSystemPage(SystemPage.HonorSearch) },
@@ -2532,15 +2555,16 @@ private data class ScopeGroup(val title: String, val hosts: List<ScopeHost>)
 
 /**
  * 分组与宿主全清单。数据源 = 清单里的 xposedscope 全量
- * 27 项去掉魔方自身（自身包名只是激活自检标记、不是任何
- * 功能的 hook 宿主，不列），其余 26 个宿主按功能分组；同一
+ * 29 项去掉魔方自身（自身包名只是激活自检标记、不是任何
+ * 功能的 hook 宿主，不列），其余 28 个宿主按功能分组；同一
  * 宿主被多个功能用时在各组里都列（药师同款做法）：
  * - 通知中心主题：systemui 本体 + launcher 只读探针
  *   （ShadeClockHook 的两个分发分支）+ 控制中心进程的
  *   设备中心退出信号发送侧（v1.11.19 合入；该宿主本身
  *   早在 v1.4.0 随耳机功能进作用域清单，计数不变）；
  * - 锁屏：锁屏快捷面板（LockPanel，v1.9.0 合入）的
- *   systemui 本体；
+ *   systemui 本体 + 锁屏岛（v1.17.0 合入）的 systemui 本体
+ *   与主题编辑（指纹避让解除）；
  * - 手势与唤醒：快服务改向的 servicecenter + AI 侧边栏
  *   调出的 hndockbar（v1.11.10）+ 长按唤醒的 systemui
  *   两个包名候选与 magicvoice/brain（后两者只在探针模式
@@ -2573,6 +2597,8 @@ private val SCOPE_GROUPS: List<ScopeGroup> = listOf(
         "锁屏",
         listOf(
             ScopeHost("com.android.systemui", "锁屏快捷面板"),
+            ScopeHost("com.android.systemui", "锁屏岛"),
+            ScopeHost("com.hihonor.wallpapereditor", "锁屏岛 · 主题编辑指纹避让"),
         ),
     ),
     ScopeGroup(
@@ -2911,7 +2937,9 @@ private fun SystemScreen(
     onOpenQuickGesture: () -> Unit,
     onOpenNavWake: () -> Unit,
     onOpenShade: () -> Unit,
+    onToggleLockIsland: (Boolean) -> Unit,
     onOpenLockPanel: () -> Unit,
+    onOpenLockIsland: () -> Unit,
     onOpenNightIcon: () -> Unit,
     onOpenLibraryPlus: () -> Unit,
     onOpenHonorSearch: () -> Unit,
@@ -2970,6 +2998,13 @@ private fun SystemScreen(
                     ) {
                         Text(text = "›", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     }
+                    FeatureRow(
+                        title = "锁屏岛",
+                        help = "锁屏通知收纳到底部胶囊，音乐与实况优先占岛，点按展开原厂通知",
+                        checked = state.lockislandEnabled,
+                        onCheckedChange = onToggleLockIsland,
+                        onClick = onOpenLockIsland,
+                    )
                 }
 
                 SectionTitle(
@@ -3509,6 +3544,8 @@ private data class HomeState(
     val nighticonEnabled: Boolean = false,
     /** 锁屏快捷面板总开关（v1.9.0 合入 LockPanel；镜像偏好 lockpanel_settings 的 master 键）。 */
     val lockpanelEnabled: Boolean = false,
+    /** 锁屏岛总开关（v1.17.0 合入 HonorLockIsland；镜像偏好 lockisland_settings 的 enabled 键，默认开与独立版一致）。 */
+    val lockislandEnabled: Boolean = true,
     /**
      * 设备中心退出返回控制中心（v1.11.19 合入；开关自
      * v1.11.21 起在系统根页设备中心组，落盘仍是 shadeclock
@@ -3555,6 +3592,7 @@ private fun loadHomeState(context: Context): HomeState {
         quickgestureStatus = qgStatus,
         nighticonEnabled = niEnabled,
         lockpanelEnabled = lpPrefs.getBoolean("master", false),
+        lockislandEnabled = LockIslandConfig.readMirror(context).enabled,
         deviceCenterBackEnabled = shadePrefs.getBoolean(ThemeStore.KEY_DEVICE_CENTER_BACK, true),
         featureEnabled = featureEnabled,
         featureTotal = featureTotal,
@@ -3596,7 +3634,7 @@ private val HEYBOX_SWITCH_KEYS: List<String> = listOf(
 /**
  * 首页「已启用模块」计数（v1.11.26 大开关口径，小乐拍板，
  * 取代 v1.11.25 的逐开关 136 口径）：按功能模块计，总数
- * 14——有总开关的模块看总开关，没总开关的模块任一子开
+ * 15——有总开关的模块看总开关，没总开关的模块任一子开
  * 关开着即算启用。判定逐项走各功能自己的配置通道现读、
  * 缺省按各开关自己的默认值：
  * 有总开关（8）：
@@ -3623,8 +3661,10 @@ private val HEYBOX_SWITCH_KEYS: List<String> = listOf(
  *   enabled 总开关（有总开关组，计第 8 个）。
  * - QQ阅读净化（v1.11.46 起）：QqConfig 全表（readAll
  *   现读）任一（无总开关组，计第 6 个；总数随之 13→14）。
+ * - 锁屏岛（v1.17.0 起）：enabled 总开关（有总开关组，
+ *   计第 9 个；总数随之 14→15）。
  * 耳机（Free4/XM4）模块侧没有功能开关（详情页开关行是
- * 耳机本体实时控制），不在这 14 个里。
+ * 耳机本体实时控制），不在这 15 个里。
  */
 private fun countFeatureSwitches(
     context: Context,
@@ -3636,7 +3676,7 @@ private fun countFeatureSwitches(
     fun module(on: Boolean) {
         if (on) enabled++
     }
-    // 有总开关（8）：直接看总开关
+    // 有总开关（9）：直接看总开关
     module(shadeMaster) // 通知中心主题
     module(quickgestureEnabled) // 快服务改向
     val navPrefs = context.getSharedPreferences("navwake_settings", Context.MODE_PRIVATE)
@@ -3646,6 +3686,7 @@ private fun countFeatureSwitches(
     module(WgSettingsStore.bool(context, Config.ENABLE)) // 输入法玻璃
     module(InlineFillStore.enabled(context)) // 内联填充
     module(XiaoxingConfigStore.read(context).enabled) // 小星自动记账
+    module(LockIslandConfig.readMirror(context).enabled) // 锁屏岛
     // 无总开关（6）：任一子开关开着即算启用
     val lp = LpConfigStore.load(context)
     module(
@@ -3668,7 +3709,7 @@ private fun countFeatureSwitches(
     module(HEYBOX_SWITCH_KEYS.any { HeyboxSettingsStore.bool(context, it) }) // 小黑盒增强
     module(ShuqiConfig.readAll(context).values.any { it }) // 书旗净化
     module(QqConfig.readAll(context).values.any { it }) // QQ阅读净化
-    return enabled to 14
+    return enabled to 15
 }
 
 /** 写手势改向开关：改镜像偏好 + 落盘文件（保留已选的左右目标）。 */

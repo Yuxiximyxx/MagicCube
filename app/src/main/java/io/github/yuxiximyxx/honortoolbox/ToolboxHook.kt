@@ -9,6 +9,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
 import io.github.yuxiximyxx.honortoolbox.betterheybox.BetterHeyboxHook
 import io.github.yuxiximyxx.honortoolbox.inlinefill.InlineFillHook
 import io.github.yuxiximyxx.honortoolbox.libraryplus.hook.LibraryPlusHook
+import io.github.yuxiximyxx.honortoolbox.lockisland.LockIslandHook
 import io.github.yuxiximyxx.honortoolbox.lockpanel.LockPanelHook
 import io.github.yuxiximyxx.honortoolbox.magicpods.hook.MagicPodsHook
 import io.github.yuxiximyxx.honortoolbox.magicxm4.hook.MagicXm4Hook
@@ -107,6 +108,11 @@ import io.github.yuxiximyxx.honortoolbox.wetypeglass.WetypeGlassHook
  *   系统侧无门控、无条件安装且绝不读 Provider——启动早期
  *   同步 binder 调用会堵死主线程，v1.11.1 修复定案；
  *   总开关只管输入法侧，见 inlinefill/InlineFillHook）。
+ * - com.android.systemui（同分支追加）+ com.hihonor.wallpapereditor：
+ *   锁屏岛（HonorLockIsland v0.6.0 合入，v1.17.0；hook 逻辑
+ *   零改动，总开关在它自己的 lockisland_stamp.txt 里、默认
+ *   开，不经 FeatureGate；wallpapereditor 分支只做主题编辑
+ *   指纹避让解除，见 lockisland/LockIslandHook）。
  * - com.tencent.wetype / com.xiaomi.type /
  *   com.sohu.inputmethod.sogou / com.baidu.input /
  *   com.iflytek.inputmethod / com.bytedance.android.doubaoime：
@@ -156,6 +162,10 @@ class ToolboxHook : IXposedHookLoadPackage, IXposedHookInitPackageResources {
                 // 无条件安装全部 hook、idle until cfg loads，与
                 // 本分支既有 hook 并存不冲突，口径见文件头
                 LockPanelHook().handleLoadPackage(lpparam)
+                // 锁屏岛（HonorLockIsland 合入，v1.17.0）：与锁屏
+                // 快捷面板同宿主并行，总开关在 lockisland_stamp
+                // 里现读、默认开，口径见文件头
+                LockIslandHook().handleLoadPackage(lpparam)
                 // AI 侧边栏客户端（接法 C，v1.11.14）：在本进程
                 // 注册模块广播接收器，收到快服务决策点的广播后
                 // 借宿主自家 sDockService 代理呼出侧边栏，无自
@@ -186,6 +196,11 @@ class ToolboxHook : IXposedHookLoadPackage, IXposedHookInitPackageResources {
                         ShadeClockHook.diag(message)
                     }
                 }
+            }
+            "com.hihonor.wallpapereditor" -> {
+                // 锁屏岛的主题编辑侧（v1.17.0）：只解除主题锁屏
+                // 编辑器的指纹避让，分发在 LockIslandHook 内
+                LockIslandHook().handleLoadPackage(lpparam)
             }
             "com.hihonor.systemui",
             "com.hihonor.magicvoice",
