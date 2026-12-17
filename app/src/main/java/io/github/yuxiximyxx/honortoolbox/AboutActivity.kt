@@ -271,6 +271,10 @@ internal fun AboutScreen(onBack: () -> Unit) {
                             "https://github.com/zrmugua/keyfill",
                         )
                         SourceRow(
+                            context, "HonorLockIsland", "锁屏岛",
+                            "https://github.com/Yuxiximyxx/HonorLockIsland",
+                        )
+                        SourceRow(
                             context, "WeTypeInline",
                             "内联填充 · 渲染服务层（自有模块）",
                             "https://github.com/Yuxiximyxx/WeTypeInline",
