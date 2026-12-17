@@ -1155,7 +1155,7 @@ private object Island {
     @Volatile private var lastRealTop: Int = -1
     @Volatile private var internalTopPush = false
     @Volatile private var internalNtfStateUpdate = false
-    @Volatile var globalCfg: Config.Cfg = Config.Cfg()
+    @Volatile var globalCfg: LockIslandConfig.Cfg = LockIslandConfig.Cfg()
     @Volatile private var lastLoggedFpArea = ""
     @Volatile private var lastLoggedLiveSig = ""
 
@@ -1726,7 +1726,7 @@ private object Island {
         @Volatile private var animatingCapsule = false
         @Volatile private var animatingDeckSwitch = false
         @Volatile private var expandAfterMusicKeyguardExit = false
-        @Volatile private var cachedCfg = Config.Cfg()
+        @Volatile private var cachedCfg = LockIslandConfig.Cfg()
         private var lastDisableFpAvoid: Boolean? = null
         private var lastClockSuppressed = false
         private var overlaySiblings: List<View>? = null
