@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.yuxiximyxx.honortoolbox.HelpSwitchRow
+import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
 import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import top.yukonga.miuix.kmp.basic.Card
@@ -41,7 +42,22 @@ fun LockIslandScreen(onBack: () -> Unit, bottomInset: Dp) {
         LockIslandConfig.writeMirror(context, next)
     }
 
-    SubpageScaffold(title = "锁屏岛", onBack = onBack) { topPadding ->
+    SubpageScaffold(
+        title = "锁屏岛",
+        onBack = onBack,
+        actions = {
+            // 顶栏重启钮（小乐 2026-12-17 点名）：锁屏岛两个
+            // 作用域一并重启——系统界面走 restart.txt 令牌、
+            // 主题编辑走 root 强停，与首页重启组同口径。
+            RestartScopeAction(
+                hosts = listOf(
+                    "com.android.systemui",
+                    "com.hihonor.wallpapereditor",
+                ),
+                label = "系统界面与主题编辑",
+            )
+        },
+    ) { topPadding ->
         Column(
             Modifier
                 .fillMaxSize()
