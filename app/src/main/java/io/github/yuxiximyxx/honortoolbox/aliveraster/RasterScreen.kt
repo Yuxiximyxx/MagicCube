@@ -67,6 +67,14 @@ import io.github.yuxiximyxx.honortoolbox.TopBarBackButton
 import io.github.yuxiximyxx.honortoolbox.statusBarTopInset
 import io.github.yuxiximyxx.honortoolbox.topBarGlassBackdrop
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.layout.offset
+import CircleShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -666,18 +674,18 @@ private fun InstantGlassSlider(
     val trackBg = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     var trackWidthPx by remember { mutableFloatStateOf(1f) }
     var dragging by remember { mutableStateOf(false) }
-    val density = androidx.compose.ui.platform.LocalDensity.current
+    val density = LocalDensity.current
     val fraction = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start))
         .coerceIn(0f, 1f)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .androidx.compose.ui.layout.onSizeChanged {
+            .onSizeChanged {
                 trackWidthPx = it.width.toFloat().coerceAtLeast(1f)
             }
-            .androidx.compose.ui.input.pointer.pointerInput(valueRange) {
-                androidx.compose.foundation.gestures.awaitEachGesture {
+            .pointerInput(valueRange) {
+                awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
                     dragging = true
@@ -706,14 +714,14 @@ private fun InstantGlassSlider(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
+                .clip(CircleShape)
                 .background(trackBg),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction)
                     .height(6.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .clip(CircleShape)
                     .background(primary),
             )
         }
@@ -722,13 +730,13 @@ private fun InstantGlassSlider(
         val offsetX = ((trackWidthPx - thumbSizePx) * fraction).roundToInt().coerceAtLeast(0)
         Box(
             modifier = Modifier
-                .androidx.compose.foundation.layout.offset {
-                    androidx.compose.ui.unit.IntOffset(offsetX, 0)
+                .offset {
+                    IntOffset(offsetX, 0)
                 }
                 .size(thumbSize)
-                .background(Color.White, androidx.compose.foundation.shape.CircleShape)
-                .androidx.compose.foundation.border(
-                    1.5.dp, primary, androidx.compose.foundation.shape.CircleShape,
+                .background(Color.White, CircleShape)
+                .border(
+                    1.5.dp, primary, CircleShape,
                 ),
         )
     }
