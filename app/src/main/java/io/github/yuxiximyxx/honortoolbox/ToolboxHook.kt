@@ -22,6 +22,7 @@ import io.github.yuxiximyxx.honortoolbox.quickgesture.QuickGestureHook
 import io.github.yuxiximyxx.honortoolbox.quickgesture.QuickGestureSideHook
 import io.github.yuxiximyxx.honortoolbox.searchalias.SearchAliasHook
 import io.github.yuxiximyxx.honortoolbox.shuqipure.ShuqiPureHook
+import io.github.yuxiximyxx.honortoolbox.split9010.Split9010Hook
 import io.github.yuxiximyxx.honortoolbox.qqpure.QQPureHook
 import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.XiaoxingAccountSync
 import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.XiaoxingHook
@@ -113,6 +114,12 @@ import io.github.yuxiximyxx.honortoolbox.wetypeglass.WetypeGlassHook
  *   零改动，总开关在它自己的 lockisland_stamp.txt 里、默认
  *   开，不经 FeatureGate；wallpapereditor 分支只做主题编辑
  *   指纹避让解除，见 lockisland/LockIslandHook）。
+ * - com.android.systemui（同分支追加）：90:10 分屏
+ *   （HonorSplit9010 v0.3.0 合入，v1.18.0；5 个核心
+ *   hook + 三重熔断逐字移植，总开关在它自己的
+ *   split9010_stamp.txt 里、默认开，不经 FeatureGate，
+ *   作用域与锁屏岛等共用 systemui、不新增，见
+ *   split9010/Split9010Hook）。
  * - com.tencent.wetype / com.xiaomi.type /
  *   com.sohu.inputmethod.sogou / com.baidu.input /
  *   com.iflytek.inputmethod / com.bytedance.android.doubaoime：
@@ -166,6 +173,11 @@ class ToolboxHook : IXposedHookLoadPackage, IXposedHookInitPackageResources {
                 // 快捷面板同宿主并行，总开关在 lockisland_stamp
                 // 里现读、默认开，口径见文件头
                 LockIslandHook().handleLoadPackage(lpparam)
+                // 90:10 分屏（HonorSplit9010 合入，v1.18.0）：
+                // 解锁原厂 ExternalOffscreenRatios 引擎，与本
+                // 分支既有 hook 并行，总开关在 split9010_stamp
+                // 里现读、默认开，口径见文件头
+                Split9010Hook().handleLoadPackage(lpparam)
                 // AI 侧边栏客户端（接法 C，v1.11.14）：在本进程
                 // 注册模块广播接收器，收到快服务决策点的广播后
                 // 借宿主自家 sDockService 代理呼出侧边栏，无自

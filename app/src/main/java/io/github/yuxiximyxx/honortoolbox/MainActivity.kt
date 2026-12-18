@@ -180,6 +180,8 @@ import io.github.yuxiximyxx.honortoolbox.quickgesture.GestureConfig
 import io.github.yuxiximyxx.honortoolbox.quickgesture.GestureTarget
 import io.github.yuxiximyxx.honortoolbox.lockisland.LockIslandConfig
 import io.github.yuxiximyxx.honortoolbox.lockisland.LockIslandScreen
+import io.github.yuxiximyxx.honortoolbox.split9010.Split9010Config
+import io.github.yuxiximyxx.honortoolbox.split9010.Split9010Screen
 import io.github.yuxiximyxx.honortoolbox.lockpanel.LockPanelScreen
 import io.github.yuxiximyxx.honortoolbox.quickgesture.QuickGestureScreen
 import io.github.yuxiximyxx.honortoolbox.shadeclock.ShadeSettingsScreen
@@ -397,7 +399,7 @@ class MainActivity : ComponentActivity() {
 private enum class ToolboxTab { Home, System, Apps, Settings }
 
 /** 「系统」页内部页：分组总览 / 各功能的完整设置子页。 */
-private enum class SystemPage { Root, QuickGesture, NavWake, Shade, LockPanel, LockIsland, NightIcon, LibraryPlus, HonorSearch }
+private enum class SystemPage { Root, QuickGesture, NavWake, Shade, LockPanel, LockIsland, Split9010, NightIcon, LibraryPlus, HonorSearch }
 
 /**
  * 「应用」页内部页（v1.11.21 按用途重排后）：总览 / 掌盟净化 /
@@ -568,6 +570,20 @@ private fun ToolboxHost(
         }
     }
 
+    fun setSplit9010(enabled: Boolean) {
+        state = state.copy(split9010Enabled = enabled)
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                // 与 90:10 分屏子页同源：改镜像偏好 enabled 后
+                // 重写 split9010_stamp 下发，其余两项保持镜像原值
+                val cur = Split9010Config.readMirror(context)
+                Split9010Config.writeMirror(context, cur.copy(enabled = enabled))
+            }
+            syncHint = if (ok) null else "配置同步失败，请再操作一次"
+            if (!ok) refresh()
+        }
+    }
+
     fun setDeviceCenterBack(enabled: Boolean) {
         state = state.copy(deviceCenterBackEnabled = enabled)
         scope.launch {
@@ -677,6 +693,8 @@ private fun ToolboxHost(
                     onToggleLockIsland = { setLockisland(it) },
                     onOpenLockPanel = { systemPage = SystemPage.LockPanel },
                     onOpenLockIsland = { systemPage = SystemPage.LockIsland },
+                    onToggleSplit9010 = { setSplit9010(it) },
+                    onOpenSplit9010 = { systemPage = SystemPage.Split9010 },
                     onOpenNightIcon = { systemPage = SystemPage.NightIcon },
                     onOpenLibraryPlus = { systemPage = SystemPage.LibraryPlus },
                     onOpenHonorSearch = { systemPage = SystemPage.HonorSearch },
@@ -715,6 +733,10 @@ private fun ToolboxHost(
                     bottomInset = bottomInset,
                 )
                 SystemPage.LockIsland -> LockIslandScreen(
+                    onBack = { systemPage = SystemPage.Root },
+                    bottomInset = bottomInset,
+                )
+                SystemPage.Split9010 -> Split9010Screen(
                     onBack = { systemPage = SystemPage.Root },
                     bottomInset = bottomInset,
                 )
@@ -1132,7 +1154,7 @@ private fun ToolboxHost(
 
 /** 系统页分组（与 SystemScreen 内 SectionTitle 逐字一致，胶囊行与锚点共用）。 */
 private val SYSTEM_GROUP_LABELS = listOf(
-    "通知中心", "锁屏", "桌面与资源库", "搜索", "手势与唤醒", "设备中心",
+    "通知中心", "锁屏", "分屏", "桌面与资源库", "搜索", "手势与唤醒", "设备中心",
 )
 
 /** 应用页分组（与 AppsScreen 内 SectionTitle 逐字一致）。 */
@@ -1149,7 +1171,7 @@ private data class FeatureEntry(
 )
 
 /**
- * 功能搜索索引（v1.13.0）：系统页 10 入口 + 应用页 13 入
+ * 功能搜索索引（v1.13.0）：系统页 11 入口 + 应用页 13 入
  * 口，与两页总览条目一一对应（功能只出现一次的架构不
  * 变，搜索只是直达通道）；跳转复用宿主已有的 tab/子页
  * setter 与耳机 Activity Intent。
@@ -1163,6 +1185,7 @@ private fun featureSearchEntries(
     FeatureEntry("通知中心主题", "通知中心", "系统") { onSystemPage(SystemPage.Shade) },
     FeatureEntry("锁屏快捷面板", "锁屏", "系统") { onSystemPage(SystemPage.LockPanel) },
     FeatureEntry("锁屏岛", "锁屏", "系统") { onSystemPage(SystemPage.LockIsland) },
+    FeatureEntry("90:10 分屏", "分屏", "系统") { onSystemPage(SystemPage.Split9010) },
     FeatureEntry("图标日夜切换", "桌面与资源库", "系统") { onSystemPage(SystemPage.NightIcon) },
     FeatureEntry("资源库增强", "桌面与资源库", "系统") { onSystemPage(SystemPage.LibraryPlus) },
     FeatureEntry("荣耀搜索", "搜索", "系统") { onSystemPage(SystemPage.HonorSearch) },
@@ -2565,6 +2588,8 @@ private data class ScopeGroup(val title: String, val hosts: List<ScopeHost>)
  * - 锁屏：锁屏快捷面板（LockPanel，v1.9.0 合入）的
  *   systemui 本体 + 锁屏岛（v1.17.0 合入）的 systemui 本体
  *   与主题编辑（指纹避让解除）；
+ * - 分屏：90:10 分屏（v1.18.0 合入）的 systemui 本体
+ *   （与锁屏等共用同一宿主，不新增作用域项）；
  * - 手势与唤醒：快服务改向的 servicecenter + AI 侧边栏
  *   调出的 hndockbar（v1.11.10）+ 长按唤醒的 systemui
  *   两个包名候选与 magicvoice/brain（后两者只在探针模式
@@ -2599,6 +2624,12 @@ private val SCOPE_GROUPS: List<ScopeGroup> = listOf(
             ScopeHost("com.android.systemui", "锁屏快捷面板"),
             ScopeHost("com.android.systemui", "锁屏岛"),
             ScopeHost("com.hihonor.wallpapereditor", "锁屏岛 · 主题编辑指纹避让"),
+        ),
+    ),
+    ScopeGroup(
+        "分屏",
+        listOf(
+            ScopeHost("com.android.systemui", "90:10 分屏"),
         ),
     ),
     ScopeGroup(
@@ -2940,6 +2971,8 @@ private fun SystemScreen(
     onToggleLockIsland: (Boolean) -> Unit,
     onOpenLockPanel: () -> Unit,
     onOpenLockIsland: () -> Unit,
+    onToggleSplit9010: (Boolean) -> Unit,
+    onOpenSplit9010: () -> Unit,
     onOpenNightIcon: () -> Unit,
     onOpenLibraryPlus: () -> Unit,
     onOpenHonorSearch: () -> Unit,
@@ -3004,6 +3037,23 @@ private fun SystemScreen(
                         checked = state.lockislandEnabled,
                         onCheckedChange = onToggleLockIsland,
                         onClick = onOpenLockIsland,
+                    )
+                }
+
+                SectionTitle(
+                    text = "分屏",
+                    modifier = Modifier.onGloballyPositioned {
+                        onAnchor("分屏", it.positionInParent().y.roundToInt())
+                    },
+                    insideMargin = PaddingValues(start = 4.dp, top = 16.dp),
+                )
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    FeatureRow(
+                        title = "90:10 分屏",
+                        help = "解锁 90:10 / 10:90 分屏档位，点按露边互换主次",
+                        checked = state.split9010Enabled,
+                        onCheckedChange = onToggleSplit9010,
+                        onClick = onOpenSplit9010,
                     )
                 }
 
@@ -3546,6 +3596,8 @@ private data class HomeState(
     val lockpanelEnabled: Boolean = false,
     /** 锁屏岛总开关（v1.17.0 合入 HonorLockIsland；镜像偏好 lockisland_settings 的 enabled 键，默认开与独立版一致）。 */
     val lockislandEnabled: Boolean = true,
+    /** 90:10 分屏总开关（v1.18.0 合入 HonorSplit9010；镜像偏好 split9010_settings 的 enabled 键，默认开与独立版一致）。 */
+    val split9010Enabled: Boolean = true,
     /**
      * 设备中心退出返回控制中心（v1.11.19 合入；开关自
      * v1.11.21 起在系统根页设备中心组，落盘仍是 shadeclock
@@ -3593,6 +3645,7 @@ private fun loadHomeState(context: Context): HomeState {
         nighticonEnabled = niEnabled,
         lockpanelEnabled = lpPrefs.getBoolean("master", false),
         lockislandEnabled = LockIslandConfig.readMirror(context).enabled,
+        split9010Enabled = Split9010Config.readMirror(context).enabled,
         deviceCenterBackEnabled = shadePrefs.getBoolean(ThemeStore.KEY_DEVICE_CENTER_BACK, true),
         featureEnabled = featureEnabled,
         featureTotal = featureTotal,
@@ -3634,7 +3687,7 @@ private val HEYBOX_SWITCH_KEYS: List<String> = listOf(
 /**
  * 首页「已启用模块」计数（v1.11.26 大开关口径，小乐拍板，
  * 取代 v1.11.25 的逐开关 136 口径）：按功能模块计，总数
- * 15——有总开关的模块看总开关，没总开关的模块任一子开
+ * 16——有总开关的模块看总开关，没总开关的模块任一子开
  * 关开着即算启用。判定逐项走各功能自己的配置通道现读、
  * 缺省按各开关自己的默认值：
  * 有总开关（8）：
@@ -3663,8 +3716,10 @@ private val HEYBOX_SWITCH_KEYS: List<String> = listOf(
  *   现读）任一（无总开关组，计第 6 个；总数随之 13→14）。
  * - 锁屏岛（v1.17.0 起）：enabled 总开关（有总开关组，
  *   计第 9 个；总数随之 14→15）。
+ * - 90:10 分屏（v1.18.0 起）：enabled 总开关（有总开关
+ *   组，计第 10 个；总数随之 15→16）。
  * 耳机（Free4/XM4）模块侧没有功能开关（详情页开关行是
- * 耳机本体实时控制），不在这 15 个里。
+ * 耳机本体实时控制），不在这 16 个里。
  */
 private fun countFeatureSwitches(
     context: Context,
@@ -3676,7 +3731,7 @@ private fun countFeatureSwitches(
     fun module(on: Boolean) {
         if (on) enabled++
     }
-    // 有总开关（9）：直接看总开关
+    // 有总开关（10）：直接看总开关
     module(shadeMaster) // 通知中心主题
     module(quickgestureEnabled) // 快服务改向
     val navPrefs = context.getSharedPreferences("navwake_settings", Context.MODE_PRIVATE)
@@ -3687,6 +3742,7 @@ private fun countFeatureSwitches(
     module(InlineFillStore.enabled(context)) // 内联填充
     module(XiaoxingConfigStore.read(context).enabled) // 小星自动记账
     module(LockIslandConfig.readMirror(context).enabled) // 锁屏岛
+    module(Split9010Config.readMirror(context).enabled) // 90:10 分屏
     // 无总开关（6）：任一子开关开着即算启用
     val lp = LpConfigStore.load(context)
     module(
@@ -3709,7 +3765,7 @@ private fun countFeatureSwitches(
     module(HEYBOX_SWITCH_KEYS.any { HeyboxSettingsStore.bool(context, it) }) // 小黑盒增强
     module(ShuqiConfig.readAll(context).values.any { it }) // 书旗净化
     module(QqConfig.readAll(context).values.any { it }) // QQ阅读净化
-    return enabled to 15
+    return enabled to 16
 }
 
 /** 写手势改向开关：改镜像偏好 + 落盘文件（保留已选的左右目标）。 */
