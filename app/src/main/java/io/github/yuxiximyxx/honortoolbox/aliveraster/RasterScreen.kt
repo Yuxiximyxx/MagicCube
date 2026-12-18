@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -52,20 +51,14 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import io.github.yuxiximyxx.honortoolbox.BlurTopBarScaffold
-import io.github.yuxiximyxx.honortoolbox.GlassActionButton
 import io.github.yuxiximyxx.honortoolbox.GlassToast
 import io.github.yuxiximyxx.honortoolbox.HelpIcon
+import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
+import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.SectionTitle
-import io.github.yuxiximyxx.honortoolbox.TopBarBackButton
-import io.github.yuxiximyxx.honortoolbox.statusBarTopInset
-import io.github.yuxiximyxx.honortoolbox.topBarGlassBackdrop
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -170,49 +163,21 @@ fun RasterScreen(onBack: () -> Unit, bottomInset: Dp) {
     }
     LaunchedEffect(Unit) { reloadProbeLog() }
 
-    BlurTopBarScaffold(
-        initialTopBarHeight = statusBarTopInset() + 72.dp,
-        backgroundColor = MiuixTheme.colorScheme.surface,
-        topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TopBarBackButton(onClick = onBack)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                    text = "光栅壁纸",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    )
-                }
-                GlassActionButton(
-                    backdrop = topBarGlassBackdrop(),
-                    onClick = {
-                        if (importing) return@GlassActionButton
-                        if (config.slotCount >= RasterConfig.MAX_SLOTS) {
-                            GlassToast.show("已达 ${RasterConfig.MAX_SLOTS} 张上限")
-                        } else {
-                            photoPicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                            )
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Add,
-                        contentDescription = "添加光栅照片",
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
+    // 顶栏走子页统一骨架（v1.19.1 修）：原手写 Row 边距
+    // 16dp 与 TopBarBackButton 自带 start 16dp 叠加，返回
+    // 钮被推到距边 32dp、28sp 大标题挤在左侧，与其他子页
+    // 不齐。SubpageScaffold 与锁屏岛/分屏子页同款：返回钮
+    // 距边 16dp、标题居中、动作钮右缘 16dp。右上角原 +
+    // 添加与下方「添加照片」重复（小乐点名删），换重启
+    // 作用域钮（作用域仅系统界面，与分屏子页同口径）。
+    SubpageScaffold(
+        title = "光栅壁纸",
+        onBack = onBack,
+        actions = {
+            RestartScopeAction(
+                hosts = listOf("com.android.systemui"),
+                label = "系统界面",
+            )
         },
     ) { topPadding ->
         Box(
