@@ -279,6 +279,10 @@ internal fun AboutScreen(onBack: () -> Unit) {
                             "https://github.com/Yuxiximyxx/HonorSplit9010",
                         )
                         SourceRow(
+                            context, "HonorAliveRaster", "光栅壁纸",
+                            "https://github.com/Yuxiximyxx/HonorAliveRaster",
+                        )
+                        SourceRow(
                             context, "WeTypeInline",
                             "内联填充 · 渲染服务层（自有模块）",
                             "https://github.com/Yuxiximyxx/WeTypeInline",

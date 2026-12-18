@@ -66,3 +66,6 @@
 -dontwarn com.hihonor.**
 -keep class com.hihonor.uikit.** { *; }
 -keep class com.hihonor.dynamicanimation.** { *; }
+
+# 光栅壁纸（v1.19.0 合入）：壁纸服务/hook 入口与配置类保名
+-keep class io.github.yuxiximyxx.honortoolbox.aliveraster.** { *; }

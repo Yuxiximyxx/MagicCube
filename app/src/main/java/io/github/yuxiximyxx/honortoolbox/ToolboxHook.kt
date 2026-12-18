@@ -23,6 +23,7 @@ import io.github.yuxiximyxx.honortoolbox.quickgesture.QuickGestureSideHook
 import io.github.yuxiximyxx.honortoolbox.searchalias.SearchAliasHook
 import io.github.yuxiximyxx.honortoolbox.shuqipure.ShuqiPureHook
 import io.github.yuxiximyxx.honortoolbox.split9010.Split9010Hook
+import io.github.yuxiximyxx.honortoolbox.aliveraster.SystemUiProbeHook
 import io.github.yuxiximyxx.honortoolbox.qqpure.QQPureHook
 import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.XiaoxingAccountSync
 import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.XiaoxingHook
@@ -120,6 +121,12 @@ import io.github.yuxiximyxx.honortoolbox.wetypeglass.WetypeGlassHook
  *   split9010_stamp.txt 里、默认开，不经 FeatureGate，
  *   作用域与锁屏岛等共用 systemui、不新增，见
  *   split9010/Split9010Hook）。
+ * - com.android.systemui（同分支追加）：光栅壁纸
+ *   （HonorAliveRaster v0.3.13 合入，v1.19.0；锁屏模糊/
+ *   密码盘/取色同步 hook 逐字移植，全部以「魔方壁纸
+ *   服务为活动壁纸」为门控、音乐锁屏避让，不经
+ *   FeatureGate，作用域共用 systemui、不新增，见
+ *   aliveraster/SystemUiProbeHook）。
  * - com.tencent.wetype / com.xiaomi.type /
  *   com.sohu.inputmethod.sogou / com.baidu.input /
  *   com.iflytek.inputmethod / com.bytedance.android.doubaoime：
@@ -178,6 +185,10 @@ class ToolboxHook : IXposedHookLoadPackage, IXposedHookInitPackageResources {
                 // 分支既有 hook 并行，总开关在 split9010_stamp
                 // 里现读、默认开，口径见文件头
                 Split9010Hook().handleLoadPackage(lpparam)
+                // 光栅壁纸（HonorAliveRaster 合入，v1.19.0）：
+                // 锁屏模糊同步桥，与锁屏岛同宿主并行；非光栅
+                // 壁纸时全部 hook 自动放行，口径见文件头
+                runCatching { SystemUiProbeHook.init(lpparam) }
                 // AI 侧边栏客户端（接法 C，v1.11.14）：在本进程
                 // 注册模块广播接收器，收到快服务决策点的广播后
                 // 借宿主自家 sDockService 代理呼出侧边栏，无自
