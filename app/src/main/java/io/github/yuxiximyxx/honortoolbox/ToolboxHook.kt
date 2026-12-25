@@ -220,9 +220,15 @@ class ToolboxHook : IXposedHookLoadPackage, IXposedHookInitPackageResources {
                     }
                 }
             }
-            "com.hihonor.wallpapereditor" -> {
-                // 锁屏岛的主题编辑侧（v1.17.0）：只解除主题锁屏
-                // 编辑器的指纹避让，分发在 LockIslandHook 内
+            "com.hihonor.wallpapereditor",
+            // v1.19.2 随锁屏岛 v0.7.0：录音机振幅 hook +
+            // 高德/百度沉浸导航（默认关，hook 内按配置门控）
+            "com.hihonor.soundrecorder",
+            "com.autonavi.minimap",
+            "com.baidu.BaiduMap" -> {
+                // 锁屏岛的非 SystemUI 侧：主题编辑指纹避让
+                // （v1.17.0）/ 录音振幅 / 沉浸导航，分发在
+                // LockIslandHook 内
                 LockIslandHook().handleLoadPackage(lpparam)
             }
             "com.hihonor.systemui",

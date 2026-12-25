@@ -455,9 +455,9 @@ private fun ToolboxHost(
     }
     // 作用域宿主数（v1.11.25 口径修正）：声明数组去重后
     // 去掉魔方自身——自身包名只是激活自检标记、不是任何
-    // 功能的 hook 宿主，不算「宿主」。数组 29 项 = 28 个
-    // 不同宿主包 + 自身 1 项（v1.17.0 起含主题编辑），
-    // 故此处显示 28。
+    // 功能的 hook 宿主，不算「宿主」。数组 32 项 = 31 个
+    // 不同宿主包 + 自身 1 项（v1.19.2 起含录音机/高德/百度），
+    // 故此处显示 31。
     val scopeCount = remember {
         context.resources.getStringArray(R.array.xposedscope)
             .distinct()
@@ -2603,8 +2603,8 @@ private data class ScopeGroup(val title: String, val hosts: List<ScopeHost>)
 
 /**
  * 分组与宿主全清单。数据源 = 清单里的 xposedscope 全量
- * 29 项去掉魔方自身（自身包名只是激活自检标记、不是任何
- * 功能的 hook 宿主，不列），其余 28 个宿主按功能分组；同一
+ * 32 项去掉魔方自身（自身包名只是激活自检标记、不是任何
+ * 功能的 hook 宿主，不列），其余 31 个宿主按功能分组；同一
  * 宿主被多个功能用时在各组里都列（药师同款做法）：
  * - 通知中心主题：systemui 本体 + launcher 只读探针
  *   （ShadeClockHook 的两个分发分支）+ 控制中心进程的
@@ -2649,6 +2649,9 @@ private val SCOPE_GROUPS: List<ScopeGroup> = listOf(
             ScopeHost("com.android.systemui", "锁屏快捷面板"),
             ScopeHost("com.android.systemui", "锁屏岛"),
             ScopeHost("com.hihonor.wallpapereditor", "锁屏岛 · 主题编辑指纹避让"),
+            ScopeHost("com.hihonor.soundrecorder", "锁屏岛 · 录音波形"),
+            ScopeHost("com.autonavi.minimap", "锁屏岛 · 沉浸导航（默认关）"),
+            ScopeHost("com.baidu.BaiduMap", "锁屏岛 · 沉浸导航（默认关）"),
             ScopeHost("com.android.systemui", "光栅壁纸 · 锁屏模糊同步"),
         ),
     ),

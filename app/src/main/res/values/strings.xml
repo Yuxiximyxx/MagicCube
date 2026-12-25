@@ -64,8 +64,13 @@
         <item>com.iflytek.inputmethod</item>
         <!-- 锁屏岛（HonorLockIsland 合入，v1.17.0）：systemui
              已在上方共用，新增主题编辑一个作用域（指纹避让
-             解除） -->
+             解除）。v1.19.2 随独立版 v0.7.0 再加三个：录音机
+             （录音波形振幅 hook）、高德/百度（沉浸导航，默认
+             关、按需勾选）；时钟实况只解析通知不进作用域 -->
         <item>com.hihonor.wallpapereditor</item>
+        <item>com.hihonor.soundrecorder</item>
+        <item>com.autonavi.minimap</item>
+        <item>com.baidu.BaiduMap</item>
     </string-array>
 
     <!-- 图标日夜切换（原 NightIcon 设置项文案，ni_ 前缀防冲突；
