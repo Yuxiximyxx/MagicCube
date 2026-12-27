@@ -69,3 +69,7 @@
 
 # 光栅壁纸（v1.19.0 合入）：壁纸服务/hook 入口与配置类保名
 -keep class io.github.yuxiximyxx.honortoolbox.aliveraster.** { *; }
+
+# 光栅 Alive 二期离线抠图（v1.20.0）
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**

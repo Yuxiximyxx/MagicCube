@@ -1,5 +1,6 @@
 package io.github.yuxiximyxx.honortoolbox.aliveraster
 
+import android.app.Activity
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.ContentUris
@@ -39,6 +40,12 @@ object RasterStore {
 
     fun localSlotFile(context: Context, index: Int): File =
         File(localCacheDir(context), RasterConfig.slotFileName(index))
+
+    fun localSlotFgFile(context: Context, index: Int): File =
+        File(localCacheDir(context), RasterConfig.slotFgFileName(index))
+
+    fun localSlotBgFile(context: Context, index: Int): File =
+        File(localCacheDir(context), RasterConfig.slotBgFileName(index))
 
     fun loadConfig(context: Context): RasterConfig.Config {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -104,22 +111,28 @@ object RasterStore {
         getWallpaperBindState(context)
     }
 
-    fun launchLiveWallpaperPicker(context: Context): Boolean = runCatching {
+    fun launchLiveWallpaperPicker(context: Context): Result<Unit> {
         val component = ComponentName(context, RasterWallpaperService::class.java)
-        val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
-            putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, component)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-        true
-    }.getOrElse {
-        runCatching {
-            val fallback = Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val primary = runCatching {
+            val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, component)
+                if (context !is Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
             }
-            context.startActivity(fallback)
-            true
-        }.getOrDefault(false)
+            context.startActivity(intent)
+        }
+        if (primary.isSuccess) return primary
+
+        val fallback = runCatching {
+            val chooser = Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER).apply {
+                if (context !is Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            context.startActivity(chooser)
+        }
+        return if (fallback.isSuccess) fallback else primary
     }
 
     /**
@@ -171,10 +184,115 @@ object RasterStore {
             mimeType = "application/octet-stream",
             bytes = bytes,
         )
+        // 导入新图后清除该槽位旧的前景抠图，等待重新抠图
+        clearSlotForeground(context, slotIndex)
         System.currentTimeMillis()
     }
 
-    /** 交换两个槽位的图片文件并同步到共享目录。 */
+    /** 保存某槽位带透明通道的前景抠图（slot_i.fg）与可选无痕修补背景图（slot_i.bg）。 */
+    fun saveSlotDepthLayers(
+        context: Context,
+        slotIndex: Int,
+        fgBitmap: Bitmap,
+        healedBgBitmap: Bitmap?,
+    ): Result<Long> = runCatching {
+        val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Bitmap.CompressFormat.WEBP_LOSSY
+        } else {
+            @Suppress("DEPRECATION")
+            Bitmap.CompressFormat.WEBP
+        }
+        val fgBytes = ByteArrayOutputStream().use { baos ->
+            check(fgBitmap.compress(format, 92, baos)) { "前景 WebP 压缩失败" }
+            baos.toByteArray()
+        }
+        localSlotFgFile(context, slotIndex).writeBytes(fgBytes)
+        writeMediaStoreBytes(
+            context = context,
+            displayName = RasterConfig.slotFgFileName(slotIndex),
+            mimeType = "application/octet-stream",
+            bytes = fgBytes,
+        )
+
+        if (healedBgBitmap != null && !healedBgBitmap.isRecycled) {
+            val bgBytes = ByteArrayOutputStream().use { baos ->
+                check(healedBgBitmap.compress(format, 88, baos)) { "修补背景 WebP 压缩失败" }
+                baos.toByteArray()
+            }
+            localSlotBgFile(context, slotIndex).writeBytes(bgBytes)
+            writeMediaStoreBytes(
+                context = context,
+                displayName = RasterConfig.slotBgFileName(slotIndex),
+                mimeType = "application/octet-stream",
+                bytes = bgBytes,
+            )
+        } else {
+            runCatching { localSlotBgFile(context, slotIndex).delete() }
+            runCatching { deleteMediaStoreFile(context, RasterConfig.slotBgFileName(slotIndex)) }
+        }
+        System.currentTimeMillis()
+    }
+
+    fun clearSlotForeground(context: Context, slotIndex: Int) {
+        runCatching { localSlotFgFile(context, slotIndex).delete() }
+        runCatching { deleteMediaStoreFile(context, RasterConfig.slotFgFileName(slotIndex)) }
+        runCatching { localSlotBgFile(context, slotIndex).delete() }
+        runCatching { deleteMediaStoreFile(context, RasterConfig.slotBgFileName(slotIndex)) }
+    }
+
+    fun hasSlotForeground(context: Context, slotIndex: Int): Boolean {
+        val local = localSlotFgFile(context, slotIndex)
+        if (local.isFile && local.length() > 0L) return true
+        return RasterConfig.resolveLatestSlotFgFile(slotIndex) != null
+    }
+
+    /** 加载某槽位带 Alpha 通道的前景抠图（供壁纸服务与 UI 预览使用）。 */
+    fun loadSlotForegroundBitmap(context: Context, slotIndex: Int, maxEdgePx: Int = 1440): Bitmap? {
+        val local = localSlotFgFile(context, slotIndex)
+        val source = when {
+            local.isFile && local.length() > 0L -> local
+            else -> RasterConfig.resolveLatestSlotFgFile(slotIndex)
+        } ?: return null
+        return runCatching {
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(source.absolutePath, opts)
+            var sample = 1
+            val longest = max(opts.outWidth, opts.outHeight)
+            while (longest / sample > maxEdgePx * 2) sample *= 2
+            BitmapFactory.decodeFile(
+                source.absolutePath,
+                BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                },
+            )
+        }.getOrNull()
+    }
+
+    /** 加载某槽位修补去前景后的干净背景图（供 3D 视差零重影底层使用）。 */
+    fun loadSlotHealedBgBitmap(context: Context, slotIndex: Int, maxEdgePx: Int = 1440): Bitmap? {
+        val local = localSlotBgFile(context, slotIndex)
+        val source = when {
+            local.isFile && local.length() > 0L -> local
+            else -> RasterConfig.resolveLatestSlotBgFile(slotIndex)
+        } ?: return null
+        return runCatching {
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(source.absolutePath, opts)
+            var sample = 1
+            val longest = max(opts.outWidth, opts.outHeight)
+            while (longest / sample > maxEdgePx * 2) sample *= 2
+            BitmapFactory.decodeFile(
+                source.absolutePath,
+                BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                },
+            )
+        }.getOrNull()
+    }
+
+    /** 交换两个槽位的图片文件（含前景抠图）并同步到共享目录。 */
     fun swapSlots(context: Context, indexA: Int, indexB: Int, current: RasterConfig.Config): RasterConfig.Config {
         if (indexA == indexB || indexA !in 0 until RasterConfig.MAX_SLOTS || indexB !in 0 until RasterConfig.MAX_SLOTS) {
             return current
@@ -199,39 +317,93 @@ object RasterStore {
             deleteMediaStoreFile(context, RasterConfig.slotFileName(indexB))
         }
 
+        val fgA = localSlotFgFile(context, indexA)
+        val fgB = localSlotFgFile(context, indexB)
+        val fgBytesA = if (fgA.isFile) fgA.readBytes() else null
+        val fgBytesB = if (fgB.isFile) fgB.readBytes() else null
+        if (fgBytesB != null) {
+            fgA.writeBytes(fgBytesB)
+            writeMediaStoreBytes(context, RasterConfig.slotFgFileName(indexA), "application/octet-stream", fgBytesB)
+        } else {
+            clearSlotForeground(context, indexA)
+        }
+        if (fgBytesA != null) {
+            fgB.writeBytes(fgBytesA)
+            writeMediaStoreBytes(context, RasterConfig.slotFgFileName(indexB), "application/octet-stream", fgBytesA)
+        } else {
+            clearSlotForeground(context, indexB)
+        }
+
         val now = System.currentTimeMillis()
         val newStamps = current.slotStamps.toMutableList()
         newStamps[indexA] = if (bytesB != null) now else 0L
         newStamps[indexB] = if (bytesA != null) now else 0L
-        return saveConfig(context, current.copy(slotStamps = newStamps))
+
+        val newDepthStamps = current.depthStamps.toMutableList()
+        newDepthStamps[indexA] = if (fgBytesB != null) now else 0L
+        newDepthStamps[indexB] = if (fgBytesA != null) now else 0L
+
+        val newDepthEnabled = current.depthSlotEnabled.toMutableList()
+        val tmpEn = newDepthEnabled[indexA]
+        newDepthEnabled[indexA] = newDepthEnabled[indexB]
+        newDepthEnabled[indexB] = tmpEn
+
+        return saveConfig(
+            context,
+            current.copy(
+                slotStamps = newStamps,
+                depthStamps = newDepthStamps,
+                depthSlotEnabled = newDepthEnabled,
+            ),
+        )
     }
 
-    /** 删除指定槽位并将后续槽位前移补齐，确保有效图片始终紧凑在 0..slotCount-1。 */
+    /** 删除指定槽位并将后续槽位前移补齐（同步移动前景抠图），确保有效图片始终紧凑在 0..slotCount-1。 */
     fun removeSlotAndCompact(context: Context, removeIndex: Int, current: RasterConfig.Config): RasterConfig.Config {
-        val existingBytes = (0 until current.slotCount).mapNotNull { idx ->
+        data class SlotBundle(val img: ByteArray, val fg: ByteArray?, val depthEnabled: Boolean)
+        val existing = (0 until current.slotCount).mapNotNull { idx ->
             if (idx == removeIndex) null
-            else localSlotFile(context, idx).takeIf { it.isFile }?.readBytes()
+            else localSlotFile(context, idx).takeIf { it.isFile }?.readBytes()?.let { img ->
+                val fg = localSlotFgFile(context, idx).takeIf { it.isFile }?.readBytes()
+                SlotBundle(img, fg, current.depthSlotEnabled.getOrElse(idx) { true })
+            }
         }
         val now = System.currentTimeMillis()
         val newStamps = MutableList(RasterConfig.MAX_SLOTS) { 0L }
+        val newDepthStamps = MutableList(RasterConfig.MAX_SLOTS) { 0L }
+        val newDepthEnabled = MutableList(RasterConfig.MAX_SLOTS) { true }
         for (i in 0 until RasterConfig.MAX_SLOTS) {
             val f = localSlotFile(context, i)
-            val b = existingBytes.getOrNull(i)
-            if (b != null) {
-                f.writeBytes(b)
-                writeMediaStoreBytes(context, RasterConfig.slotFileName(i), "application/octet-stream", b)
+            val bundle = existing.getOrNull(i)
+            if (bundle != null) {
+                f.writeBytes(bundle.img)
+                writeMediaStoreBytes(context, RasterConfig.slotFileName(i), "application/octet-stream", bundle.img)
                 newStamps[i] = now
+                newDepthEnabled[i] = bundle.depthEnabled
+                if (bundle.fg != null) {
+                    localSlotFgFile(context, i).writeBytes(bundle.fg)
+                    writeMediaStoreBytes(context, RasterConfig.slotFgFileName(i), "application/octet-stream", bundle.fg)
+                    newDepthStamps[i] = now
+                } else {
+                    clearSlotForeground(context, i)
+                    newDepthStamps[i] = 0L
+                }
             } else {
                 f.delete()
                 deleteMediaStoreFile(context, RasterConfig.slotFileName(i))
+                clearSlotForeground(context, i)
                 newStamps[i] = 0L
+                newDepthStamps[i] = 0L
+                newDepthEnabled[i] = true
             }
         }
         return saveConfig(
             context,
             current.copy(
-                slotCount = existingBytes.size,
+                slotCount = existing.size,
                 slotStamps = newStamps,
+                depthStamps = newDepthStamps,
+                depthSlotEnabled = newDepthEnabled,
             ),
         )
     }
@@ -364,7 +536,7 @@ object RasterStore {
             }
         }
         // 也顺手清理同目录残留的同名文件（如果有权限）
-        val direct = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "HonorAliveRaster/$displayName")
+        val direct = File(RasterConfig.BASE_DIR, displayName)
         if (direct.exists()) direct.delete()
         deleted
     }.getOrDefault(false)

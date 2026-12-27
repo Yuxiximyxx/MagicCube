@@ -23,6 +23,7 @@ import io.github.yuxiximyxx.honortoolbox.quickgesture.QuickGestureSideHook
 import io.github.yuxiximyxx.honortoolbox.searchalias.SearchAliasHook
 import io.github.yuxiximyxx.honortoolbox.shuqipure.ShuqiPureHook
 import io.github.yuxiximyxx.honortoolbox.split9010.Split9010Hook
+import io.github.yuxiximyxx.honortoolbox.aliveraster.SystemServerPowerHook
 import io.github.yuxiximyxx.honortoolbox.aliveraster.SystemUiProbeHook
 import io.github.yuxiximyxx.honortoolbox.qqpure.QQPureHook
 import io.github.yuxiximyxx.honortoolbox.xiaoxingauto.XiaoxingAccountSync
@@ -122,7 +123,7 @@ import io.github.yuxiximyxx.honortoolbox.wetypeglass.WetypeGlassHook
  *   作用域与锁屏岛等共用 systemui、不新增，见
  *   split9010/Split9010Hook）。
  * - com.android.systemui（同分支追加）：光栅壁纸
- *   （HonorAliveRaster v0.3.13 合入，v1.19.0；锁屏模糊/
+ *   （HonorAliveRaster v0.3.13 合入 v1.19.0、v0.7.1 Alive 二期同步 v1.20.0；锁屏模糊/
  *   密码盘/取色同步 hook 逐字移植，全部以「魔方壁纸
  *   服务为活动壁纸」为门控、音乐锁屏避让，不经
  *   FeatureGate，作用域共用 systemui、不新增，见
@@ -160,6 +161,10 @@ class ToolboxHook : IXposedHookLoadPackage, IXposedHookInitPackageResources {
                 // 闸门翻转/样式替换/渲染服务重定向，无条件
                 // 安装、系统侧不读 Provider（v1.11.1 定案）
                 InlineFillHook.installSystem(lpparam)
+                // 光栅壁纸 Alive 二期（HonorAliveRaster v0.7.1 合入，
+                // v1.20.0）：只读 PowerGroup 电源前馈，异步广播通知
+                // 壁纸服务预热；android 作用域与内联填充共用、不新增
+                runCatching { SystemServerPowerHook.init(lpparam) }
             }
             "com.android.systemui" -> {
                 if (FeatureGate.isEnabled(FeatureGate.SHADE_CLOCK, true)) {

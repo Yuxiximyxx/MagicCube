@@ -27,8 +27,8 @@ android {
         applicationId = "io.github.yuxiximyxx.honortoolbox"
         minSdk = 34   // Android 14 (MagicOS 8 起，与 MagicPods 一致)
         targetSdk = 35
-        versionCode = 113
-        versionName = "1.19.3"
+        versionCode = 114
+        versionName = "1.20.0"
         // 资源库增强（LibraryPlus 合入）带 DexKit 原生库，只留 arm64
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -238,6 +238,10 @@ dependencies {
     // 上面的 backdrop 一致。
     implementation("dev.chrisbanes.haze:haze:2.0.1")
     implementation("dev.chrisbanes.haze:haze-blur:2.0.1")
+
+    // 光栅壁纸 Alive 二期（v1.20.0）：本地纯离线前景抠图
+    // ONNX Runtime Mobile + 内置 Apache-2.0 u2netp.onnx 资产
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 
     // MagicPods 合入（v1.4.0）：配置 JSON 与详情页/协议层协程
     // （原 MagicPods 同款版本）

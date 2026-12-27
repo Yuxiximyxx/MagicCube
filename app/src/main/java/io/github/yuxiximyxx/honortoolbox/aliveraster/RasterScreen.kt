@@ -97,6 +97,51 @@ fun RasterScreen(onBack: () -> Unit, bottomInset: Dp) {
         }
     }
     var importing by remember { mutableStateOf(false) }
+    var showAlive by remember { mutableStateOf(false) }
+    var segmenting by remember { mutableStateOf(false) }
+    var segmentStatus by remember { mutableStateOf("") }
+    var fgReadyFlags by remember { mutableStateOf<List<Boolean>>(List(RasterConfig.MAX_SLOTS) { false }) }
+    LaunchedEffect(config.slotCount, config.slotStamps, config.depthStamps) {
+        fgReadyFlags = withContext(Dispatchers.IO) {
+            List(RasterConfig.MAX_SLOTS) { idx -> idx < config.slotCount && RasterStore.hasSlotForeground(context, idx) }
+        }
+    }
+    fun runBatchSegmentation(targetCfg: RasterConfig.Config, forceAll: Boolean) {
+        if (segmenting || targetCfg.slotCount <= 0) return
+        segmenting = true
+        segmentStatus = "正在启动本地离线 AI 抠图…"
+        scope.launch {
+            val (updated, outcomes) = io.github.yuxiximyxx.honortoolbox.aliveraster.depth.DepthSegmenter.segmentAllSlots(
+                context = context,
+                config = targetCfg,
+                forceAll = forceAll,
+                onStatus = { msg -> segmentStatus = msg },
+            )
+            segmenting = false
+            onConfigUpdated(updated)
+            val okCount = outcomes.count { it.success }
+            val firstFail = outcomes.firstOrNull { !it.success }?.message
+            segmentStatus = when {
+                okCount > 0 && firstFail == null -> "全部 $okCount 张照片前景主体已抠图就绪"
+                okCount > 0 -> "已完成 $okCount/${targetCfg.slotCount} 张（$firstFail）"
+                !firstFail.isNullOrBlank() -> firstFail
+                else -> "抠图未完成"
+            }
+            GlassToast.show(segmentStatus, long = firstFail != null)
+        }
+    }
+    if (showAlive) {
+        AliveScreen(
+            config = config,
+            bindState = RasterStore.getWallpaperBindState(context),
+            bottomPadding = bottomPadding,
+            onConfigUpdated = { onConfigUpdated(it) },
+            onApplyWallpaper = { RasterStore.launchLiveWallpaperPicker(context) },
+            onSyncLockscreen = { scope.launch { withContext(Dispatchers.IO) { RasterStore.bindLockscreenFromHome(context) } } },
+            onBack = { showAlive = false },
+        )
+        return
+    }
 
     var thumbs by remember { mutableStateOf<List<Bitmap?>>(List(RasterConfig.MAX_SLOTS) { null }) }
     var sizes by remember { mutableStateOf<List<Long>>(List(RasterConfig.MAX_SLOTS) { 0L }) }
@@ -492,6 +537,314 @@ fun RasterScreen(onBack: () -> Unit, bottomInset: Dp) {
                 }
 
                 RasterSectionTitle(
+                    title = "光栅景深",
+                    helpTitle = "全套空间景深（压时钟 + 3D 视差 + 柔焦）",
+                    helpBody = "内置 100% 本地纯离线通用 AI 抠图模型（U²-NetP，无需联网与谷歌服务，支持人像、二次元、宠物与物体），为每张光栅图秒级提取透明前景。锁屏上前景主体将实时压在荣耀原生时钟前方，并在摇晃切图时与背景产生反向 3D 立体视差及可选背景浅景深柔焦；进入密码盘、展开通知、音乐锁屏或息屏 AOD 时自动淡出退让。",
+                )
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 16.dp,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    ) {
+                        val readyCount = (0 until config.slotCount).count { fgReadyFlags.getOrElse(it) { false } }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val next = !config.depthEnabled
+                                    scope.launch {
+                                        val saved = withContext(Dispatchers.IO) {
+                                            RasterStore.saveConfig(context, config.copy(depthEnabled = next))
+                                        }
+                                        onConfigUpdated(saved)
+                                        if (next && saved.slotCount > 0 && readyCount < saved.slotCount) {
+                                            runBatchSegmentation(saved, forceAll = false)
+                                        }
+                                    }
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "启用光栅景深效果",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = when {
+                                        segmenting -> segmentStatus.ifBlank { "正在 AI 抠图…" }
+                                        !config.depthEnabled -> "关闭状态 · 开启后自动提取前景主体"
+                                        config.slotCount == 0 -> "请先在上方添加壁纸照片"
+                                        readyCount == config.slotCount -> "已就绪 $readyCount/${config.slotCount} 张 · 全程 120Hz 同步"
+                                        else -> "已抠图 $readyCount/${config.slotCount} 张 · 点击下方生成"
+                                    },
+                                    fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                            Switch(
+                                checked = config.depthEnabled,
+                                onCheckedChange = { checked ->
+                                    scope.launch {
+                                        val saved = withContext(Dispatchers.IO) {
+                                            RasterStore.saveConfig(context, config.copy(depthEnabled = checked))
+                                        }
+                                        onConfigUpdated(saved)
+                                        if (checked && saved.slotCount > 0 && readyCount < saved.slotCount) {
+                                            runBatchSegmentation(saved, forceAll = false)
+                                        }
+                                    }
+                                },
+                            )
+                        }
+
+                        AnimatedVisibility(visible = config.depthEnabled) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            scope.launch {
+                                                val saved = withContext(Dispatchers.IO) {
+                                                    RasterStore.saveConfig(
+                                                        context,
+                                                        config.copy(depthClockOcclude = !config.depthClockOcclude),
+                                                    )
+                                                }
+                                                onConfigUpdated(saved)
+                                            }
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "前景压住荣耀原生锁屏时钟",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MiuixTheme.colorScheme.onSurface,
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = if (config.aliveClockEnabled) {
+                                                "当前开启了自绘时钟，关闭自绘时钟后即对荣耀原生时钟生效"
+                                            } else {
+                                                "摇晃切图全程跟手同步，通知/密码盘/音乐锁屏自动淡出"
+                                            },
+                                            fontSize = 12.sp,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    }
+                                    Switch(
+                                        checked = config.depthClockOcclude,
+                                        onCheckedChange = { checked ->
+                                            scope.launch {
+                                                val saved = withContext(Dispatchers.IO) {
+                                                    RasterStore.saveConfig(context, config.copy(depthClockOcclude = checked))
+                                                }
+                                                onConfigUpdated(saved)
+                                            }
+                                        },
+                                    )
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            val nextShared = !config.depthSharedMask
+                                            scope.launch {
+                                                val saved = withContext(Dispatchers.IO) {
+                                                    RasterStore.saveConfig(context, config.copy(depthSharedMask = nextShared))
+                                                }
+                                                onConfigUpdated(saved)
+                                                if (saved.slotCount >= 2) {
+                                                    runBatchSegmentation(saved, forceAll = true)
+                                                }
+                                            }
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "同构图共享清晰主蒙版",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MiuixTheme.colorScheme.onSurface,
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = "适合晨昏/日夜同一构图光栅组：取最清晰帧主蒙版再按各图精修，避免暗夜图丢细枝",
+                                            fontSize = 12.sp,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    }
+                                    Switch(
+                                        checked = config.depthSharedMask,
+                                        onCheckedChange = { checked ->
+                                            scope.launch {
+                                                val saved = withContext(Dispatchers.IO) {
+                                                    RasterStore.saveConfig(context, config.copy(depthSharedMask = checked))
+                                                }
+                                                onConfigUpdated(saved)
+                                                if (saved.slotCount >= 2) {
+                                                    runBatchSegmentation(saved, forceAll = true)
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+
+                                Spacer(Modifier.height(12.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text("3D 立体视差强度", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface)
+                                    Text(
+                                        text = "${(depthParallaxDraft * 100f).roundToInt()}%",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MiuixTheme.colorScheme.primary,
+                                    )
+                                }
+                                InstantGlassSlider(
+                                    value = depthParallaxDraft,
+                                    valueRange = 0f..1f,
+                                    onValueChange = { depthParallaxDraft = it },
+                                    onValueChangeFinished = {
+                                        scope.launch {
+                                            val saved = withContext(Dispatchers.IO) {
+                                                RasterStore.saveConfig(
+                                                    context,
+                                                    config.copy(depthParallaxStrength = depthParallaxDraft),
+                                                )
+                                            }
+                                            onConfigUpdated(saved)
+                                        }
+                                    },
+                                )
+
+                                Spacer(Modifier.height(8.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text("背景浅景深虚化", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface)
+                                    Text(
+                                        text = if (depthBgBlurDraft < 0.02f) "关闭" else "${(depthBgBlurDraft * 100f).roundToInt()}%",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MiuixTheme.colorScheme.primary,
+                                    )
+                                }
+                                InstantGlassSlider(
+                                    value = depthBgBlurDraft,
+                                    valueRange = 0f..1f,
+                                    onValueChange = { depthBgBlurDraft = it },
+                                    onValueChangeFinished = {
+                                        scope.launch {
+                                            val saved = withContext(Dispatchers.IO) {
+                                                RasterStore.saveConfig(
+                                                    context,
+                                                    config.copy(depthBgBlurStrength = depthBgBlurDraft),
+                                                )
+                                            }
+                                            onConfigUpdated(saved)
+                                        }
+                                    },
+                                )
+
+                                Spacer(Modifier.height(8.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text("抠图边缘羽化", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface)
+                                    Text(
+                                        text = "${(depthFeatherDraft * 100f).roundToInt()}%",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MiuixTheme.colorScheme.primary,
+                                    )
+                                }
+                                InstantGlassSlider(
+                                    value = depthFeatherDraft,
+                                    valueRange = 0.05f..1f,
+                                    onValueChange = { depthFeatherDraft = it },
+                                    onValueChangeFinished = {
+                                        scope.launch {
+                                            val saved = withContext(Dispatchers.IO) {
+                                                RasterStore.saveConfig(
+                                                    context,
+                                                    config.copy(depthEdgeFeather = depthFeatherDraft),
+                                                )
+                                            }
+                                            onConfigUpdated(saved)
+                                        }
+                                    },
+                                )
+
+                                Spacer(Modifier.height(10.dp))
+
+                                Button(
+                                    onClick = { runBatchSegmentation(config, forceAll = true) },
+                                    enabled = !segmenting && config.slotCount > 0,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp),
+                                    cornerRadius = 24.dp,
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                ) {
+                                    Text(
+                                        text = if (segmenting) {
+                                            segmentStatus.ifBlank { "正在 AI 抠图…" }
+                                        } else {
+                                            "AI 重新提取全部主体前景（${config.slotCount} 张）"
+                                        },
+                                        fontSize = 14.sp,
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+
+                RasterSectionTitle(
+                    title = "Alive 三态",
+                    helpTitle = "AOD ↔ 锁屏 ↔ 桌面一镜到底",
+                    helpBody = "二阶弹簧物理三态转场、7 套程序化光学样式、镜头推拉与可选自绘时钟，在 Alive 页内调节。",
+                )
+                Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { showAlive = true }.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Alive 设置", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MiuixTheme.colorScheme.onSurface)
+                            Spacer(Modifier.height(2.dp))
+                            Text(if (config.aliveEnabled) "已开启 · 点按进入调节" else "已关闭 · 点按进入调节", fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        }
+                        Text("›", fontSize = 20.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                }
+
+                RasterSectionTitle(
                     title = "探针日志",
                     helpTitle = "防跳步锁屏视图树实证",
                     helpBody = "探针运行于 com.android.systemui，实录 NotificationShadeWindowView 真实子视图类名、ID、可见性与 Z 序，用于确认叠层锚点并避免猜测类名。",
@@ -629,7 +982,7 @@ private fun RasterSectionTitle(title: String, helpTitle: String? = null, helpBod
 
 /** 灵敏度/平滑滑杆（随独立版移植，拇指实色圆钮）。 */
 @Composable
-private fun InstantGlassSlider(
+internal fun InstantGlassSlider(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
