@@ -97,7 +97,6 @@ fun RasterScreen(onBack: () -> Unit, bottomInset: Dp) {
         }
     }
     var importing by remember { mutableStateOf(false) }
-    var showAlive by remember { mutableStateOf(false) }
     var segmenting by remember { mutableStateOf(false) }
     var segmentStatus by remember { mutableStateOf("") }
     var fgReadyFlags by remember { mutableStateOf<List<Boolean>>(List(RasterConfig.MAX_SLOTS) { false }) }
@@ -130,19 +129,6 @@ fun RasterScreen(onBack: () -> Unit, bottomInset: Dp) {
             GlassToast.show(segmentStatus, long = firstFail != null)
         }
     }
-    if (showAlive) {
-        AliveScreen(
-            config = config,
-            bindState = RasterStore.getWallpaperBindState(context),
-            bottomPadding = bottomPadding,
-            onConfigUpdated = { onConfigUpdated(it) },
-            onApplyWallpaper = { RasterStore.launchLiveWallpaperPicker(context) },
-            onSyncLockscreen = { scope.launch { withContext(Dispatchers.IO) { RasterStore.bindLockscreenFromHome(context) } } },
-            onBack = { showAlive = false },
-        )
-        return
-    }
-
     var thumbs by remember { mutableStateOf<List<Bitmap?>>(List(RasterConfig.MAX_SLOTS) { null }) }
     var sizes by remember { mutableStateOf<List<Long>>(List(RasterConfig.MAX_SLOTS) { 0L }) }
 
@@ -827,25 +813,6 @@ fun RasterScreen(onBack: () -> Unit, bottomInset: Dp) {
                     }
                 }
 
-
-                RasterSectionTitle(
-                    title = "Alive 三态",
-                    helpTitle = "AOD ↔ 锁屏 ↔ 桌面一镜到底",
-                    helpBody = "二阶弹簧物理三态转场、7 套程序化光学样式、镜头推拉与可选自绘时钟，在 Alive 页内调节。",
-                )
-                Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { showAlive = true }.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Alive 设置", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MiuixTheme.colorScheme.onSurface)
-                            Spacer(Modifier.height(2.dp))
-                            Text(if (config.aliveEnabled) "已开启 · 点按进入调节" else "已关闭 · 点按进入调节", fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                        }
-                        Text("›", fontSize = 20.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                    }
-                }
 
                 RasterSectionTitle(
                     title = "探针日志",

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -69,9 +68,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yuxiximyxx.honortoolbox.aliveraster.alive.AliveClockRenderer
 import io.github.yuxiximyxx.honortoolbox.aliveraster.alive.AliveStateMachine
-import io.github.yuxiximyxx.honortoolbox.BlurTopBarScaffold
+import io.github.yuxiximyxx.honortoolbox.RestartScopeAction
+import io.github.yuxiximyxx.honortoolbox.SubpageScaffold
 import io.github.yuxiximyxx.honortoolbox.GlassToast
-import io.github.yuxiximyxx.honortoolbox.statusBarTopInset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -136,6 +135,31 @@ private val CLOCK_SWATCHES = listOf(
 internal fun glassHairlineBorderColor(): Color {
     val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
     return if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
+}
+
+
+/**
+ * 魔方内「Alive 壁纸」子页（v1.20.1 起与光栅壁纸平级，
+ * 不再挂在光栅子页下）：自管配置状态，与光栅共用同一份
+ * RasterConfig 与图集（Download/HonorAliveRaster/ 不变），
+ * 两边改各自字段、落盘同一 stamp.json 互不覆盖。
+ */
+@Composable
+fun AliveWallpaperScreen(onBack: () -> Unit, bottomInset: Dp) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var config by remember { mutableStateOf(RasterStore.loadConfig(context)) }
+    AliveScreen(
+        config = config,
+        bindState = RasterStore.getWallpaperBindState(context),
+        bottomPadding = bottomInset + 24.dp,
+        onConfigUpdated = { config = it },
+        onApplyWallpaper = { RasterStore.launchLiveWallpaperPicker(context) },
+        onSyncLockscreen = {
+            scope.launch { withContext(Dispatchers.IO) { RasterStore.bindLockscreenFromHome(context) } }
+        },
+        onBack = onBack,
+    )
 }
 
 @Composable
@@ -248,32 +272,16 @@ fun AliveScreen(
         }
     }
 
-    BlurTopBarScaffold(
-        initialTopBarHeight = statusBarTopInset() + 72.dp,
-        backgroundColor = MiuixTheme.colorScheme.surface,
-        topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (onBack != null) {
-                    Text(
-                        text = "‹ 返回",
-                        fontSize = 16.sp,
-                        color = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { onBack() }.padding(end = 12.dp),
-                    )
-                }
-                Text(
-                    text = "Alive",
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-            }
+    // 顶栏走子页统一骨架（v1.20.1 平级后与光栅子页同款：
+    // 返回钮距边 16dp、标题居中、右上角系统界面重启钮）
+    SubpageScaffold(
+        title = "Alive 壁纸",
+        onBack = onBack,
+        actions = {
+            RestartScopeAction(
+                hosts = listOf("com.android.systemui"),
+                label = "系统界面",
+            )
         },
     ) { topPadding ->
         Box(
@@ -317,7 +325,7 @@ fun AliveScreen(
                                     !bindState.lockActive ->
                                         "当前锁屏仍运行旧动态壁纸，请点下方按钮重新选择「主屏幕和锁屏」。"
                                     else ->
-                                        "请先到「光栅」页添加 1–4 张照片（单图即享完整 Alive，2–4 张叠加锁屏轻摇光栅）。"
+                                        "请先到「光栅壁纸」页添加 1–4 张照片（与 Alive 共用图集，单图即享完整 Alive）。"
                                 },
                                 fontSize = 12.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

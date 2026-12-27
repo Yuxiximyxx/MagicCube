@@ -183,6 +183,7 @@ import io.github.yuxiximyxx.honortoolbox.lockisland.LockIslandScreen
 import io.github.yuxiximyxx.honortoolbox.split9010.Split9010Config
 import io.github.yuxiximyxx.honortoolbox.split9010.Split9010Screen
 import io.github.yuxiximyxx.honortoolbox.aliveraster.RasterConfig
+import io.github.yuxiximyxx.honortoolbox.aliveraster.AliveWallpaperScreen
 import io.github.yuxiximyxx.honortoolbox.aliveraster.RasterScreen
 import io.github.yuxiximyxx.honortoolbox.aliveraster.RasterStore
 import io.github.yuxiximyxx.honortoolbox.lockpanel.LockPanelScreen
@@ -402,7 +403,7 @@ class MainActivity : ComponentActivity() {
 private enum class ToolboxTab { Home, System, Apps, Settings }
 
 /** 「系统」页内部页：分组总览 / 各功能的完整设置子页。 */
-private enum class SystemPage { Root, QuickGesture, NavWake, Shade, LockPanel, LockIsland, Split9010, AliveRaster, NightIcon, LibraryPlus, HonorSearch }
+private enum class SystemPage { Root, QuickGesture, NavWake, Shade, LockPanel, LockIsland, Split9010, AliveRaster, Alive, NightIcon, LibraryPlus, HonorSearch }
 
 /**
  * 「应用」页内部页（v1.11.21 按用途重排后）：总览 / 掌盟净化 /
@@ -602,6 +603,21 @@ private fun ToolboxHost(
         }
     }
 
+    fun setAlive(enabled: Boolean) {
+        state = state.copy(aliveEnabled = enabled)
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                // 与 Alive 壁纸子页同源：改 RasterConfig.aliveEnabled
+                // 落盘 stamp.json（与光栅共用同一份配置、互不覆盖）
+                val cur = RasterStore.loadConfig(context)
+                RasterStore.saveConfig(context, cur.copy(aliveEnabled = enabled))
+                true
+            }
+            syncHint = if (ok) null else "配置同步失败，请再操作一次"
+            if (!ok) refresh()
+        }
+    }
+
     fun setDeviceCenterBack(enabled: Boolean) {
         state = state.copy(deviceCenterBackEnabled = enabled)
         scope.launch {
@@ -715,6 +731,8 @@ private fun ToolboxHost(
                     onOpenSplit9010 = { systemPage = SystemPage.Split9010 },
                     onToggleAliveRaster = { setAliveRaster(it) },
                     onOpenAliveRaster = { systemPage = SystemPage.AliveRaster },
+                    onToggleAlive = { setAlive(it) },
+                    onOpenAlive = { systemPage = SystemPage.Alive },
                     onOpenNightIcon = { systemPage = SystemPage.NightIcon },
                     onOpenLibraryPlus = { systemPage = SystemPage.LibraryPlus },
                     onOpenHonorSearch = { systemPage = SystemPage.HonorSearch },
@@ -761,6 +779,10 @@ private fun ToolboxHost(
                     bottomInset = bottomInset,
                 )
                 SystemPage.AliveRaster -> RasterScreen(
+                    onBack = { systemPage = SystemPage.Root },
+                    bottomInset = bottomInset,
+                )
+                SystemPage.Alive -> AliveWallpaperScreen(
                     onBack = { systemPage = SystemPage.Root },
                     bottomInset = bottomInset,
                 )
@@ -1195,7 +1217,7 @@ private data class FeatureEntry(
 )
 
 /**
- * 功能搜索索引（v1.13.0）：系统页 12 入口 + 应用页 13 入
+ * 功能搜索索引（v1.13.0）：系统页 13 入口 + 应用页 13 入
  * 口，与两页总览条目一一对应（功能只出现一次的架构不
  * 变，搜索只是直达通道）；跳转复用宿主已有的 tab/子页
  * setter 与耳机 Activity Intent。
@@ -1211,6 +1233,7 @@ private fun featureSearchEntries(
     FeatureEntry("锁屏岛", "锁屏", "系统") { onSystemPage(SystemPage.LockIsland) },
     FeatureEntry("90:10 分屏", "分屏", "系统") { onSystemPage(SystemPage.Split9010) },
     FeatureEntry("光栅壁纸", "锁屏", "系统") { onSystemPage(SystemPage.AliveRaster) },
+    FeatureEntry("Alive 壁纸", "锁屏", "系统") { onSystemPage(SystemPage.Alive) },
     FeatureEntry("图标日夜切换", "桌面与资源库", "系统") { onSystemPage(SystemPage.NightIcon) },
     FeatureEntry("资源库增强", "桌面与资源库", "系统") { onSystemPage(SystemPage.LibraryPlus) },
     FeatureEntry("荣耀搜索", "搜索", "系统") { onSystemPage(SystemPage.HonorSearch) },
@@ -3004,6 +3027,8 @@ private fun SystemScreen(
     onOpenSplit9010: () -> Unit,
     onToggleAliveRaster: (Boolean) -> Unit,
     onOpenAliveRaster: () -> Unit,
+    onToggleAlive: (Boolean) -> Unit,
+    onOpenAlive: () -> Unit,
     onOpenNightIcon: () -> Unit,
     onOpenLibraryPlus: () -> Unit,
     onOpenHonorSearch: () -> Unit,
@@ -3075,6 +3100,13 @@ private fun SystemScreen(
                         checked = state.aliverasterEnabled,
                         onCheckedChange = onToggleAliveRaster,
                         onClick = onOpenAliveRaster,
+                    )
+                    FeatureRow(
+                        title = "Alive 壁纸",
+                        help = "息屏、锁屏、桌面三态一镜到底转场，7 套光学样式与自绘时钟",
+                        checked = state.aliveEnabled,
+                        onCheckedChange = onToggleAlive,
+                        onClick = onOpenAlive,
                     )
                 }
 
@@ -3638,6 +3670,8 @@ private data class HomeState(
     val split9010Enabled: Boolean = true,
     /** 光栅壁纸总开关（v1.19.0 合入 HonorAliveRaster；RasterConfig.enabled，默认开与独立版一致）。 */
     val aliverasterEnabled: Boolean = true,
+    /** Alive 壁纸总开关（v1.20.0 合入、v1.20.1 与光栅平级；RasterConfig.aliveEnabled，与光栅共用配置）。 */
+    val aliveEnabled: Boolean = true,
     /**
      * 设备中心退出返回控制中心（v1.11.19 合入；开关自
      * v1.11.21 起在系统根页设备中心组，落盘仍是 shadeclock
@@ -3687,6 +3721,7 @@ private fun loadHomeState(context: Context): HomeState {
         lockislandEnabled = LockIslandConfig.readMirror(context).enabled,
         split9010Enabled = Split9010Config.readMirror(context).enabled,
         aliverasterEnabled = RasterStore.loadConfig(context).enabled,
+        aliveEnabled = RasterStore.loadConfig(context).aliveEnabled,
         deviceCenterBackEnabled = shadePrefs.getBoolean(ThemeStore.KEY_DEVICE_CENTER_BACK, true),
         featureEnabled = featureEnabled,
         featureTotal = featureTotal,
@@ -3761,8 +3796,10 @@ private val HEYBOX_SWITCH_KEYS: List<String> = listOf(
  *   组，计第 10 个；总数随之 15→16）。
  * - 光栅壁纸（v1.19.0 起）：enabled 总开关（有总开关
  *   组，计第 11 个；总数随之 16→17）。
+ * - Alive 壁纸（v1.20.1 起与光栅平级）：aliveEnabled
+ *   总开关（有总开关组，计第 12 个；总数随之 17→18）。
  * 耳机（Free4/XM4）模块侧没有功能开关（详情页开关行是
- * 耳机本体实时控制），不在这 17 个里。
+ * 耳机本体实时控制），不在这 18 个里。
  */
 private fun countFeatureSwitches(
     context: Context,
@@ -3774,7 +3811,7 @@ private fun countFeatureSwitches(
     fun module(on: Boolean) {
         if (on) enabled++
     }
-    // 有总开关（11）：直接看总开关
+    // 有总开关（12）：直接看总开关
     module(shadeMaster) // 通知中心主题
     module(quickgestureEnabled) // 快服务改向
     val navPrefs = context.getSharedPreferences("navwake_settings", Context.MODE_PRIVATE)
@@ -3787,6 +3824,7 @@ private fun countFeatureSwitches(
     module(LockIslandConfig.readMirror(context).enabled) // 锁屏岛
     module(Split9010Config.readMirror(context).enabled) // 90:10 分屏
     module(RasterStore.loadConfig(context).enabled) // 光栅壁纸
+    module(RasterStore.loadConfig(context).aliveEnabled) // Alive 壁纸
     // 无总开关（6）：任一子开关开着即算启用
     val lp = LpConfigStore.load(context)
     module(
@@ -3809,7 +3847,7 @@ private fun countFeatureSwitches(
     module(HEYBOX_SWITCH_KEYS.any { HeyboxSettingsStore.bool(context, it) }) // 小黑盒增强
     module(ShuqiConfig.readAll(context).values.any { it }) // 书旗净化
     module(QqConfig.readAll(context).values.any { it }) // QQ阅读净化
-    return enabled to 17
+    return enabled to 18
 }
 
 /** 写手势改向开关：改镜像偏好 + 落盘文件（保留已选的左右目标）。 */

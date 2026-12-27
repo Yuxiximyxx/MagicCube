@@ -279,7 +279,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
                             "https://github.com/Yuxiximyxx/HonorSplit9010",
                         )
                         SourceRow(
-                            context, "HonorAliveRaster", "光栅壁纸",
+                            context, "HonorAliveRaster", "光栅壁纸 · Alive 壁纸",
                             "https://github.com/Yuxiximyxx/HonorAliveRaster",
                         )
                         SourceRow(

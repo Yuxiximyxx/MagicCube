@@ -25,6 +25,8 @@
 | 系统 | 荣耀搜索应用别名（SearchAlias） | com.hihonor.search |
 | 系统 | 设备中心退出返回控制中心 | com.hihonor.controlcenter |
 | 系统 | 锁屏快捷面板（LockPanel） | com.android.systemui |
+| 系统 | 光栅壁纸（HonorAliveRaster）：2-4 张图随倾斜淡化切换、离线景深抠图压时钟 | com.android.systemui |
+| 系统 | Alive 壁纸：息屏/锁屏/桌面三态一镜到底转场（与光栅平级、共用图集） | com.android.systemui |
 | 系统 | OPPO Enco Free4 设备中心（球位/卡片切降噪、看电量） | 荣耀设备中心 |
 | 系统 | 索尼 WH-1000XM4 设备中心 | 荣耀设备中心 |
 | 应用 | 掌盟净化（PalmPurify） | 掌上英雄联盟 |
@@ -57,6 +59,7 @@ XiaoxingAuto 导入一次账户/分类/商户记忆（独立版还装着才读�
 - [ShuqiPure](https://github.com/Yuxiximyxx/ShuqiPure) —— 书旗净化
 - [XiaoxingAuto](https://github.com/Yuxiximyxx/XiaoxingAuto) —— 小星自动记账（思路参考 Ankio 自动记账）
 - [WeTypeInline](https://github.com/Yuxiximyxx/WeTypeInline) —— 内联填充 · 渲染服务层
+- [HonorAliveRaster](https://github.com/Yuxiximyxx/HonorAliveRaster) —— 光栅壁纸 · Alive 壁纸
 
 并合入以下第三方模块（原作者与许可见应用内「关于」页与 NOTICE）：
 
