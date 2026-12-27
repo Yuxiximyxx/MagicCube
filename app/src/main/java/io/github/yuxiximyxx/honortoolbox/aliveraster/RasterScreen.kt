@@ -193,6 +193,9 @@ fun RasterScreen(onBack: () -> Unit, bottomInset: Dp) {
 
     var sensitivityDraft by remember(config.sensitivityDeg) { mutableFloatStateOf(config.sensitivityDeg) }
     var smoothingDraft by remember(config.smoothing) { mutableFloatStateOf(config.smoothing) }
+    var depthParallaxDraft by remember(config.depthParallaxStrength) { mutableFloatStateOf(config.depthParallaxStrength) }
+    var depthBgBlurDraft by remember(config.depthBgBlurStrength) { mutableFloatStateOf(config.depthBgBlurStrength) }
+    var depthFeatherDraft by remember(config.depthEdgeFeather) { mutableFloatStateOf(config.depthEdgeFeather) }
 
     // 规范第 4 节：长清单/日志类默认折叠收起
     var probeExpanded by remember { mutableStateOf(false) }
@@ -270,7 +273,7 @@ fun RasterScreen(onBack: () -> Unit, bottomInset: Dp) {
                                         res.onSuccess { bindState = it; GlassToast.show("已同步到锁屏") }
                                             .onFailure { GlassToast.show("同步失败：${it.message}", long = true) }
                                     }
-                                } else if (!RasterStore.launchLiveWallpaperPicker(context)) {
+                                } else if (RasterStore.launchLiveWallpaperPicker(context).isFailure) {
                                     GlassToast.show("无法打开动态壁纸选择器", long = true)
                                 }
                             },
@@ -968,7 +971,7 @@ private fun InlineTextAction(label: String, color: Color, onClick: () -> Unit) {
 
 /** 分组小标题 + ? 说明（规范第 5 节，? 跟标题后）。 */
 @Composable
-private fun RasterSectionTitle(title: String, helpTitle: String? = null, helpBody: String? = null) {
+internal fun RasterSectionTitle(title: String, helpTitle: String? = null, helpBody: String? = null) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

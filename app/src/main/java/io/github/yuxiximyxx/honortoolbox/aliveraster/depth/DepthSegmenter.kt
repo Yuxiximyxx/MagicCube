@@ -1,5 +1,8 @@
 package io.github.yuxiximyxx.honortoolbox.aliveraster.depth
 
+import io.github.yuxiximyxx.honortoolbox.aliveraster.RasterConfig
+import io.github.yuxiximyxx.honortoolbox.aliveraster.RasterStore
+
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession

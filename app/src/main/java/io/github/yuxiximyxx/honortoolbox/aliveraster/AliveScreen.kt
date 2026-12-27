@@ -70,7 +70,6 @@ import io.github.yuxiximyxx.honortoolbox.aliveraster.alive.AliveClockRenderer
 import io.github.yuxiximyxx.honortoolbox.aliveraster.alive.AliveStateMachine
 import io.github.yuxiximyxx.honortoolbox.BlurTopBarScaffold
 import io.github.yuxiximyxx.honortoolbox.GlassToast
-import io.github.yuxiximyxx.honortoolbox.SectionTitle
 import io.github.yuxiximyxx.honortoolbox.statusBarTopInset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -131,6 +130,12 @@ private val CLOCK_SWATCHES = listOf(
     ClockColorSwatch(0xFFA7F3D0.toInt(), "薄荷"),
     ClockColorSwatch(0xFF1F2937.toInt(), "墨黑"),
 )
+
+@Composable
+internal fun glassHairlineBorderColor(): Color {
+    val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
+    return if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
+}
 
 @Composable
 fun AliveScreen(
@@ -351,7 +356,7 @@ fun AliveScreen(
                 }
 
                 // === 竖屏三态预览与光圈取景工作室 ===
-                SectionTitle(
+                RasterSectionTitle(
                     title = "三态一镜到底预览",
                     helpTitle = "120Hz 原创 SDF 光圈与拖动取景",
                     helpBody = "全部 7 套样式均由纯 Kotlin + OpenGL ES 3.0 原创数学 SDF 着色器实时生成（零外部专有资产），并缓存 Dual-Kawase 虚化 FBO 与 KeyguardViewMediator 前馈信号实现 120Hz 顺滑转场。在下方竖屏预览窗内可直接手指拖动调整息屏光圈焦点位置。",
@@ -819,7 +824,7 @@ fun AliveScreen(
                 }
 
                 // === 组 1：息屏与开屏视觉样式（7 套纯原创 GLSL SDF） ===
-                SectionTitle(
+                RasterSectionTitle(
                     title = "息屏与开屏样式",
                     helpTitle = "7 套原创程序化 SDF 样式",
                     helpBody = "启航（圆形透镜）、留光（倾角相框）、星月（弯月星芒）、轻启（柔幕轻展）、山脉（层峦光幕）、银河（星河斜带）在息屏时外围为纯正 OLED 黑，亮屏时以 120Hz 爆发铺满全屏并拉焦变清晰；也可随时切回「柔光 · 全屏」。",
@@ -986,7 +991,7 @@ fun AliveScreen(
                 }
 
                 // === 组 2：自绘 Alive 魅族风时钟（开关可控接管模式） ===
-                SectionTitle(
+                RasterSectionTitle(
                     title = "自绘 Alive 时钟",
                     helpTitle = "开关可控原生时钟接管",
                     helpBody = "开启后 SystemUI 自动隐藏荣耀原生锁屏时钟避免重影，同时由壁纸 GPU 管线与息屏光圈 120Hz 同帧绘制极简魅族风时钟（支持双行堆叠 / 纵向拉伸 / 极简单行、农历与电量胶囊），天然位于锁屏通知、锁屏岛与密码盘下方，零崩溃风险；关闭开关随时恢复荣耀原生时钟。",
@@ -1182,7 +1187,7 @@ fun AliveScreen(
                 }
 
                 // === 组 3：深色随动与桌面体验 ===
-                SectionTitle(title = "深色随动与桌面体验")
+                RasterSectionTitle(title = "深色随动与桌面体验")
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),

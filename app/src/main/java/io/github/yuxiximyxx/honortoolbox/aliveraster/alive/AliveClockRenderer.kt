@@ -1,5 +1,8 @@
 package io.github.yuxiximyxx.honortoolbox.aliveraster.alive
 
+import io.github.yuxiximyxx.honortoolbox.aliveraster.RasterConfig
+import io.github.yuxiximyxx.honortoolbox.aliveraster.RasterStore
+
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
